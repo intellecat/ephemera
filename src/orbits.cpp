@@ -98,11 +98,12 @@ struct Elements {
  * geocentric position plus the Earth's, so that the DE440 corrections and
  * tables (when loaded) apply as they do to the positions. */
 bool heliocentric(eph_body body, double jd, Vec3& v) {
-    eph_position b, sun;
-    if (eph_position_tt(body, jd, &b) != 0 || eph_position_tt(EPH_SUN, jd, &sun) != 0)
+    double blon, blat, bdist, slon, slat, sdist;
+    if (!eph::position_geometric_nospeed_tt(body, jd, blon, blat, bdist) ||
+        !eph::position_geometric_nospeed_tt(EPH_SUN, jd, slon, slat, sdist))
         return false;
-    const Vec3 g = eph::spherical_to_cartesian(b.longitude, b.latitude, b.distance);
-    const Vec3 s = eph::spherical_to_cartesian(sun.longitude, sun.latitude, sun.distance);
+    const Vec3 g = eph::spherical_to_cartesian(blon, blat, bdist);
+    const Vec3 s = eph::spherical_to_cartesian(slon, slat, sdist);
     v = {g.x - s.x, g.y - s.y, g.z - s.z};
     return true;
 }
@@ -191,10 +192,11 @@ bool evaluate(eph_body body, double jd, eph_orbit_method method, Elements& el,
                                                      : false;
     if (!ok) return false;
     points(el, helio);
-    eph_position sun;
-    if (eph_position_tt(EPH_SUN, jd, &sun) != 0) return false;
+    double slon, slat, sdist;
+    if (!eph::position_geometric_nospeed_tt(EPH_SUN, jd, slon, slat, sdist))
+        return false;
     const Vec3 earth =
-        scale(eph::spherical_to_cartesian(sun.longitude, sun.latitude, sun.distance), -1.0);
+        scale(eph::spherical_to_cartesian(slon, slat, sdist), -1.0);
     for (int k = 0; k < 4; ++k) geo[k] = add(helio[k], scale(earth, -1.0));
     double deps;
     eph::nutation(jd, dpsi, deps);

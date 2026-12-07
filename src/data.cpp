@@ -1,5 +1,6 @@
 #include "data.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -11,8 +12,6 @@
 
 namespace eph {
 
-/* Sections are used in place, so the coefficient structs must have the
- * file's layout. */
 static_assert(sizeof(vsop87d::Term) == 16 && offsetof(vsop87d::Term, b) == 4 &&
                   offsetof(vsop87d::Term, c) == 8,
               "vsop87d::Term layout");
@@ -31,7 +30,7 @@ constexpr int kMaxFiles = 32;
 struct File {
     const unsigned char* p;
     uint64_t size;
-    bool owned; /* copied by eph_load_data */
+    bool owned;
     bool has_table;
 };
 
@@ -40,7 +39,6 @@ int g_nfiles = 0;
 Data g_data;
 int g_generation = 1;
 
-/* CRC-32 (IEEE), continuing from crc as zlib.crc32(data, crc) does. */
 uint32_t crc32(const unsigned char* p, uint64_t n, uint32_t crc = 0) {
     static uint32_t table[256];
     if (!table[1])
@@ -61,7 +59,6 @@ T get(const unsigned char* p, uint64_t off) {
     return v;
 }
 
-/* A bounds-checked view of one section payload. */
 struct Reader {
     const unsigned char* p;
     uint64_t size, pos;
@@ -72,6 +69,12 @@ struct Reader {
         pos += n;
         return true;
     }
+    bool align8() {
+        const uint64_t pad = (8 - (pos & 7)) & 7;
+        if (pad > size - pos) return false;
+        pos += pad;
+        return true;
+    }
     template <typename T>
     bool read(T& v) {
         const unsigned char* q;
@@ -79,7 +82,6 @@ struct Reader {
         std::memcpy(&v, q, sizeof(T));
         return true;
     }
-    /* An array of n structs used in place. */
     template <typename T>
     bool array(uint64_t n, const T** out) {
         const unsigned char* q;
@@ -95,6 +97,8 @@ bool parse_vsop(Reader r, SeriesSet& s, int planet) {
     for (uint32_t& x : n)
         if (!r.read(x)) return false;
     vsop87d::Series(&series)[3][6] = s.vsop_series[planet];
+    VsopExtra(&extra)[3][6] = s.vsop_extra[planet];
+    std::memset(extra, 0, sizeof(extra));
     uint32_t count[3][6];
     for (int c = 0; c < 3; ++c) {
         if (n[c] > 6) return false;
@@ -116,6 +120,42 @@ bool parse_vsop(Reader r, SeriesSet& s, int planet) {
     return true;
 }
 
+bool parse_vsop_compact(Reader r, SeriesSet& s, int planet) {
+    uint32_t n[4];
+    for (uint32_t& x : n)
+        if (!r.read(x)) return false;
+    vsop87d::Series(&series)[3][6] = s.vsop_series[planet];
+    VsopExtra(&extra)[3][6] = s.vsop_extra[planet];
+    std::memset(extra, 0, sizeof(extra));
+    uint32_t nwide[3][6], nmed[3][6], nsmall[3][6];
+    for (int c = 0; c < 3; ++c) {
+        if (n[c] > 6) return false;
+        for (uint32_t a = 0; a < n[c]; ++a) {
+            uint32_t pad;
+            if (!r.read(series[c][a].poly) || !r.read(nwide[c][a]) ||
+                !r.read(nmed[c][a]) || !r.read(nsmall[c][a]) || !r.read(pad))
+                return false;
+        }
+    }
+    for (int c = 0; c < 3; ++c)
+        for (uint32_t a = 0; a < n[c]; ++a) {
+            if (!r.align8()) return false;
+            if (!r.array(nwide[c][a], &series[c][a].terms)) return false;
+            series[c][a].count = (int)nwide[c][a];
+            if (!r.array(nsmall[c][a], &extra[c][a].small)) return false;
+            extra[c][a].nsmall = (int)nsmall[c][a];
+            if (!r.array(nmed[c][a], &extra[c][a].med_a) ||
+                !r.array(nmed[c][a], &extra[c][a].med_c) ||
+                !r.array(nmed[c][a], &extra[c][a].med_b))
+                return false;
+            extra[c][a].nmed = (int)nmed[c][a];
+        }
+    s.vsop[planet] = {series[0], (int)n[0], series[1], (int)n[1], series[2],
+                      (int)n[2]};
+    s.vsop_ok[planet] = true;
+    return true;
+}
+
 bool parse_elp(Reader r, SeriesSet& s) {
     uint32_t n[6];
     for (uint32_t& x : n)
@@ -128,11 +168,38 @@ bool parse_elp(Reader r, SeriesSet& s) {
         c.npert = (int)n[2 * iv + 1];
     }
     s.elp_ok = true;
+    s.elp_compact_ok = false;
     return true;
 }
 
-/* Chebyshev intervals (asteroids, Pluto): u32 nseg, ncoef; f64 t[nseg+1];
- * f32 c[nseg][3][ncoef]. */
+bool parse_elp_compact(Reader r, SeriesSet& s) {
+    uint32_t n[9], pad;
+    for (uint32_t& x : n)
+        if (!r.read(x)) return false;
+    if (!r.read(pad)) return false;
+    for (int iv = 0; iv < 3; ++iv) {
+        ElpCompactCoord& c = s.elp_compact[iv];
+        const uint32_t nmain = n[3 * iv];
+        const uint32_t nwide = n[3 * iv + 1];
+        const uint32_t nsmall = n[3 * iv + 2];
+        if (!r.array(nwide, &c.pert_wide) || !r.array(nmain, &c.main) ||
+            !r.array(nsmall, &c.pert_small))
+            return false;
+        for (uint32_t k = 0; k < nmain; ++k) {
+            const ElpMainCompact& m = c.main[k];
+            if (m.d < -15 || m.d > 15 || m.lp < -7 || m.lp > 7 ||
+                m.l < -11 || m.l > 11 || m.f < -9 || m.f > 9)
+                return false;
+        }
+        c.nmain = (int)nmain;
+        c.npert_wide = (int)nwide;
+        c.npert_small = (int)nsmall;
+    }
+    s.elp_ok = true;
+    s.elp_compact_ok = true;
+    return true;
+}
+
 template <typename Body>
 bool parse_chebyshev(Reader r, Body& b) {
     uint32_t nseg, ncoef;
@@ -144,6 +211,34 @@ bool parse_chebyshev(Reader r, Body& b) {
         if (!(b.t[i + 1] > b.t[i])) return false;
     b.nseg = (int)nseg;
     b.ncoef = (int)ncoef;
+    return true;
+}
+
+bool parse_cheb_compact(Reader r, PackedCheb& b) {
+    uint32_t nseg, ncoef, segbits, pad;
+    if (!r.read(nseg) || !r.read(ncoef) || !r.read(segbits) || !r.read(pad) ||
+        !r.read(b.t0) || !r.read(b.t_unit) || !r.read(b.quantum))
+        return false;
+    if (nseg < 1 || ncoef < 1 || ncoef > 32 || !std::isfinite(b.t0) ||
+        !std::isfinite(b.t_unit) || !std::isfinite(b.quantum) ||
+        !(b.t_unit > 0.0) || !(b.quantum > 0.0))
+        return false;
+    if (!r.array(nseg + 1ull, &b.t_off) || !r.array(3ull * ncoef, &b.bits))
+        return false;
+    if (b.t_off[0] != 0) return false;
+    for (uint32_t i = 0; i < nseg; ++i)
+        if (!(b.t_off[i + 1] > b.t_off[i])) return false;
+    int64_t sum = 0;
+    for (uint32_t k = 0; k < 3 * ncoef; ++k) {
+        if (b.bits[k] > 56) return false;
+        sum += b.bits[k];
+    }
+    if (sum != (int64_t)segbits) return false;
+    const uint64_t nbytes = ((uint64_t)nseg * segbits + 7) / 8 + 8;
+    if (!r.take(nbytes, &b.data)) return false;
+    b.nseg = (int)nseg;
+    b.ncoef = (int)ncoef;
+    b.segbits = (int64_t)segbits;
     return true;
 }
 
@@ -163,7 +258,6 @@ bool parse_correction(Reader r, Data& d, int body) {
     return true;
 }
 
-/* Stars: u32 count, u32 string pool size, records, string pool. */
 bool parse_stars(Reader r, Data& d) {
     uint32_t n, pool;
     const StarRecord* stars;
@@ -174,6 +268,24 @@ bool parse_stars(Reader r, Data& d) {
     for (uint32_t i = 0; i < n; ++i)
         if (stars[i].name >= pool || stars[i].designation >= pool) return false;
     d.stars = stars;
+    d.stars_compact = nullptr;
+    d.nstars = (int)n;
+    d.star_strings = strings;
+    d.star_strings_size = pool;
+    return true;
+}
+
+bool parse_stars_compact(Reader r, Data& d) {
+    uint32_t n, pool;
+    const StarCompact* stars;
+    const char* strings;
+    if (!r.read(n) || !r.read(pool) || n > 100000 || !r.array(n, &stars) ||
+        !r.array(pool, &strings) || pool == 0 || strings[pool - 1] != '\0')
+        return false;
+    for (uint32_t i = 0; i < n; ++i)
+        if (stars[i].name >= pool || stars[i].designation >= pool) return false;
+    d.stars = nullptr;
+    d.stars_compact = stars;
     d.nstars = (int)n;
     d.star_strings = strings;
     d.star_strings_size = pool;
@@ -186,9 +298,9 @@ bool parse_minor(Reader r, Data& d) {
     uint32_t n, pool;
     const MinorRecord* rec;
     const char* strings;
-    if (d.nminor_sets >= kMaxMinorSets || !r.read(n) || !r.read(pool) || n > 1000000 ||
-        !r.array(n, &rec) || !r.array(pool, &strings) || pool == 0 ||
-        strings[pool - 1] != '\0')
+    if (d.nminor_sets >= kMaxMinorSets || !r.read(n) || !r.read(pool) ||
+        n > 1000000 || !r.array(n, &rec) || !r.array(pool, &strings) ||
+        pool == 0 || strings[pool - 1] != '\0')
         return false;
     for (uint32_t i = 0; i < n; ++i) {
         const MinorRecord& m = rec[i];
@@ -207,8 +319,6 @@ bool parse_minor(Reader r, Data& d) {
     return true;
 }
 
-/* Apply every section of a file to d (later files override earlier
- * ones).  False if the file is malformed. */
 bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
     if (size < 16 || std::memcmp(p, "EPHD", 4) != 0 || get<uint32_t>(p, 4) != 2 ||
         get<uint32_t>(p, 12) != crc32(p + 16, size - 16))
@@ -232,6 +342,13 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
                     d.base_size[sub] = len;
                 }
                 break;
+            case kSectionVsopCompact:
+                ok = role <= kBase && sub < 8 && parse_vsop_compact(r, d.set[role], sub);
+                if (ok && role == kBase) {
+                    d.base_section[sub] = p + off;
+                    d.base_size[sub] = len;
+                }
+                break;
             case kSectionElp:
                 ok = role <= kBase && sub == 0 && parse_elp(r, d.set[role]);
                 if (ok && role == kBase) {
@@ -239,8 +356,16 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
                     d.base_size[8] = len;
                 }
                 break;
+            case kSectionElpCompact:
+                ok = role <= kBase && sub == 0 && parse_elp_compact(r, d.set[role]);
+                if (ok && role == kBase) {
+                    d.base_section[8] = p + off;
+                    d.base_size[8] = len;
+                }
+                break;
             case kSectionPluto:
                 ok = d.pluto_ok = parse_chebyshev(r, d.pluto);
+                if (ok) d.pluto_packed_ok = false;
                 break;
             case kSectionCorrection:
                 ok = (id < 8 || id == 10) && parse_correction(r, d, id);
@@ -248,9 +373,25 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
             case kSectionAsteroid:
                 ok = id < kAsteroids &&
                      (d.asteroid_ok[id] = parse_chebyshev(r, d.asteroid[id]));
+                if (ok) d.asteroid_packed_ok[id] = false;
+                break;
+            case kSectionChebCompact:
+                if (id == 255) {
+                    ok = d.pluto_packed_ok = parse_cheb_compact(r, d.pluto_packed);
+                    if (ok) d.pluto_ok = false;
+                } else if (id < kAsteroids) {
+                    ok = d.asteroid_packed_ok[id] =
+                        parse_cheb_compact(r, d.asteroid_packed[id]);
+                    if (ok) d.asteroid_ok[id] = false;
+                } else {
+                    ok = false;
+                }
                 break;
             case kSectionStars:
                 ok = parse_stars(r, d);
+                break;
+            case kSectionStarsCompact:
+                ok = parse_stars_compact(r, d);
                 break;
             case kSectionMinor:
                 ok = parse_minor(r, d);
@@ -260,7 +401,7 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
                 if (ok) d.tables[d.ntables++] = {p + off, len};
                 has_table = true;
                 break;
-            default: /* info and unknown sections are skipped */
+            default:
                 break;
         }
         if (!ok) return false;
@@ -268,8 +409,6 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
     return true;
 }
 
-/* Rebuild g_data from the loaded files; false if a residual table cannot
- * be attached. */
 bool rebuild() {
     g_data = Data();
     for (int i = 0; i < g_nfiles; ++i) {
@@ -303,7 +442,6 @@ using namespace eph;
 
 namespace {
 
-/* Validate and register a file kept at p (owned: free it on unload). */
 int add_file(const unsigned char* p, uint64_t size, bool owned) {
     Data scratch = Data();
     bool has_table;
@@ -338,7 +476,6 @@ extern "C" int eph_load_data(const void* buffer, size_t size) {
 }
 
 extern "C" int eph_load_static(const void* buffer, size_t size) {
-    /* Used in place: the sections hold doubles. */
     if (!buffer || !little_endian() || reinterpret_cast<uintptr_t>(buffer) % 8)
         return -1;
     return add_file(static_cast<const unsigned char*>(buffer), size, false);
@@ -377,7 +514,6 @@ extern "C" void eph_unload_data(void) {
     rebuild();
 }
 
-/* Compatibility: the table loader of earlier versions. */
 extern "C" int eph_load_compressed(const char* path) {
     return eph_load_file(path);
 }

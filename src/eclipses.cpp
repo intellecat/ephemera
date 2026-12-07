@@ -47,13 +47,17 @@ double year_of(double jd) { return 2000.0 + (jd - eph::J2000) / 365.25; }
 /* Apparent geocentric equatorial vector (true equator of date), in Earth
  * equatorial radii. */
 bool equatorial(eph_body body, double jd_tt, eph::Vec3& v) {
-    eph_position p;
-    if (eph_position_apparent_tt(body, jd_tt, &p) != 0) return false;
-    double ra, dec;
-    eph_ecliptic_to_equatorial(p.longitude, p.latitude, jd_tt, &ra, &dec);
-    const double r = p.distance * eph::AU_KM / kEarthRadiusKm;
-    v = {r * std::cos(dec) * std::cos(ra), r * std::cos(dec) * std::sin(ra),
-         r * std::sin(dec)};
+    double lon, lat, dist;
+    if (!eph::position_apparent_nospeed_tt(body, jd_tt, lon, lat, dist))
+        return false;
+    double dpsi, deps;
+    eph::nutation(jd_tt, dpsi, deps);
+    const double eps = eph::mean_obliquity(jd_tt) + deps;
+    const double ce = std::cos(eps), se = std::sin(eps);
+    const double sl = std::sin(lon), cl = std::cos(lon);
+    const double sb = std::sin(lat), cb = std::cos(lat);
+    const double r = dist * eph::AU_KM / kEarthRadiusKm;
+    v = {r * cb * cl, r * (ce * cb * sl - se * sb), r * (se * cb * sl + ce * sb)};
     return true;
 }
 
@@ -194,16 +198,16 @@ void observer_frame(const Bessel& b, const eph_observer& o, double& xi, double& 
 /* ---- root finding and minimisation -------------------------------------- */
 
 /* Zero of f in [a, b] where f(a), f(b) differ in sign (false position,
- * Illinois); f returns false if it cannot be evaluated. */
-template <typename F>
-bool root(F f, double a, double b, double& t) {
+ * Illinois); non-template core avoids duplicating the solver per lambda. */
+bool root_fn(bool (*f)(double, double&, void*), void* ctx, double a, double b,
+             double& t) {
     double fa, fb;
-    if (!f(a, fa) || !f(b, fb) || (fa < 0) == (fb < 0)) return false;
+    if (!f(a, fa, ctx) || !f(b, fb, ctx) || (fa < 0) == (fb < 0)) return false;
     int side = 0;
     for (int i = 0; i < 100 && std::fabs(b - a) > 1e-9; ++i) {
         const double c = (fa * b - fb * a) / (fa - fb);
         double fc;
-        if (!f(c, fc)) return false;
+        if (!f(c, fc, ctx)) return false;
         if (fc == 0.0) {
             a = b = c;
             break;
@@ -224,29 +228,45 @@ bool root(F f, double a, double b, double& t) {
     return true;
 }
 
-/* Minimum of f in [a, b] (golden section, to ~1e-8 day). */
 template <typename F>
-bool minimum(F f, double a, double b, double& t, double& value) {
+bool root(F f, double a, double b, double& t) {
+    auto thunk = [](double x, double& v, void* p) -> bool {
+        return (*static_cast<F*>(p))(x, v);
+    };
+    return root_fn(thunk, &f, a, b, t);
+}
+
+/* Minimum of f in [a, b] (golden section, to ~1e-8 day). */
+bool minimum_fn(bool (*f)(double, double&, void*), void* ctx, double a,
+                double b, double& t, double& value) {
     const double g = (std::sqrt(5.0) - 1.0) / 2.0;
     double c = b - g * (b - a), d = a + g * (b - a), fc, fd;
-    if (!f(c, fc) || !f(d, fd)) return false;
+    if (!f(c, fc, ctx) || !f(d, fd, ctx)) return false;
     while (b - a > 1e-8) {
         if (fc < fd) {
             b = d;
             d = c;
             fd = fc;
             c = b - g * (b - a);
-            if (!f(c, fc)) return false;
+            if (!f(c, fc, ctx)) return false;
         } else {
             a = c;
             c = d;
             fc = fd;
             d = a + g * (b - a);
-            if (!f(d, fd)) return false;
+            if (!f(d, fd, ctx)) return false;
         }
     }
     t = (a + b) / 2;
-    return f(t, value);
+    return f(t, value, ctx);
+}
+
+template <typename F>
+bool minimum(F f, double a, double b, double& t, double& value) {
+    auto thunk = [](double x, double& v, void* p) -> bool {
+        return (*static_cast<F*>(p))(x, v);
+    };
+    return minimum_fn(thunk, &f, a, b, t, value);
 }
 
 /* Meeus (Astronomical Algorithms, ch. 54): for lunation k (k = 0: the

@@ -10,30 +10,7 @@ namespace eph {
 
 /*
  * Residual tables: sections of the DE440 data files (data/de440/ files,
- * written by tools/pack_ephemeris.py).  Several can be loaded, e.g. one per
- * century; the most recently loaded table covering a date is used.
- *
- * For each body a table stores DE440 minus a base series -- truncated
- * VSOP87D / ELP2000-82B series stored in the same file (role kBase), or
- * nothing -- as Chebyshev polynomials over fixed-length segments.  The residual is small and smooth, so its coefficients are
- * quantized with one absolute step per body and packed with a fixed bit
- * width per coefficient.  Positions are in the IAU-1976 ecliptic of date,
- * AU; heliocentric, geocentric for the Moon.  The Earth's entry holds the
- * Earth-Moon barycentre, which is smooth (the Earth is derived from it and
- * the Moon).
- *
- * Layout (little-endian, offsets relative to the section):
- *   0  "EPHP", u32 version (4), u32 body count, f64 jd0, f64 jd1,
- *      u32 CRC-32 of the base series sections it was made against
- *      (zlib, chained over their payloads in file order), u32 0
- *  36  per body, 160 bytes:
- *        u32 body, u32 base (0 none, 1 series), u32 nseg, u32 ncoef,
- *        f64 threshold the base was truncated at (rad, informative),
- *        f64 start, f64 segment length (days),
- *        f64 quantum (AU), u64 data offset, u32 bits per segment, u32 0,
- *        u8 bits[3][32] (coefficient widths, x/y/z)
- *  data: per segment, x then y then z coefficients, two's complement,
- *        LSB-first bit stream; 8 bytes of padding at the end.
+ * written by tools/pack_ephemeris.py).
  */
 
 namespace {
@@ -45,10 +22,10 @@ struct Entry {
     int body;
     bool base;
     int nseg, ncoef;
-    double threshold, start, length, quantum;
+    double start, length, quantum;
     const unsigned char* data;
+    const unsigned char* bits; /* points directly into section: [3][32] */
     int64_t segbits;
-    unsigned char bits[3][kMaxCoef];
 };
 
 struct Table {
@@ -65,32 +42,6 @@ T load_at(const unsigned char* p, long off) {
     T v;
     std::memcpy(&v, p + off, sizeof(T));
     return v;
-}
-
-double chebyshev(const double* c, int n, double u) {
-    double b1 = 0.0, b2 = 0.0;
-    for (int k = n - 1; k > 0; --k) {
-        const double b0 = 2.0 * u * b1 - b2 + c[k];
-        b2 = b1;
-        b1 = b0;
-    }
-    return u * b1 - b2 + c[0];
-}
-
-/* Derivative of a Chebyshev series with respect to its argument u. */
-void chebyshev_derivative(const double* c, int n, double* d) {
-    d[n - 1] = 0.0;
-    if (n > 1) d[n - 2] = 2.0 * (n - 1) * c[n - 1];
-    for (int k = n - 3; k >= 0; --k) d[k] = d[k + 2] + 2.0 * (k + 1) * c[k + 1];
-    d[0] *= 0.5;
-}
-
-/* Signed integer of `width` bits at bit offset `pos`. */
-int64_t read_bits(const unsigned char* p, int64_t pos, int width) {
-    if (width == 0) return 0;
-    const uint64_t w = load_at<uint64_t>(p, pos >> 3) >> (pos & 7);
-    const int shift = 64 - width;
-    return (int64_t)(w << shift) >> shift;
 }
 
 /* The entry for body in the most recent table covering jd. */
@@ -123,34 +74,31 @@ bool parse(const unsigned char* t, uint64_t size, Table& tb) {
         e.base = load_at<uint32_t>(t, r + 4) != 0;
         e.nseg = load_at<uint32_t>(t, r + 8);
         e.ncoef = load_at<uint32_t>(t, r + 12);
-        e.threshold = load_at<double>(t, r + 16);
         e.start = load_at<double>(t, r + 24);
         e.length = load_at<double>(t, r + 32);
         e.quantum = load_at<double>(t, r + 40);
         const uint64_t off = load_at<uint64_t>(t, r + 48);
         e.segbits = load_at<uint32_t>(t, r + 56);
-        std::memcpy(e.bits, t + r + 64, sizeof e.bits);
+        e.bits = t + r + 64;
         if (e.ncoef < 1 || e.ncoef > kMaxCoef) return false;
         int64_t sum = 0;
         for (int c = 0; c < 3; ++c)
             for (int k = 0; k < e.ncoef; ++k) {
-                if (e.bits[c][k] > 56) return false;
-                sum += e.bits[c][k];
+                const unsigned char w = e.bits[c * kMaxCoef + k];
+                if (w > 56) return false;
+                sum += w;
             }
         if (e.body < 0 || e.body >= EPH_BODY_COUNT || e.nseg < 1 ||
             !(e.length > 0.0) || sum != e.segbits ||
             off + ((uint64_t)e.nseg * e.segbits + 7) / 8 + 8 > size)
             return false;
         e.data = t + off;
-        /* The base series must be loaded, and be the ones the residuals
-         * were made against. */
         if (e.base && !(base_matches &&
                         (e.body == EPH_MOON ? base.elp_ok
                          : e.body <= EPH_NEPTUNE && e.body != EPH_EARTH
                              ? base.vsop_ok[e.body]
                              : false)))
             return false;
-        /* The segments must cover the advertised range. */
         if (!(e.start <= tb.jd0 && e.start + e.nseg * e.length >= tb.jd1))
             return false;
     }
@@ -159,6 +107,14 @@ bool parse(const unsigned char* t, uint64_t size, Table& tb) {
 }
 
 }  // namespace
+
+/* Signed integer of `width` bits at bit offset `pos` (LSB-first stream). */
+int64_t read_signed_bits(const unsigned char* p, int64_t pos, int width) {
+    if (width == 0) return 0;
+    const uint64_t w = load_at<uint64_t>(p, pos >> 3) >> (pos & 7);
+    const int shift = 64 - width;
+    return (int64_t)(w << shift) >> shift;
+}
 
 bool tables_attach() {
     const Data& d = data();
@@ -182,21 +138,24 @@ bool compressed_residual(int body, double jd, Vec3& p, Vec3& v, Vec3& a,
     const int i = (x >= e->nseg) ? e->nseg - 1 : (int)x;
     const double u = 2.0 * (x - i) - 1.0;
     const double du = 2.0 / e->length; /* du/dt */
+    const double du2 = du * du;
 
     double out[3][3];
     int64_t pos = i * e->segbits;
+    const int n = e->ncoef;
+    const double q = e->quantum;
     for (int c = 0; c < 3; ++c) {
-        double cc[kMaxCoef], d1[kMaxCoef], d2[kMaxCoef];
-        const int n = e->ncoef;
+        double cc[kMaxCoef];
+        const unsigned char* bw = e->bits + c * kMaxCoef;
         for (int k = 0; k < n; ++k) {
-            cc[k] = read_bits(e->data, pos, e->bits[c][k]) * e->quantum;
-            pos += e->bits[c][k];
+            const int w = bw[k];
+            cc[k] = read_signed_bits(e->data, pos, w) * q;
+            pos += w;
         }
-        chebyshev_derivative(cc, n, d1);
-        chebyshev_derivative(d1, n, d2);
-        out[c][0] = chebyshev(cc, n, u);
-        out[c][1] = chebyshev(d1, n, u) * du;
-        out[c][2] = chebyshev(d2, n, u) * du * du;
+        double d1, d2;
+        out[c][0] = chebyshev_eval_pva(cc, n, u, d1, d2);
+        out[c][1] = d1 * du;
+        out[c][2] = d2 * du2;
     }
     p = {out[0][0], out[1][0], out[2][0]};
     v = {out[0][1], out[1][1], out[2][1]};

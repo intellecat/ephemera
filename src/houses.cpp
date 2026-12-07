@@ -99,6 +99,16 @@ double consistent_mc(double mc, double asc, const double c[4]) {
     return ordered(seq, 7, -1) ? eph::normalize(mc + eph::PI) : mc;
 }
 
+void compute_asc_mc(double ramc, double phi, double eps, double& lam_asc,
+                    double& lam_mc) {
+    const double ce = std::cos(eps), se = std::sin(eps);
+    lam_mc = ra_to_ecliptic(ramc, eps);
+    lam_asc = eph::normalize(
+        std::atan2(std::cos(ramc), -(std::sin(ramc) * ce + std::tan(phi) * se)));
+    if (eph::normalize(lam_asc - lam_mc) > eph::PI)
+        lam_asc = eph::normalize(lam_asc + eph::PI);
+}
+
 }  // namespace
 
 extern "C" {
@@ -109,17 +119,8 @@ int eph_asc_mc(double jd_ut, const eph_observer* obs, double* asc,
     const double eps = true_obliquity(jd_ut);
     const double ramc = eph::normalize(eph::gast_degrees(jd_ut) * eph::DEG +
                                        obs->longitude);
-    const double ce = std::cos(eps), se = std::sin(eps);
-    const double phi = obs->latitude;
-
-    const double lam_mc = ra_to_ecliptic(ramc, eps);
-    double lam_asc = eph::normalize(
-        std::atan2(std::cos(ramc), -(std::sin(ramc) * ce +
-                                     std::tan(phi) * se)));
-    /* The ascendant must be east of the MC by 0..180 degrees. */
-    if (eph::normalize(lam_asc - lam_mc) > eph::PI)
-        lam_asc = eph::normalize(lam_asc + eph::PI);
-
+    double lam_asc, lam_mc;
+    compute_asc_mc(ramc, obs->latitude, eps, lam_asc, lam_mc);
     if (asc) *asc = lam_asc;
     if (mc) *mc = lam_mc;
     return 0;
@@ -128,12 +129,12 @@ int eph_asc_mc(double jd_ut, const eph_observer* obs, double* asc,
 int eph_houses(double jd_ut, const eph_observer* obs, eph_house_system sys,
                double cusps[12]) {
     if (!obs || !cusps) return -1;
-    double asc, mc;
-    if (eph_asc_mc(jd_ut, obs, &asc, &mc) != 0) return -1;
     const double eps = true_obliquity(jd_ut);
     const double ramc = eph::normalize(eph::gast_degrees(jd_ut) * eph::DEG +
                                        obs->longitude);
     const double phi = obs->latitude;
+    double asc, mc;
+    compute_asc_mc(ramc, phi, eps, asc, mc);
     const double third = eph::PI / 6; /* 30 degrees */
 
     /* Placidus and Koch are undefined inside the polar circles. */
@@ -274,12 +275,12 @@ int eph_houses(double jd_ut, const eph_observer* obs, eph_house_system sys,
 
 int eph_house_angles(double jd_ut, const eph_observer* obs, eph_angles* out) {
     if (!obs || !out) return -1;
-    double asc, mc;
-    if (eph_asc_mc(jd_ut, obs, &asc, &mc) != 0) return -1;
     const double eps = true_obliquity(jd_ut);
     const double ramc = eph::normalize(eph::gast_degrees(jd_ut) * eph::DEG +
                                        obs->longitude);
     const double phi = obs->latitude;
+    double asc, mc;
+    compute_asc_mc(ramc, phi, eps, asc, mc);
     const double ce = std::cos(eps), se = std::sin(eps);
     out->ascendant = asc;
     out->mc = mc;

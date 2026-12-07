@@ -1,5 +1,7 @@
 #include "internal.h"
 
+#include <cstdint>
+
 namespace eph {
 
 Vec3 spherical_to_cartesian(double lon, double lat, double r) {
@@ -11,70 +13,6 @@ void cartesian_to_spherical(const Vec3& v, double& lon, double& lat, double& r) 
     r = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
     lon = normalize(std::atan2(v.y, v.x));
     lat = (r > 0.0) ? std::asin(v.z / r) : 0.0;
-}
-
-/*
- * Precession of ecliptic coordinates from J2000.0 to the mean equinox and
- * ecliptic of date, IAU 1976 (FK5) model.
- *
- * Route: ecliptic J2000 -> equatorial J2000 -> precess (accumulated
- * angles zeta, z, theta) -> equatorial of date -> ecliptic of date.
- * This reproduces IMCCE's own VSOP87B(J2000) to VSOP87D(of date) reduction
- * to better than 0.1 arcsec in both coordinates, whereas the classical
- * Meeus (21.5) low-order ecliptic formula develops large latitude errors
- * at high ecliptic latitude.
- *
- * Precession angles (Lieske 1979; ERFA prec76), t in Julian centuries:
- *   zeta  = (2306.2181 + 0.30188 t + 0.017998 t^2) t   arcsec
- *   z     = (2306.2181 + 1.09468 t + 0.018203 t^2) t   arcsec
- *   theta = (2004.3109 - 0.42665 t - 0.041833 t^2) t   arcsec
- * Matrix: V(date) = Rz(z) Ry(-theta) Rz(zeta) V(J2000).
- */
-void precess_ecliptic_j2000_to_date(double jd_tt, double& lon, double& lat) {
-    const double t = (jd_tt - J2000) / DAYS_PER_CENTURY;
-
-    const double zeta = (2306.2181 + (0.30188 + 0.017998 * t) * t) * t * ARCSEC;
-    const double z = (2306.2181 + (1.09468 + 0.018203 * t) * t) * t * ARCSEC;
-    const double theta =
-        (2004.3109 + (-0.42665 - 0.041833 * t) * t) * t * ARCSEC;
-
-    /* Ecliptic J2000 -> equatorial J2000 (unit vector). */
-    const double cb = std::cos(lat), sb = std::sin(lat);
-    const double e0 = obliquity_iau1980(J2000);
-    const double c0 = std::cos(e0), s0 = std::sin(e0);
-    double x = cb * std::cos(lon);
-    double y = cb * std::sin(lon) * c0 - sb * s0;
-    double zz = cb * std::sin(lon) * s0 + sb * c0;
-
-    /* Rz(zeta). */
-    const double cz = std::cos(zeta), sz = std::sin(zeta);
-    double t1 = x * cz - y * sz;
-    double t2 = x * sz + y * cz;
-    x = t1;
-    y = t2;
-
-    /* Ry(-theta). */
-    const double ct = std::cos(theta), st = std::sin(theta);
-    t1 = x * ct - zz * st;
-    t2 = x * st + zz * ct;
-    x = t1;
-    zz = t2;
-
-    /* Rz(z). */
-    const double czz = std::cos(z), szz = std::sin(z);
-    t1 = x * czz - y * szz;
-    t2 = x * szz + y * czz;
-    x = t1;
-    y = t2;
-
-    /* Equatorial of date -> ecliptic of date. */
-    const double e = obliquity_iau1980(jd_tt);
-    const double ce = std::cos(e), se = std::sin(e);
-    const double yl = y * ce + zz * se;
-    const double zl = -y * se + zz * ce;
-
-    lon = normalize(std::atan2(yl, x));
-    lat = std::asin(zl);
 }
 
 double obliquity_iau1980(double jd_tt) {
@@ -96,157 +34,124 @@ double mean_obliquity(double jd_tt) {
 
 namespace {
 
+/* Compact exact-integer IAU 2000B nutation term (28 bytes vs 72 bytes). */
 struct NutTerm {
-    int l, lp, f, d, om;    /* multipliers of the Delaunay arguments */
-    double ps, pst, pc;     /* dpsi: (ps + pst*T) sin + pc cos      */
-    double ec, ect, es;     /* deps: (ec + ect*T) cos + es sin      */
+    int32_t ps, pst, pc, ec; /* dpsi: (ps + pst*T) sin + pc cos; deps: (ec + ect*T) cos + es sin */
+    int16_t ect, es;
+    int8_t l, lp, f, d, om;  /* multipliers of the Delaunay arguments */
 };
 
 /* IAU 2000B luni-solar nutation, 77 terms, in 0.1 microarcsec: the
  * coefficients of McCarthy & Luzum (2003) as tabulated in ERFA nut00b.c. */
 const NutTerm kNutation[] = {
-    { 0,  0,  0,  0,  1, -172064161, -174666, 33386, 92052331, 9086, 15377},
-    { 0,  0,  2, -2,  2, -13170906, -1675, -13696, 5730336, -3015, -4587},
-    { 0,  0,  2,  0,  2, -2276413, -234, 2796, 978459, -485, 1374},
-    { 0,  0,  0,  0,  2, 2074554, 207, -698, -897492, 470, -291},
-    { 0,  1,  0,  0,  0, 1475877, -3633, 11817, 73871, -184, -1924},
-    { 0,  1,  2, -2,  2, -516821, 1226, -524, 224386, -677, -174},
-    { 1,  0,  0,  0,  0, 711159, 73, -872, -6750, 0, 358},
-    { 0,  0,  2,  0,  1, -387298, -367, 380, 200728, 18, 318},
-    { 1,  0,  2,  0,  2, -301461, -36, 816, 129025, -63, 367},
-    { 0, -1,  2, -2,  2, 215829, -494, 111, -95929, 299, 132},
-    { 0,  0,  2, -2,  1, 128227, 137, 181, -68982, -9, 39},
-    {-1,  0,  2,  0,  2, 123457, 11, 19, -53311, 32, -4},
-    {-1,  0,  0,  2,  0, 156994, 10, -168, -1235, 0, 82},
-    { 1,  0,  0,  0,  1, 63110, 63, 27, -33228, 0, -9},
-    {-1,  0,  0,  0,  1, -57976, -63, -189, 31429, 0, -75},
-    {-1,  0,  2,  2,  2, -59641, -11, 149, 25543, -11, 66},
-    { 1,  0,  2,  0,  1, -51613, -42, 129, 26366, 0, 78},
-    {-2,  0,  2,  0,  1, 45893, 50, 31, -24236, -10, 20},
-    { 0,  0,  0,  2,  0, 63384, 11, -150, -1220, 0, 29},
-    { 0,  0,  2,  2,  2, -38571, -1, 158, 16452, -11, 68},
-    { 0, -2,  2, -2,  2, 32481, 0, 0, -13870, 0, 0},
-    {-2,  0,  0,  2,  0, -47722, 0, -18, 477, 0, -25},
-    { 2,  0,  2,  0,  2, -31046, -1, 131, 13238, -11, 59},
-    { 1,  0,  2, -2,  2, 28593, 0, -1, -12338, 10, -3},
-    {-1,  0,  2,  0,  1, 20441, 21, 10, -10758, 0, -3},
-    { 2,  0,  0,  0,  0, 29243, 0, -74, -609, 0, 13},
-    { 0,  0,  2,  0,  0, 25887, 0, -66, -550, 0, 11},
-    { 0,  1,  0,  0,  1, -14053, -25, 79, 8551, -2, -45},
-    {-1,  0,  0,  2,  1, 15164, 10, 11, -8001, 0, -1},
-    { 0,  2,  2, -2,  2, -15794, 72, -16, 6850, -42, -5},
-    { 0,  0, -2,  2,  0, 21783, 0, 13, -167, 0, 13},
-    { 1,  0,  0, -2,  1, -12873, -10, -37, 6953, 0, -14},
-    { 0, -1,  0,  0,  1, -12654, 11, 63, 6415, 0, 26},
-    {-1,  0,  2,  2,  1, -10204, 0, 25, 5222, 0, 15},
-    { 0,  2,  0,  0,  0, 16707, -85, -10, 168, -1, 10},
-    { 1,  0,  2,  2,  2, -7691, 0, 44, 3268, 0, 19},
-    {-2,  0,  2,  0,  0, -11024, 0, -14, 104, 0, 2},
-    { 0,  1,  2,  0,  2, 7566, -21, -11, -3250, 0, -5},
-    { 0,  0,  2,  2,  1, -6637, -11, 25, 3353, 0, 14},
-    { 0, -1,  2,  0,  2, -7141, 21, 8, 3070, 0, 4},
-    { 0,  0,  0,  2,  1, -6302, -11, 2, 3272, 0, 4},
-    { 1,  0,  2, -2,  1, 5800, 10, 2, -3045, 0, -1},
-    { 2,  0,  2, -2,  2, 6443, 0, -7, -2768, 0, -4},
-    {-2,  0,  0,  2,  1, -5774, -11, -15, 3041, 0, -5},
-    { 2,  0,  2,  0,  1, -5350, 0, 21, 2695, 0, 12},
-    { 0, -1,  2, -2,  1, -4752, -11, -3, 2719, 0, -3},
-    { 0,  0,  0, -2,  1, -4940, -11, -21, 2720, 0, -9},
-    {-1, -1,  0,  2,  0, 7350, 0, -8, -51, 0, 4},
-    { 2,  0,  0, -2,  1, 4065, 0, 6, -2206, 0, 1},
-    { 1,  0,  0,  2,  0, 6579, 0, -24, -199, 0, 2},
-    { 0,  1,  2, -2,  1, 3579, 0, 5, -1900, 0, 1},
-    { 1, -1,  0,  0,  0, 4725, 0, -6, -41, 0, 3},
-    {-2,  0,  2,  0,  2, -3075, 0, -2, 1313, 0, -1},
-    { 3,  0,  2,  0,  2, -2904, 0, 15, 1233, 0, 7},
-    { 0, -1,  0,  2,  0, 4348, 0, -10, -81, 0, 2},
-    { 1, -1,  2,  0,  2, -2878, 0, 8, 1232, 0, 4},
-    { 0,  0,  0,  1,  0, -4230, 0, 5, -20, 0, -2},
-    {-1, -1,  2,  2,  2, -2819, 0, 7, 1207, 0, 3},
-    {-1,  0,  2,  0,  0, -4056, 0, 5, 40, 0, -2},
-    { 0, -1,  2,  2,  2, -2647, 0, 11, 1129, 0, 5},
-    {-2,  0,  0,  0,  1, -2294, 0, -10, 1266, 0, -4},
-    { 1,  1,  2,  0,  2, 2481, 0, -7, -1062, 0, -3},
-    { 2,  0,  0,  0,  1, 2179, 0, -2, -1129, 0, -2},
-    {-1,  1,  0,  1,  0, 3276, 0, 1, -9, 0, 0},
-    { 1,  1,  0,  0,  0, -3389, 0, 5, 35, 0, -2},
-    { 1,  0,  2,  0,  0, 3339, 0, -13, -107, 0, 1},
-    {-1,  0,  2, -2,  1, -1987, 0, -6, 1073, 0, -2},
-    { 1,  0,  0,  0,  2, -1981, 0, 0, 854, 0, 0},
-    {-1,  0,  0,  1,  0, 4026, 0, -353, -553, 0, -139},
-    { 0,  0,  2,  1,  2, 1660, 0, -5, -710, 0, -2},
-    {-1,  0,  2,  4,  2, -1521, 0, 9, 647, 0, 4},
-    {-1,  1,  0,  1,  1, 1314, 0, 0, -700, 0, 0},
-    { 0, -2,  2, -2,  1, -1283, 0, 0, 672, 0, 0},
-    { 1,  0,  2,  2,  1, -1331, 0, 8, 663, 0, 4},
-    {-2,  0,  2,  2,  2, 1383, 0, -2, -594, 0, -2},
-    {-1,  0,  0,  0,  2, 1405, 0, 4, -610, 0, 2},
-    { 1,  1,  2, -2,  2, 1290, 0, 0, -556, 0, 0},
+    {-172064161, -174666, 33386, 92052331, 9086, 15377, 0, 0, 0, 0, 1},
+    {-13170906, -1675, -13696, 5730336, -3015, -4587, 0, 0, 2, -2, 2},
+    {-2276413, -234, 2796, 978459, -485, 1374, 0, 0, 2, 0, 2},
+    {2074554, 207, -698, -897492, 470, -291, 0, 0, 0, 0, 2},
+    {1475877, -3633, 11817, 73871, -184, -1924, 0, 1, 0, 0, 0},
+    {-516821, 1226, -524, 224386, -677, -174, 0, 1, 2, -2, 2},
+    {711159, 73, -872, -6750, 0, 358, 1, 0, 0, 0, 0},
+    {-387298, -367, 380, 200728, 18, 318, 0, 0, 2, 0, 1},
+    {-301461, -36, 816, 129025, -63, 367, 1, 0, 2, 0, 2},
+    {215829, -494, 111, -95929, 299, 132, 0, -1, 2, -2, 2},
+    {128227, 137, 181, -68982, -9, 39, 0, 0, 2, -2, 1},
+    {123457, 11, 19, -53311, 32, -4, -1, 0, 2, 0, 2},
+    {156994, 10, -168, -1235, 0, 82, -1, 0, 0, 2, 0},
+    {63110, 63, 27, -33228, 0, -9, 1, 0, 0, 0, 1},
+    {-57976, -63, -189, 31429, 0, -75, -1, 0, 0, 0, 1},
+    {-59641, -11, 149, 25543, -11, 66, -1, 0, 2, 2, 2},
+    {-51613, -42, 129, 26366, 0, 78, 1, 0, 2, 0, 1},
+    {45893, 50, 31, -24236, -10, 20, -2, 0, 2, 0, 1},
+    {63384, 11, -150, -1220, 0, 29, 0, 0, 0, 2, 0},
+    {-38571, -1, 158, 16452, -11, 68, 0, 0, 2, 2, 2},
+    {32481, 0, 0, -13870, 0, 0, 0, -2, 2, -2, 2},
+    {-47722, 0, -18, 477, 0, -25, -2, 0, 0, 2, 0},
+    {-31046, -1, 131, 13238, -11, 59, 2, 0, 2, 0, 2},
+    {28593, 0, -1, -12338, 10, -3, 1, 0, 2, -2, 2},
+    {20441, 21, 10, -10758, 0, -3, -1, 0, 2, 0, 1},
+    {29243, 0, -74, -609, 0, 13, 2, 0, 0, 0, 0},
+    {25887, 0, -66, -550, 0, 11, 0, 0, 2, 0, 0},
+    {-14053, -25, 79, 8551, -2, -45, 0, 1, 0, 0, 1},
+    {15164, 10, 11, -8001, 0, -1, -1, 0, 0, 2, 1},
+    {-15794, 72, -16, 6850, -42, -5, 0, 2, 2, -2, 2},
+    {21783, 0, 13, -167, 0, 13, 0, 0, -2, 2, 0},
+    {-12873, -10, -37, 6953, 0, -14, 1, 0, 0, -2, 1},
+    {-12654, 11, 63, 6415, 0, 26, 0, -1, 0, 0, 1},
+    {-10204, 0, 25, 5222, 0, 15, -1, 0, 2, 2, 1},
+    {16707, -85, -10, 168, -1, 10, 0, 2, 0, 0, 0},
+    {-7691, 0, 44, 3268, 0, 19, 1, 0, 2, 2, 2},
+    {-11024, 0, -14, 104, 0, 2, -2, 0, 2, 0, 0},
+    {7566, -21, -11, -3250, 0, -5, 0, 1, 2, 0, 2},
+    {-6637, -11, 25, 3353, 0, 14, 0, 0, 2, 2, 1},
+    {-7141, 21, 8, 3070, 0, 4, 0, -1, 2, 0, 2},
+    {-6302, -11, 2, 3272, 0, 4, 0, 0, 0, 2, 1},
+    {5800, 10, 2, -3045, 0, -1, 1, 0, 2, -2, 1},
+    {6443, 0, -7, -2768, 0, -4, 2, 0, 2, -2, 2},
+    {-5774, -11, -15, 3041, 0, -5, -2, 0, 0, 2, 1},
+    {-5350, 0, 21, 2695, 0, 12, 2, 0, 2, 0, 1},
+    {-4752, -11, -3, 2719, 0, -3, 0, -1, 2, -2, 1},
+    {-4940, -11, -21, 2720, 0, -9, 0, 0, 0, -2, 1},
+    {7350, 0, -8, -51, 0, 4, -1, -1, 0, 2, 0},
+    {4065, 0, 6, -2206, 0, 1, 2, 0, 0, -2, 1},
+    {6579, 0, -24, -199, 0, 2, 1, 0, 0, 2, 0},
+    {3579, 0, 5, -1900, 0, 1, 0, 1, 2, -2, 1},
+    {4725, 0, -6, -41, 0, 3, 1, -1, 0, 0, 0},
+    {-3075, 0, -2, 1313, 0, -1, -2, 0, 2, 0, 2},
+    {-2904, 0, 15, 1233, 0, 7, 3, 0, 2, 0, 2},
+    {4348, 0, -10, -81, 0, 2, 0, -1, 0, 2, 0},
+    {-2878, 0, 8, 1232, 0, 4, 1, -1, 2, 0, 2},
+    {-4230, 0, 5, -20, 0, -2, 0, 0, 0, 1, 0},
+    {-2819, 0, 7, 1207, 0, 3, -1, -1, 2, 2, 2},
+    {-4056, 0, 5, 40, 0, -2, -1, 0, 2, 0, 0},
+    {-2647, 0, 11, 1129, 0, 5, 0, -1, 2, 2, 2},
+    {-2294, 0, -10, 1266, 0, -4, -2, 0, 0, 0, 1},
+    {2481, 0, -7, -1062, 0, -3, 1, 1, 2, 0, 2},
+    {2179, 0, -2, -1129, 0, -2, 2, 0, 0, 0, 1},
+    {3276, 0, 1, -9, 0, 0, -1, 1, 0, 1, 0},
+    {-3389, 0, 5, 35, 0, -2, 1, 1, 0, 0, 0},
+    {3339, 0, -13, -107, 0, 1, 1, 0, 2, 0, 0},
+    {-1987, 0, -6, 1073, 0, -2, -1, 0, 2, -2, 1},
+    {-1981, 0, 0, 854, 0, 0, 1, 0, 0, 0, 2},
+    {4026, 0, -353, -553, 0, -139, -1, 0, 0, 1, 0},
+    {1660, 0, -5, -710, 0, -2, 0, 0, 2, 1, 2},
+    {-1521, 0, 9, 647, 0, 4, -1, 0, 2, 4, 2},
+    {1314, 0, 0, -700, 0, 0, -1, 1, 0, 1, 1},
+    {-1283, 0, 0, 672, 0, 0, 0, -2, 2, -2, 1},
+    {-1331, 0, 8, 663, 0, 4, 1, 0, 2, 2, 1},
+    {1383, 0, -2, -594, 0, -2, -2, 0, 2, 2, 2},
+    {1405, 0, 4, -610, 0, 2, -1, 0, 0, 0, 2},
+    {1290, 0, 0, -556, 0, 0, 1, 1, 2, -2, 2},
 };
 
-}  // namespace
-
-/* IAU 2000B nutation: within ~1 mas of IAU 2000A over 1995-2050 and a few
- * mas over 1850-2150, including the fixed offsets that stand in for the
- * planetary terms. */
-void nutation(double jd_tt, double& dpsi, double& deps) {
-    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
-    const double turn = 1296000.0; /* arcsec */
-
-    /* Delaunay arguments (Simon et al. 1994). */
-    const double l = std::fmod(485868.249036 + 1717915923.2178 * T, turn) * ARCSEC;
-    const double lp = std::fmod(1287104.79305 + 129596581.0481 * T, turn) * ARCSEC;
-    const double f = std::fmod(335779.526232 + 1739527262.8478 * T, turn) * ARCSEC;
-    const double d = std::fmod(1072260.70369 + 1602961601.2090 * T, turn) * ARCSEC;
-    const double om = std::fmod(450160.398036 - 6962890.5431 * T, turn) * ARCSEC;
-
-    double dp = 0.0, de = 0.0;
-    for (int i = (int)(sizeof kNutation / sizeof kNutation[0]) - 1; i >= 0; --i) {
-        const NutTerm& t = kNutation[i];
-        const double arg = t.l * l + t.lp * lp + t.f * f + t.d * d + t.om * om;
-        const double s = std::sin(arg), c = std::cos(arg);
-        dp += (t.ps + t.pst * T) * s + t.pc * c;
-        de += (t.ec + t.ect * T) * c + t.es * s;
-    }
-    dpsi = dp * 1e-7 * ARCSEC - 0.135e-3 * ARCSEC;
-    deps = de * 1e-7 * ARCSEC + 0.388e-3 * ARCSEC;
-}
-
-void ecliptic_to_equatorial(double lon, double lat, double jd_tt, double* ra,
-                            double* dec) {
-    double dpsi, deps;
-    nutation(jd_tt, dpsi, deps);
-    const double eps = mean_obliquity(jd_tt) + deps;
-    const double ce = std::cos(eps), se = std::sin(eps);
-    const double sl = std::sin(lon), cl = std::cos(lon);
-    const double sb = std::sin(lat), cb = std::cos(lat);
-    const double x = cb * cl;
-    const double y = ce * cb * sl - se * sb;
-    const double z = se * cb * sl + ce * sb;
-    *ra = normalize(std::atan2(y, x));
-    *dec = std::asin(z);
-}
-
-void equatorial_to_ecliptic(double ra, double dec, double jd_tt, double* lon,
-                            double* lat) {
-    double dpsi, deps;
-    nutation(jd_tt, dpsi, deps);
-    const double eps = mean_obliquity(jd_tt) + deps;
-    const double ce = std::cos(eps), se = std::sin(eps);
-    const double x = std::cos(dec) * std::cos(ra);
-    const double y = std::cos(dec) * std::sin(ra);
-    const double z = std::sin(dec);
-    const double yl = y * ce + z * se;
-    const double zl = -y * se + z * ce;
-    *lon = normalize(std::atan2(yl, x));
-    *lat = std::asin(zl);
-}
-
-namespace {
-
-struct Mat3 {
-    double m[3][3];
+struct CS {
+    double c, s;
 };
+
+inline CS cs_mul(CS a, CS b) {
+    return {a.c * b.c - a.s * b.s, a.s * b.c + a.c * b.s};
+}
+
+inline void cs_table(double angle, CS* tab, int max_k) {
+    tab[0] = {1.0, 0.0};
+    tab[1] = {std::cos(angle), std::sin(angle)};
+    for (int k = 2; k <= max_k; ++k) tab[k] = cs_mul(tab[k - 1], tab[1]);
+}
+
+inline void cs_combine(CS& acc, const CS* tab, int m) {
+    if (m == 0) return;
+    const CS e = tab[m > 0 ? m : -m];
+    const double es = (m > 0) ? e.s : -e.s;
+    const double nc = acc.c * e.c - acc.s * es;
+    const double ns = acc.s * e.c + acc.c * es;
+    acc = {nc, ns};
+}
+
+struct NutCache {
+    bool valid = false;
+    double jd = 0.0;
+    double dpsi = 0.0, deps = 0.0, dpsi_dot = 0.0;
+};
+thread_local NutCache g_nut;
 
 Mat3 mul(const Mat3& a, const Mat3& b) {
     Mat3 r{};
@@ -277,27 +182,27 @@ Mat3 transpose(const Mat3& a) {
     return r;
 }
 
-}  // namespace
-
-/*
- * IAU-1976 mean ecliptic of date -> IAU-2006 mean ecliptic of date.
- *
- * The 1976 frame is R1(eps80) P76 applied to the J2000 mean equator (which
- * the IAU-1976 reduction takes as the ICRS, i.e. no frame bias).  The 2006
- * ecliptic of date is R3(-psib) R1(phib) R3(gamb) applied to the GCRS, with
- * the Fukushima-Williams angles (ERFA pfw06), which include the frame bias.
- * The rotation is ~0.04" plus the 0.3"/century general precession change.
- */
-Vec3 frame_1976_to_2006(double jd_tt, const Vec3& v) {
+Mat3 compute_ecl76(double jd_tt) {
     const double t = (jd_tt - J2000) / DAYS_PER_CENTURY;
-
     const double zeta = (2306.2181 + (0.30188 + 0.017998 * t) * t) * t * ARCSEC;
     const double z = (2306.2181 + (1.09468 + 0.018203 * t) * t) * t * ARCSEC;
     const double theta =
         (2004.3109 + (-0.42665 - 0.041833 * t) * t) * t * ARCSEC;
     const Mat3 p76 = mul(rot3(-z), mul(rot2(theta), rot3(-zeta)));
-    const Mat3 ecl76 = mul(rot1(obliquity_iau1980(jd_tt)), p76);
+    return mul(rot1(obliquity_iau1980(jd_tt)), p76);
+}
 
+/* rot1(-obliquity_iau1980(J2000)): ecliptic J2000 -> equatorial J2000. */
+constexpr Mat3 kInvE0 = {{{1.0, 0.0, 0.0},
+                          {0.0, 0.91748206206918181, -0.39777715593191365},
+                          {0.0, 0.39777715593191365, 0.91748206206918181}}};
+
+Mat3 compute_j2000_to_date(double jd_tt) {
+    return mul(compute_ecl76(jd_tt), kInvE0);
+}
+
+Mat3 compute_frame_76_to_06(double jd_tt, const Mat3& ecl76) {
+    const double t = (jd_tt - J2000) / DAYS_PER_CENTURY;
     const double gamb =
         (-0.052928 +
          t * (10.556378 +
@@ -317,11 +222,204 @@ Vec3 frame_1976_to_2006(double jd_tt, const Vec3& v) {
                    t * (-0.00018522 + t * (-0.000026452 - t * 0.0000000148))))) *
         ARCSEC;
     const Mat3 ecl06 = mul(rot3(-psib), mul(rot1(phib), rot3(gamb)));
+    return mul(ecl06, transpose(ecl76));
+}
 
-    const Mat3 r = mul(ecl06, transpose(ecl76));
-    return {r.m[0][0] * v.x + r.m[0][1] * v.y + r.m[0][2] * v.z,
-            r.m[1][0] * v.x + r.m[1][1] * v.y + r.m[1][2] * v.z,
-            r.m[2][0] * v.x + r.m[2][1] * v.y + r.m[2][2] * v.z};
+struct FrameCache {
+    bool valid = false;
+    double jd = 0.0;
+    bool has_76_06 = false;
+    bool has_76_06_d = false;
+    bool has_j2000 = false;
+    bool has_j2000_d = false;
+    Mat3 ecl76;
+    Mat3 r76_06, rd76_06;
+    Mat3 j2000, j2000_d, j2000_dd;
+};
+thread_local FrameCache g_frame;
+
+FrameCache& frame_for(double jd_tt) {
+    if (!g_frame.valid || g_frame.jd != jd_tt) {
+        g_frame.valid = true;
+        g_frame.jd = jd_tt;
+        g_frame.has_76_06 = false;
+        g_frame.has_76_06_d = false;
+        g_frame.has_j2000 = false;
+        g_frame.has_j2000_d = false;
+        g_frame.ecl76 = compute_ecl76(jd_tt);
+    }
+    return g_frame;
+}
+
+}  // namespace
+
+/* IAU 2000B nutation (and daily rate of dpsi): within ~1 mas of IAU 2000A
+ * over 1995-2050 and a few mas over 1850-2150.  All 77 terms are combined
+ * from the 5 base Delaunay angles by angle-addition (5 sincos calls). */
+void nutation_with_rate(double jd_tt, double& dpsi, double& deps,
+                        double& dpsi_dot) {
+    if (g_nut.valid && g_nut.jd == jd_tt) {
+        dpsi = g_nut.dpsi;
+        deps = g_nut.deps;
+        dpsi_dot = g_nut.dpsi_dot;
+        return;
+    }
+    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
+    const double turn = 1296000.0; /* arcsec */
+
+    constexpr double kLRate = 1717915923.2178 * ARCSEC / DAYS_PER_CENTURY;
+    constexpr double kLpRate = 129596581.0481 * ARCSEC / DAYS_PER_CENTURY;
+    constexpr double kFRate = 1739527262.8478 * ARCSEC / DAYS_PER_CENTURY;
+    constexpr double kDRate = 1602961601.2090 * ARCSEC / DAYS_PER_CENTURY;
+    constexpr double kOmRate = -6962890.5431 * ARCSEC / DAYS_PER_CENTURY;
+
+    /* Delaunay arguments (Simon et al. 1994). */
+    const double l = std::fmod(485868.249036 + 1717915923.2178 * T, turn) * ARCSEC;
+    const double lp = std::fmod(1287104.79305 + 129596581.0481 * T, turn) * ARCSEC;
+    const double f = std::fmod(335779.526232 + 1739527262.8478 * T, turn) * ARCSEC;
+    const double d = std::fmod(1072260.70369 + 1602961601.2090 * T, turn) * ARCSEC;
+    const double om = std::fmod(450160.398036 - 6962890.5431 * T, turn) * ARCSEC;
+
+    CS tl[4], tlp[3], tf[3], td[5], tom[3];
+    cs_table(l, tl, 3);
+    cs_table(lp, tlp, 2);
+    cs_table(f, tf, 2);
+    cs_table(d, td, 4);
+    cs_table(om, tom, 2);
+
+    double dp = 0.0, de = 0.0, dp_dot = 0.0;
+    for (int i = (int)(sizeof kNutation / sizeof kNutation[0]) - 1; i >= 0; --i) {
+        const NutTerm& t = kNutation[i];
+        CS cs = {1.0, 0.0};
+        cs_combine(cs, tl, t.l);
+        cs_combine(cs, tlp, t.lp);
+        cs_combine(cs, tf, t.f);
+        cs_combine(cs, td, t.d);
+        cs_combine(cs, tom, t.om);
+        const double ps = t.ps + t.pst * T;
+        dp += ps * cs.s + t.pc * cs.c;
+        de += (t.ec + t.ect * T) * cs.c + t.es * cs.s;
+        const double rate = t.l * kLRate + t.lp * kLpRate + t.f * kFRate +
+                            t.d * kDRate + t.om * kOmRate;
+        dp_dot += (t.pst / DAYS_PER_CENTURY) * cs.s +
+                  rate * (ps * cs.c - t.pc * cs.s);
+    }
+    dpsi = dp * 1e-7 * ARCSEC - 0.135e-3 * ARCSEC;
+    deps = de * 1e-7 * ARCSEC + 0.388e-3 * ARCSEC;
+    dpsi_dot = dp_dot * 1e-7 * ARCSEC;
+    g_nut = {true, jd_tt, dpsi, deps, dpsi_dot};
+}
+
+void nutation(double jd_tt, double& dpsi, double& deps) {
+    double dpsi_dot;
+    nutation_with_rate(jd_tt, dpsi, deps, dpsi_dot);
+}
+
+void precess_ecliptic_j2000_to_date(double jd_tt, double& lon, double& lat) {
+    const Vec3 v = precess_j2000_to_date_vec(jd_tt, spherical_to_cartesian(lon, lat, 1.0));
+    lon = normalize(std::atan2(v.y, v.x));
+    lat = std::asin(v.z);
+}
+
+Vec3 precess_j2000_to_date_vec(double jd_tt, const Vec3& v) {
+    FrameCache& fc = frame_for(jd_tt);
+    if (!fc.has_j2000) {
+        fc.j2000 = mul(fc.ecl76, kInvE0);
+        fc.has_j2000 = true;
+    }
+    return mat_vec(fc.j2000, v);
+}
+
+void precess_j2000_to_date_state(double jd_tt, const State& in, State& out) {
+    FrameCache& fc = frame_for(jd_tt);
+    if (!fc.has_j2000) {
+        fc.j2000 = mul(fc.ecl76, kInvE0);
+        fc.has_j2000 = true;
+    }
+    if (!fc.has_j2000_d) {
+        const double H = 1.0;
+        const Mat3 mm = compute_j2000_to_date(jd_tt - H);
+        const Mat3 mp = compute_j2000_to_date(jd_tt + H);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) {
+                fc.j2000_d.m[i][j] = (mp.m[i][j] - mm.m[i][j]) * (0.5 / H);
+                fc.j2000_dd.m[i][j] =
+                    (mp.m[i][j] + mm.m[i][j] - 2.0 * fc.j2000.m[i][j]) / (H * H);
+            }
+        fc.has_j2000_d = true;
+    }
+    const Vec3 mp = mat_vec(fc.j2000, in.p);
+    const Vec3 mv = mat_vec(fc.j2000, in.v);
+    const Vec3 ma = mat_vec(fc.j2000, in.a);
+    const Vec3 dp = mat_vec(fc.j2000_d, in.p);
+    const Vec3 dv = mat_vec(fc.j2000_d, in.v);
+    const Vec3 ddp = mat_vec(fc.j2000_dd, in.p);
+    out.p = mp;
+    out.v = {mv.x + dp.x, mv.y + dp.y, mv.z + dp.z};
+    out.a = {ma.x + 2.0 * dv.x + ddp.x, ma.y + 2.0 * dv.y + ddp.y,
+             ma.z + 2.0 * dv.z + ddp.z};
+}
+
+void ecliptic_to_equatorial(double lon, double lat, double jd_tt, double* ra,
+                            double* dec) {
+    double dpsi, deps;
+    nutation(jd_tt, dpsi, deps);
+    const double eps = mean_obliquity(jd_tt) + deps;
+    const double ce = std::cos(eps), se = std::sin(eps);
+    const double sl = std::sin(lon), cl = std::cos(lon);
+    const double sb = std::sin(lat), cb = std::cos(lat);
+    const double x = cb * cl;
+    const double y = ce * cb * sl - se * sb;
+    const double z = se * cb * sl + ce * sb;
+    *ra = normalize(std::atan2(y, x));
+    *dec = std::asin(z);
+}
+
+void equatorial_to_ecliptic(double ra, double dec, double jd_tt, double* lon,
+                            double* lat) {
+    double dpsi, deps;
+    nutation(jd_tt, dpsi, deps);
+    const double eps = mean_obliquity(jd_tt) + deps;
+    const double ce = std::cos(eps), se = std::sin(eps);
+    const double cd = std::cos(dec);
+    const double x = cd * std::cos(ra);
+    const double y = cd * std::sin(ra);
+    const double z = std::sin(dec);
+    const double yl = y * ce + z * se;
+    const double zl = -y * se + z * ce;
+    *lon = normalize(std::atan2(yl, x));
+    *lat = std::asin(zl);
+}
+
+/*
+ * IAU-1976 mean ecliptic of date -> IAU-2006 mean ecliptic of date.
+ */
+void frame_1976_to_2006_mats(double jd_tt, Mat3& r, Mat3& rd) {
+    FrameCache& fc = frame_for(jd_tt);
+    if (!fc.has_76_06) {
+        fc.r76_06 = compute_frame_76_to_06(jd_tt, fc.ecl76);
+        fc.has_76_06 = true;
+    }
+    if (!fc.has_76_06_d) {
+        const double H = 1.0;
+        const Mat3 rm = compute_frame_76_to_06(jd_tt - H, compute_ecl76(jd_tt - H));
+        const Mat3 rp = compute_frame_76_to_06(jd_tt + H, compute_ecl76(jd_tt + H));
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                fc.rd76_06.m[i][j] = (rp.m[i][j] - rm.m[i][j]) * (0.5 / H);
+        fc.has_76_06_d = true;
+    }
+    r = fc.r76_06;
+    rd = fc.rd76_06;
+}
+
+Vec3 frame_1976_to_2006(double jd_tt, const Vec3& v) {
+    FrameCache& fc = frame_for(jd_tt);
+    if (!fc.has_76_06) {
+        fc.r76_06 = compute_frame_76_to_06(jd_tt, fc.ecl76);
+        fc.has_76_06 = true;
+    }
+    return mat_vec(fc.r76_06, v);
 }
 
 /* IAU 2006 GMST: the Earth rotation angle plus the accumulated precession

@@ -98,14 +98,14 @@ double delta_t_polynomial(double y) {
 double delta_t_seconds(double y) {
     using namespace eph::delta_t;
     if (y < kFirstYear)
-        return delta_t_polynomial(y) + kTable[0] -
+        return delta_t_polynomial(y) + kTable[0] * 0.01 -
                delta_t_polynomial(kFirstYear);
     if (y >= kLastYear)
-        return delta_t_polynomial(y) + kTable[kLastYear - kFirstYear] -
+        return delta_t_polynomial(y) + kTable[kLastYear - kFirstYear] * 0.01 -
                delta_t_polynomial(kLastYear);
     const int i = static_cast<int>(std::floor(y)) - kFirstYear;
     const double f = y - std::floor(y);
-    return kTable[i] + f * (kTable[i + 1] - kTable[i]);
+    return (kTable[i] + f * (kTable[i + 1] - kTable[i])) * 0.01;
 }
 
 }  // namespace

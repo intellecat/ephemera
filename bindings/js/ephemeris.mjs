@@ -88,13 +88,19 @@ export async function fromWasm(source) {
   const e = instance.exports;
   if (e._initialize) e._initialize(); // runs constructors: loads built-in data
 
-  const scratch = e.malloc(64); // eph_position (48 bytes) / eph_observer / out doubles
+  const scratch = e.malloc(448); // [0..423] structs (eph_orbit = 424 B), [424..447] eph_observer (24 B)
+  const obsPtr = scratch + 424;
   const f64 = (ptr, n) => new Float64Array(e.memory.buffer, ptr, n);
+  const i32 = (ptr, n) => new Int32Array(e.memory.buffer, ptr, n);
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
 
-  const observer = (lonDeg, latDeg, elevationM = 0) => {
-    const p = e.malloc(24);
-    f64(p, 3).set([lonDeg / DEG, latDeg / DEG, elevationM]);
-    return p;
+  const writeObserver = (lonDeg, latDeg, elevationM = 0) => {
+    const view = f64(obsPtr, 3);
+    view[0] = lonDeg / DEG;
+    view[1] = latDeg / DEG;
+    view[2] = elevationM;
+    return obsPtr;
   };
 
   // A NUL-terminated string in wasm memory ('' for NULL).
@@ -103,9 +109,21 @@ export async function fromWasm(source) {
     const bytes = new Uint8Array(e.memory.buffer, ptr);
     let end = 0;
     while (bytes[end] !== 0) end++;
-    return new TextDecoder().decode(bytes.subarray(0, end));
+    return decoder.decode(bytes.subarray(0, end));
   };
-  const i32 = (ptr, n) => new Int32Array(e.memory.buffer, ptr, n);
+
+  const withCString = (str, fn) => {
+    const bytes = encoder.encode(str + '\0');
+    if (bytes.length <= 424) {
+      new Uint8Array(e.memory.buffer, scratch, bytes.length).set(bytes);
+      return fn(scratch);
+    }
+    const p = e.malloc(bytes.length);
+    new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
+    const out = fn(p);
+    e.free(p);
+    return out;
+  };
 
   const readPosition = (rc) => {
     if (rc !== 0) return null; // no data loaded for this body or date
@@ -188,61 +206,45 @@ export async function fromWasm(source) {
     bodyName: (body) => cString(e.eph_body_name(body)),
     topocentric(body, jdUt, lonDeg, latDeg, elevationM = 0, { year } = {}) {
       const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
-      const obs = observer(lonDeg, latDeg, elevationM);
-      const rc = e.eph_position_topocentric_ut(body, jdUt, y, obs, scratch);
-      e.free(obs);
-      return readPosition(rc);
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      return readPosition(e.eph_position_topocentric_ut(body, jdUt, y, obs, scratch));
     },
 
     ascMc(jdUt, lonDeg, latDeg) {
-      const obs = observer(lonDeg, latDeg);
+      const obs = writeObserver(lonDeg, latDeg);
       e.eph_asc_mc(jdUt, obs, scratch, scratch + 8);
-      e.free(obs);
       const [asc, mc] = f64(scratch, 2);
       return { asc: asc * DEG, mc: mc * DEG };
     },
     houses(jdUt, lonDeg, latDeg, system = HouseSystem.Porphyry) {
-      const obs = observer(lonDeg, latDeg);
-      const cusps = e.malloc(96);
-      const rc = e.eph_houses(jdUt, obs, system, cusps);
+      const obs = writeObserver(lonDeg, latDeg);
+      const rc = e.eph_houses(jdUt, obs, system, scratch);
       // rc 1: the system is undefined there (polar); Porphyry cusps.
-      const out = rc >= 0 ? Array.from(f64(cusps, 12), (c) => c * DEG) : null;
-      e.free(cusps);
-      e.free(obs);
-      return out;
+      return rc >= 0 ? Array.from(f64(scratch, 12), (c) => c * DEG) : null;
     },
     // houses() plus fallback: true where the system is undefined (Placidus,
     // Koch, Alcabitius inside the polar circles) and Porphyry was used.
     housesInfo(jdUt, lonDeg, latDeg, system = HouseSystem.Porphyry) {
-      const obs = observer(lonDeg, latDeg);
-      const cusps = e.malloc(96);
-      const rc = e.eph_houses(jdUt, obs, system, cusps);
-      const out = rc >= 0
-        ? { cusps: Array.from(f64(cusps, 12), (c) => c * DEG), fallback: rc === 1 } : null;
-      e.free(cusps);
-      e.free(obs);
-      return out;
+      const obs = writeObserver(lonDeg, latDeg);
+      const rc = e.eph_houses(jdUt, obs, system, scratch);
+      return rc >= 0
+        ? { cusps: Array.from(f64(scratch, 12), (c) => c * DEG), fallback: rc === 1 } : null;
     },
     // Asc, MC, ARMC, Vertex, equatorial Ascendant, co-Ascendants, polar
     // Ascendant (degrees).
     houseAngles(jdUt, lonDeg, latDeg) {
-      const obs = observer(lonDeg, latDeg);
-      const out = e.malloc(64);
-      e.eph_house_angles(jdUt, obs, out);
+      const obs = writeObserver(lonDeg, latDeg);
+      e.eph_house_angles(jdUt, obs, scratch);
       const [ascendant, mc, armc, vertex, equatorialAscendant, coAscendantKoch,
-             coAscendantMunkasey, polarAscendant] = Array.from(f64(out, 8), (x) => x * DEG);
-      e.free(out);
-      e.free(obs);
+             coAscendantMunkasey, polarAscendant] = Array.from(f64(scratch, 8), (x) => x * DEG);
       return { ascendant, mc, armc, vertex, equatorialAscendant, coAscendantKoch,
                coAscendantMunkasey, polarAscendant };
     },
     // House (1.0 .. 12.999) of an ecliptic longitude, cusps from houses().
     housePosition(cusps, lonDeg) {
-      const p = e.malloc(96);
-      f64(p, 12).set(cusps.map((c) => c / DEG));
-      const h = e.eph_house_position(p, lonDeg / DEG);
-      e.free(p);
-      return h;
+      const view = f64(scratch, 12);
+      for (let i = 0; i < 12; i++) view[i] = cusps[i] / DEG;
+      return e.eph_house_position(scratch, lonDeg / DEG);
     },
     // { phaseAngle, phase (0..1), elongation, diameter (degrees), magnitude }.
     phenomena(body, jdTt) {
@@ -274,11 +276,11 @@ export async function fromWasm(source) {
     // ascending/descending nodes, perihelion and aphelion as points, each
     // heliocentric and geocentric.  null if unsupported or without data.
     orbit(body, jdTt, method = OrbitMethod.Mean) {
-      const p = e.malloc(424);
-      const rc = e.eph_orbit_tt(body, jdTt, method, p);
-      const [semiMajorAxis, eccentricity, inclination, node, perihelion] = f64(p, 5);
+      const rc = e.eph_orbit_tt(body, jdTt, method, scratch);
+      if (rc !== 0) return null;
+      const [semiMajorAxis, eccentricity, inclination, node, perihelion] = f64(scratch, 5);
       const point = (offset) => {
-        const [lon, lat, dist, vlon, vlat, vdist] = f64(p + offset, 6);
+        const [lon, lat, dist, vlon, vlat, vdist] = f64(scratch + offset, 6);
         return { longitude: lon * DEG, latitude: lat * DEG, distance: dist,
                  longitudeSpeed: vlon * DEG, latitudeSpeed: vlat * DEG, distanceSpeed: vdist };
       };
@@ -286,12 +288,10 @@ export async function fromWasm(source) {
         ascendingNode: point(base), descendingNode: point(base + 48),
         perihelion: point(base + 96), aphelion: point(base + 144),
       });
-      const out = rc !== 0 ? null : {
+      return {
         semiMajorAxis, eccentricity, inclination: inclination * DEG, node: node * DEG,
         perihelion: perihelion * DEG, heliocentric: set(40), geocentric: set(232),
       };
-      e.free(p);
-      return out;
     },
     // Heliocentric longitude crossing (TT in and out).
     heliocentricCrossing(body, lonDeg, jdTt, direction = 1, maxDays = 40000, { ayanamsa } = {}) {
@@ -319,15 +319,14 @@ export async function fromWasm(source) {
     // Eclipses (TT Julian days in and out; 0 marks a phase that does not
     // occur; null if not found).  type: EclipseType flags.
     solarEclipse(jdTt, direction = 1) {
-      const p = e.malloc(104);
-      const rc = e.eph_solar_eclipse_next(jdTt, direction, p);
-      const type = new Int32Array(e.memory.buffer, p, 1)[0];
-      const saros = new Int32Array(e.memory.buffer, p + 48, 1)[0];
-      const [maximum, gamma, magnitude, lat, lon] = f64(p + 8, 5);
+      const rc = e.eph_solar_eclipse_next(jdTt, direction, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const saros = i32(scratch + 48, 1)[0];
+      const [maximum, gamma, magnitude, lat, lon] = f64(scratch + 8, 5);
       const [partialBegin, partialEnd, centralBegin, centralEnd, centerLineBegin,
-             centerLineEnd] = f64(p + 56, 6);
-      e.free(p);
-      return rc !== 0 ? null : {
+             centerLineEnd] = f64(scratch + 56, 6);
+      return {
         type, maximum, gamma, magnitude, latitude: lat * DEG, longitude: lon * DEG, saros,
         partialBegin, partialEnd, centralBegin, centralEnd, centerLineBegin, centerLineEnd,
       };
@@ -335,16 +334,14 @@ export async function fromWasm(source) {
     // The next/previous solar eclipse seen from a place (check altitude:
     // the Sun may be below the horizon).
     solarEclipseLocal(jdTt, lonDeg, latDeg, elevationM = 0, direction = 1) {
-      const obs = observer(lonDeg, latDeg, elevationM);
-      const p = e.malloc(80);
-      const rc = e.eph_solar_eclipse_local(jdTt, obs, direction, p);
-      const type = new Int32Array(e.memory.buffer, p, 1)[0];
-      const saros = new Int32Array(e.memory.buffer, p + 72, 1)[0];
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      const rc = e.eph_solar_eclipse_local(jdTt, obs, direction, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const saros = i32(scratch + 72, 1)[0];
       const [maximum, firstContact, secondContact, thirdContact, fourthContact, magnitude,
-             obscuration, altitude] = f64(p + 8, 8);
-      e.free(p);
-      e.free(obs);
-      return rc !== 0 ? null : {
+             obscuration, altitude] = f64(scratch + 8, 8);
+      return {
         type, maximum, firstContact, secondContact, thirdContact, fourthContact,
         magnitude, obscuration, altitude: altitude * DEG, saros,
       };
@@ -359,25 +356,22 @@ export async function fromWasm(source) {
     // The eclipse seen from a place at an instant: { type (0: none),
     // magnitude, obscuration, altitude }.
     solarEclipseHow(jdTt, lonDeg, latDeg, elevationM = 0) {
-      const obs = observer(lonDeg, latDeg, elevationM);
-      const p = e.malloc(32);
-      const rc = e.eph_solar_eclipse_how(jdTt, obs, p);
-      const type = i32(p, 1)[0];
-      const [magnitude, obscuration, altitude] = f64(p + 8, 3);
-      e.free(p);
-      e.free(obs);
-      return rc !== 0 ? null : { type, magnitude, obscuration, altitude: altitude * DEG };
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      const rc = e.eph_solar_eclipse_how(jdTt, obs, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const [magnitude, obscuration, altitude] = f64(scratch + 8, 3);
+      return { type, magnitude, obscuration, altitude: altitude * DEG };
     },
     lunarEclipse(jdTt, direction = 1) {
-      const p = e.malloc(96);
-      const rc = e.eph_lunar_eclipse_next(jdTt, direction, p);
-      const type = new Int32Array(e.memory.buffer, p, 1)[0];
-      const saros = new Int32Array(e.memory.buffer, p + 40, 1)[0];
-      const [maximum, gamma, umbralMagnitude, penumbralMagnitude] = f64(p + 8, 4);
+      const rc = e.eph_lunar_eclipse_next(jdTt, direction, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const saros = i32(scratch + 40, 1)[0];
+      const [maximum, gamma, umbralMagnitude, penumbralMagnitude] = f64(scratch + 8, 4);
       const [penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin,
-             totalEnd] = f64(p + 48, 6);
-      e.free(p);
-      return rc !== 0 ? null : {
+             totalEnd] = f64(scratch + 48, 6);
+      return {
         type, maximum, gamma, umbralMagnitude, penumbralMagnitude, saros,
         penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin, totalEnd,
       };
@@ -386,11 +380,7 @@ export async function fromWasm(source) {
     // body id for "433", "Eros" or "433 Eros" (usable with position(),
     // searches, phenomena, orbit()), or null.
     minorBody(name) {
-      const bytes = new TextEncoder().encode(name + '\0');
-      const p = e.malloc(bytes.length);
-      new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
-      const i = e.eph_minor_find(p);
-      e.free(p);
+      const i = withCString(name, (p) => e.eph_minor_find(p));
       return i < 0 ? null : MINOR_BASE + i;
     },
     minorCount: () => e.eph_minor_count(),
@@ -404,12 +394,7 @@ export async function fromWasm(source) {
     },
     // Fixed stars (load eph-stars.bin): index by name, "alf Leo" or "HIP n".
     starFind(name) {
-      const bytes = new TextEncoder().encode(name + '\0');
-      const p = e.malloc(bytes.length);
-      new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
-      const i = e.eph_star_find(p);
-      e.free(p);
-      return i;
+      return withCString(name, (p) => e.eph_star_find(p));
     },
     // Listing the catalogue: indices 0 .. starCount() - 1.
     starCount: () => e.eph_star_count(),

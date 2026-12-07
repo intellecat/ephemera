@@ -48,8 +48,9 @@ double radius_km(eph_body body) {
 /* H, G magnitude system (IAU 1985) for the minor bodies. */
 double hg_magnitude(double h, double g, double r, double delta, double i) {
     const double t = std::tan(i / 2);
-    const double phi1 = std::exp(-3.33 * std::pow(t, 0.63));
-    const double phi2 = std::exp(-1.87 * std::pow(t, 1.22));
+    const double lt = (t > 0.0) ? std::log(t) : 0.0;
+    const double phi1 = (t > 0.0) ? std::exp(-3.33 * std::exp(0.63 * lt)) : 1.0;
+    const double phi2 = (t > 0.0) ? std::exp(-1.87 * std::exp(1.22 * lt)) : 1.0;
     return h + 5 * std::log10(r * delta) -
            2.5 * std::log10((1 - g) * phi1 + g * phi2);
 }
@@ -68,7 +69,10 @@ double magnitude(eph_body body, double r, double delta, double i, double lat_sun
         return hg_magnitude(h, g, r, delta, i * eph::DEG); /* NaN without H */
     switch (body) {
         case EPH_SUN: return -26.74 + 5 * std::log10(delta);
-        case EPH_MOON: return 0.23 + d + 0.026 * i + 4e-9 * std::pow(i, 4);
+        case EPH_MOON: {
+            const double i2 = i * i;
+            return 0.23 + d + 0.026 * i + 4e-9 * i2 * i2;
+        }
         case EPH_MERCURY:
             return -0.613 + d +
                    i * (6.3280e-2 +
@@ -87,9 +91,8 @@ double magnitude(eph_body body, double r, double delta, double i, double lat_sun
             if (i <= 12.0) return -9.395 + d + i * (-3.7e-4 + i * 6.16e-4);
             const double x = i / 180.0;
             return -9.428 + d -
-                   2.5 * std::log10(1 - 1.507 * x - 0.363 * x * x -
-                                    0.062 * x * x * x + 2.809 * std::pow(x, 4) -
-                                    1.876 * std::pow(x, 5));
+                   2.5 * std::log10(1 + x * (-1.507 + x * (-0.363 +
+                                    x * (-0.062 + x * (2.809 - 1.876 * x)))));
         }
         case EPH_SATURN: {
             /* Eq. 10 (globe and rings, i <= 6.5 deg): the ring tilt is the

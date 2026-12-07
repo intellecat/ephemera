@@ -82,28 +82,24 @@ double max_heliocentric_rate(eph_body body) {
 double wrap(double a) { return eph::normalize(a + eph::PI) - eph::PI; }
 
 /* First zero of f after (direction +1) or before (-1) jd within max_days.
- * f(jd, value) returns false when it cannot be evaluated.  `angular`
- * values are wrapped angles: a jump of more than pi between two samples is
- * the wrap, not a crossing.  Steps are at least `step` days, and longer
- * while |value| / max_rate (radians/day; 0: unknown) says the value cannot
- * reach zero sooner. */
-template <typename F>
-bool find_zero(F f, double jd, int direction, double max_days, double step,
-               double max_rate, bool angular, double& found) {
+ * Non-template implementation avoids duplicating the solver per caller. */
+bool find_zero_fn(bool (*f)(double, double&, void*), void* ctx, double jd,
+                  int direction, double max_days, double step, double max_rate,
+                  bool angular, double& found) {
     if (direction != 1 && direction != -1) return false;
     if (!(max_days > 0.0)) return false;
     double t0 = jd, v0;
-    if (!f(t0, v0)) return false;
+    if (!f(t0, v0, ctx)) return false;
     /* A zero exactly at the start does not count. */
     if (v0 == 0.0) {
         t0 = jd + direction * 1e-6;
-        if (!f(t0, v0)) return false;
+        if (!f(t0, v0, ctx)) return false;
     }
     for (double s = 0.0;;) {
         s += max_rate > 0.0 ? std::fmax(step, std::fabs(v0) / max_rate) : step;
         const double t1 = jd + direction * std::fmin(s, max_days);
         double v1;
-        if (!f(t1, v1)) return false;
+        if (!f(t1, v1, ctx)) return false;
         const bool sign_change = (v0 < 0.0) != (v1 < 0.0) || v1 == 0.0;
         if (sign_change && !(angular && std::fabs(v1 - v0) > eph::PI)) {
             /* Refine [t0, t1] (false position, Illinois). */
@@ -112,7 +108,7 @@ bool find_zero(F f, double jd, int direction, double max_days, double step,
             for (int i = 0; i < 100 && std::fabs(b - a) > 1e-9; ++i) {
                 const double c = (fa * b - fb * a) / (fa - fb);
                 double fc;
-                if (!f(c, fc)) return false;
+                if (!f(c, fc, ctx)) return false;
                 if (fc == 0.0) {
                     a = b = c;
                     break;
@@ -138,6 +134,16 @@ bool find_zero(F f, double jd, int direction, double max_days, double step,
     }
 }
 
+template <typename F>
+bool find_zero(F f, double jd, int direction, double max_days, double step,
+               double max_rate, bool angular, double& found) {
+    auto thunk = [](double t, double& v, void* p) -> bool {
+        return (*static_cast<F*>(p))(t, v);
+    };
+    return find_zero_fn(thunk, &f, jd, direction, max_days, step, max_rate,
+                        angular, found);
+}
+
 double year_of(double jd) {
     int y, m;
     double d;
@@ -157,9 +163,9 @@ int sidereal_crossing(eph_body body, double longitude, bool helio, A ayan, doubl
         if (helio) {
             if (eph_heliocentric_tt(body, t, &lon, nullptr, nullptr) != 0) return false;
         } else {
-            eph_position p;
-            if (eph_position_apparent_tt(body, t, &p) != 0) return false;
-            lon = p.longitude;
+            double lat, dist;
+            if (!eph::position_apparent_nospeed_tt(body, t, lon, lat, dist))
+                return false;
         }
         const double a = ayan(t);
         if (std::isnan(a)) return false;
@@ -182,9 +188,10 @@ int eph_longitude_crossing(eph_body body, double longitude, double jd_tt,
                            int direction, double max_days, double* jd_out) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {
-        eph_position p;
-        if (eph_position_apparent_tt(body, t, &p) != 0) return false;
-        v = wrap(p.longitude - longitude);
+        double lon, lat, dist;
+        if (!eph::position_apparent_nospeed_tt(body, t, lon, lat, dist))
+            return false;
+        v = wrap(lon - longitude);
         return true;
     };
     return find_zero(f, jd_tt, direction, max_days, search_step(body),
@@ -258,9 +265,10 @@ int eph_node_crossing(eph_body body, double jd_tt, int direction,
                       double max_days, double* jd_out, double* longitude) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {
-        eph_position p;
-        if (eph_position_apparent_tt(body, t, &p) != 0) return false;
-        v = p.latitude;
+        double lon, lat, dist;
+        if (!eph::position_apparent_nospeed_tt(body, t, lon, lat, dist))
+            return false;
+        v = lat;
         return true;
     };
     /* Latitude rates: the Moon ~1.2 deg/day, the bodies far less. */

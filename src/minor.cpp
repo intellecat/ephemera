@@ -1,7 +1,5 @@
 #include "internal.h"
 
-#include <cctype>
-#include <cstdlib>
 #include <cstring>
 
 #include "../include/ephemeris/ephemeris.h"
@@ -35,7 +33,7 @@ bool is_minor(int body) {
     return body >= EPH_MINOR_BASE && body - EPH_MINOR_BASE < data().nminor;
 }
 
-bool minor_heliocentric(int body, double jd, Vec3& v) {
+bool minor_heliocentric_state(int body, double jd, State& s) {
     const unsigned char* base;
     const MinorRecord* m = record(body - EPH_MINOR_BASE, &base, nullptr);
     if (!m) return false;
@@ -51,20 +49,38 @@ bool minor_heliocentric(int body, double jd, Vec3& v) {
         else
             lo = mid;
     }
-    const double u = (2.0 * jd - (t[lo] + t[lo + 1])) / (t[lo + 1] - t[lo]);
+    const double span = t[lo + 1] - t[lo];
+    const double u = (2.0 * jd - (t[lo] + t[lo + 1])) / span;
+    const double du = 2.0 / span;
+    const double du2 = du * du;
     const int n = (int)m->ncoef - 1; /* coefficients 1 .. ncoef - 1 */
-    double out[3];
+    double p[3], v[3], a[3];
     for (int k = 0; k < 3; ++k) {
         const float* ck = c + (lo * 3 + k) * n;
-        double b1 = 0.0, b2 = 0.0; /* Clenshaw over T_1 .. T_n */
+        double b1 = 0.0, b2 = 0.0, d1 = 0.0, d2 = 0.0, e1 = 0.0, e2 = 0.0;
         for (int j = n; j >= 1; --j) {
             const double b0 = 2.0 * u * b1 - b2 + ck[j - 1];
+            const double d0 = 2.0 * b1 + 2.0 * u * d1 - d2;
+            const double e0 = 4.0 * d1 + 2.0 * u * e1 - e2;
             b2 = b1;
             b1 = b0;
+            d2 = d1;
+            d1 = d0;
+            e2 = e1;
+            e1 = e0;
         }
-        out[k] = c0[lo * 3 + k] + u * b1 - b2;
+        p[k] = c0[lo * 3 + k] + u * b1 - b2;
+        v[k] = (b1 + u * d1 - d2) * du;
+        a[k] = (2.0 * d1 + u * e1 - e2) * du2;
     }
-    v = {out[0], out[1], out[2]};
+    s = {{p[0], p[1], p[2]}, {v[0], v[1], v[2]}, {a[0], a[1], a[2]}};
+    return true;
+}
+
+bool minor_heliocentric(int body, double jd, Vec3& v) {
+    State s;
+    if (!minor_heliocentric_state(body, jd, s)) return false;
+    v = s.p;
     return true;
 }
 
@@ -80,9 +96,13 @@ bool minor_info(int body, double& h, double& g, double& radius, double& q) {
 
 namespace {
 
+inline unsigned char ascii_lower(unsigned char c) {
+    return (c >= 'A' && c <= 'Z') ? (unsigned char)(c + ('a' - 'A')) : c;
+}
+
 bool same(const char* a, const char* b) {
     while (*a && *b) {
-        if (std::tolower((unsigned char)*a) != std::tolower((unsigned char)*b)) return false;
+        if (ascii_lower((unsigned char)*a) != ascii_lower((unsigned char)*b)) return false;
         ++a;
         ++b;
     }
@@ -116,9 +136,16 @@ int eph_minor_find(const char* name) {
     /* "433", "433 Eros", "(433) Eros" or "Eros". */
     const char* p = name;
     if (*p == '(') ++p;
-    char* end;
-    const long number = std::strtol(p, &end, 10);
+    const char* end = p;
+    unsigned number = 0;
+    bool overflow = false;
+    while (*end >= '0' && *end <= '9') {
+        if (number > 100000000u) overflow = true;
+        else number = number * 10u + (unsigned)(*end - '0');
+        ++end;
+    }
     const bool numbered = end != p;
+    if (overflow) return -1;
     if (numbered && *end == ')') ++end;
     while (numbered && *end == ' ') ++end;
     const char* text = numbered ? end : name;
@@ -126,7 +153,7 @@ int eph_minor_find(const char* name) {
     for (int i = 0; i < n; ++i) {
         const char* pool;
         const MinorRecord* m = record(i, nullptr, &pool);
-        if (numbered && (long)m->number != number) continue;
+        if (numbered && m->number != number) continue;
         if (*text && !same(text, pool + m->name)) continue;
         return i;
     }

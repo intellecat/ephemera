@@ -1,7 +1,5 @@
 #include "internal.h"
 
-#include <cstdio>
-
 #include "../include/ephemeris/ephemeris.h"
 
 namespace {
@@ -86,18 +84,7 @@ static_assert(kTableSystems + sizeof kStarSystems / sizeof kStarSystems[0] ==
 
 /* The star's apparent longitude without nutation, or NaN. */
 double star_longitude(unsigned hip, double jd_tt) {
-    char id[24];
-    if (hip)
-        std::snprintf(id, sizeof id, "HIP %u", hip);
-    else
-        std::snprintf(id, sizeof id, "Galactic Center");
-    eph_position p;
-    const int index = eph_star_find(id);
-    if (index < 0 || eph_star_position_apparent_tt(index, jd_tt, &p) != 0)
-        return std::nan("");
-    double dpsi, deps;
-    eph_nutation(jd_tt, &dpsi, &deps);
-    return p.longitude - dpsi;
+    return eph::star_longitude_no_nutation(hip, jd_tt);
 }
 
 }  // namespace

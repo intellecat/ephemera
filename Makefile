@@ -163,7 +163,8 @@ data: $(BUILD)/pack_series
 #   make wasm WASM_CXX="clang++ --target=wasm32-wasi --sysroot=/opt/wasi-sdk/share/wasi-sysroot"
 WASM_CXX   ?= zig c++ -target wasm32-wasi
 WASM_FLAGS  = -Os -std=c++17 -fno-exceptions -fno-rtti -DEPHEMERIS_NO_FILE_IO \
-              -mexec-model=reactor -Wl,--strip-all $(INCLUDES)
+              -ffunction-sections -fdata-sections -mexec-model=reactor \
+              -Wl,--gc-sections -Wl,--strip-all $(INCLUDES)
 comma  := ,
 lparen := (
 WASM_API   := $(shell sed -n 's/^[a-z].*[ *]\(eph_[a-z0-9_]*\)$(lparen).*/\1/p' \
