@@ -132,7 +132,7 @@ int main(int argc, char** argv) {
                 for (int i = 0; i < 8; ++i)
                     f.push_back((unsigned char)((v >> (8 * i)) & 0xFF));
             };
-            f32(2);
+            f32(3);
             f32(1);
             f32(0);
             f32(12); /* kSectionChebCompact */
@@ -158,6 +158,47 @@ int main(int argc, char** argv) {
                   eph_load_data(bad_inf_t.data(), bad_inf_t.size()) != 0 &&
                   eph_load_data(bad_inf_q.data(), bad_inf_q.size()) != 0,
               "non-finite compact Chebyshev headers rejected");
+
+        /* Valid-CRC file with only an unrecognised section type (e.g. future
+         * format) or an unknown container version must be rejected. */
+        auto make_unknown_sec = [](uint32_t ver, uint32_t sec_type) {
+            std::vector<unsigned char> f = {'E', 'P', 'H', 'D'};
+            auto f32 = [&](uint32_t v) {
+                for (int i = 0; i < 4; ++i)
+                    f.push_back((unsigned char)((v >> (8 * i)) & 0xFF));
+            };
+            auto f64 = [&](uint64_t v) {
+                for (int i = 0; i < 8; ++i)
+                    f.push_back((unsigned char)((v >> (8 * i)) & 0xFF));
+            };
+            f32(ver);
+            f32(1);
+            f32(0);
+            f32(sec_type);
+            f32(0);
+            f64(40);
+            f64(8);
+            f.insert(f.end(), 8, 0);
+            uint32_t crc = 0xFFFFFFFFu;
+            for (size_t i = 16; i < f.size(); ++i) {
+                crc ^= f[i];
+                for (int k = 0; k < 8; ++k)
+                    crc = (crc & 1) ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+            }
+            crc ^= 0xFFFFFFFFu;
+            for (int i = 0; i < 4; ++i)
+                f[12 + i] = (unsigned char)((crc >> (8 * i)) & 0xFF);
+            return f;
+        };
+        const auto only_unknown = make_unknown_sec(3, 99);
+        const auto only_info = make_unknown_sec(3, 7);
+        const auto future_ver = make_unknown_sec(4, 12);
+        check(eph_load_data(only_unknown.data(), only_unknown.size()) != 0 &&
+                  eph_load_data(only_info.data(), only_info.size()) != 0 &&
+                  eph_load_data(future_ver.data(), future_ver.size()) != 0,
+              "unrecognised-only sections and unknown container versions rejected");
+        check(full.size() >= 8 && full[4] == 3 && full[5] == 0,
+              "compact series files carry container version 3");
     }
 
     /* In place: needs 8-byte alignment. */

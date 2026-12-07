@@ -19,8 +19,8 @@
 namespace eph {
 
 /* Container format (little-endian):
- *   0  "EPHD", u32 version (2), u32 section count,
- *      u32 CRC-32 (zlib) of everything from byte 16 on
+ *   0  "EPHD", u32 version (2: legacy sections 1..9, 3: includes compact 10..13),
+ *      u32 section count, u32 CRC-32 (zlib) of everything from byte 16 on
  *  16  sections: u32 type, u32 id, u64 offset, u64 size  (24 bytes each)
  * Section payloads start at 8-byte aligned offsets. */
 enum SectionType {

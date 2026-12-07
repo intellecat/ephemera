@@ -573,8 +573,11 @@ bool write(const char* path) {
     auto put64 = [&](uint64_t v) {
         for (int i = 0; i < 8; ++i) out.push_back((v >> (8 * i)) & 0xFF);
     };
+    uint32_t version = 2;
+    for (const Section& s : g_sections)
+        if (s.type >= kSectionVsopCompact) version = 3;
     out.insert(out.end(), {'E', 'P', 'H', 'D'});
-    put32(2);
+    put32(version);
     put32((uint32_t)g_sections.size());
     put32(0);
     uint64_t off = 16 + 24 * g_sections.size();

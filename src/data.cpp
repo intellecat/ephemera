@@ -320,12 +320,14 @@ bool parse_minor(Reader r, Data& d) {
 }
 
 bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
-    if (size < 16 || std::memcmp(p, "EPHD", 4) != 0 || get<uint32_t>(p, 4) != 2 ||
+    const uint32_t ver = size >= 16 ? get<uint32_t>(p, 4) : 0;
+    if (size < 16 || std::memcmp(p, "EPHD", 4) != 0 || (ver != 2 && ver != 3) ||
         get<uint32_t>(p, 12) != crc32(p + 16, size - 16))
         return false;
     const uint32_t n = get<uint32_t>(p, 8);
     if (n > 256 || 16 + 24ull * n > size) return false;
     has_table = false;
+    int recognised = 0;
     for (uint32_t i = 0; i < n; ++i) {
         const uint64_t h = 16 + 24ull * i;
         const uint32_t type = get<uint32_t>(p, h), id = get<uint32_t>(p, h + 4);
@@ -334,6 +336,7 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
         const Reader r = {p + off, len, 0};
         const uint32_t role = id >> 8, sub = id & 0xFF;
         bool ok = true;
+        bool known = true;
         switch (type) {
             case kSectionVsop:
                 ok = role <= kBase && sub < 8 && parse_vsop(r, d.set[role], sub);
@@ -401,12 +404,15 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
                 if (ok) d.tables[d.ntables++] = {p + off, len};
                 has_table = true;
                 break;
+            case kSectionInfo:
             default:
+                known = false;
                 break;
         }
         if (!ok) return false;
+        if (known) ++recognised;
     }
-    return true;
+    return recognised > 0;
 }
 
 bool rebuild() {
