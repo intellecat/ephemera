@@ -1,0 +1,426 @@
+// ephemeris.mjs -- JavaScript wrapper for the ephemeris*.wasm modules
+// (make wasm).  Works in browsers and Node; the module needs no imports.
+//
+//   import { fromWasm, Body } from './ephemeris.mjs';
+//   const eph = await fromWasm(await (await fetch('ephemeris.wasm')).arrayBuffer());
+//
+// Most code uses createEphemera() from the package entry point instead,
+// which finds the packaged modules and data files itself.
+//   eph.loadData(new Uint8Array(await (await fetch('eph-1as.bin')).arrayBuffer()));
+//   const jd = eph.julianDate(2026, 1, 1.5);
+//   const moon = eph.position(Body.Moon, jd);   // degrees, AU, per day
+//
+// With ephemeris-1as.wasm the 1" data is built in and loadData is optional.
+// ephemeris-lite.wasm leaves out eclipses and fixed stars (those calls
+// return null / -1).
+// Angles are in degrees here (the C API uses radians).
+
+export const Body = Object.freeze({
+  Mercury: 0, Venus: 1, Earth: 2, Mars: 3, Jupiter: 4, Saturn: 5, Uranus: 6,
+  Neptune: 7, Pluto: 8, Sun: 9, Moon: 10, Ceres: 11, Pallas: 12, Juno: 13,
+  Vesta: 14, Chiron: 15, MeanNode: 16, TrueNode: 17, MeanLilith: 18,
+  OscuLilith: 19,
+  // The Hamburg school's Uranian points (Witte, Sieggrün).
+  Cupido: 20, Hades: 21, Zeus: 22, Kronos: 23, Apollon: 24, Admetos: 25,
+  Vulkanus: 26, Poseidon: 27,
+});
+
+export const Ayanamsa = Object.freeze({
+  Lahiri: 0,
+  FaganBradley: 1,
+  Raman: 2,
+  Krishnamurti: 3,
+  Yukteshwar: 4,
+  DeLuce: 5,
+  UshaShashi: 6,
+  DjwhalKhul: 7,
+  JnBhasin: 8,
+  BabylonianKugler1: 9,
+  BabylonianKugler2: 10,
+  BabylonianKugler3: 11,
+  BabylonianHuber: 12,
+  BabylonianEtaPiscium: 13,
+  BabylonianAldebaran: 14,
+  Hipparchos: 15,
+  Sassanian: 16,
+  J2000: 17,
+  J1900: 18,
+  B1950: 19,
+  Suryasiddhanta: 20,
+  SuryasiddhantaMeanSun: 21,
+  Aryabhata: 22,
+  AryabhataMeanSun: 23,
+  SsRevati: 24,
+  SsCitra: 25,
+  Skydram: 26,
+  Aryabhata522: 27,
+  BabylonianBritton: 28,
+  GalacticEquatorFiorenza: 29,
+  VettiusValens: 30,
+  Lahiri1940: 31,
+  LahiriVp285: 32,
+  KrishnamurtiSenthilathiban: 33,
+  LahiriIcrc: 34,
+  TrueCitra: 35, TrueRevati: 36, TruePushya: 37, TrueMula: 38,
+  GalacticCenter: 39, GalacticCenterBrand: 40, GalacticCenterCochrane: 41,
+});
+
+export const HouseSystem = Object.freeze({
+  WholeSign: 0, Equal: 1, Porphyry: 2, Placidus: 3, Koch: 4, Regiomontanus: 5,
+  Campanus: 6, Alcabitius: 7, Topocentric: 8, Vehlow: 9, EqualMC: 10,
+  EqualAries: 11, Meridian: 12, Morinus: 13,
+});
+
+export const OrbitMethod = Object.freeze({ Mean: 0, Osculating: 1 });
+
+export const EclipseType = Object.freeze({
+  Total: 1, Annular: 2, Hybrid: 4, Partial: 8, Penumbral: 16, NonCentral: 32,
+});
+
+const DEG = 180 / Math.PI;
+const MINOR_BASE = 1000; // EPH_MINOR_BASE
+
+// source: an ArrayBuffer / typed array with the .wasm bytes, or a
+// WebAssembly.Module.
+export async function fromWasm(source) {
+  const result = await WebAssembly.instantiate(source, {});
+  const instance = result.instance ?? result;
+  const e = instance.exports;
+  if (e._initialize) e._initialize(); // runs constructors: loads built-in data
+
+  const scratch = e.malloc(448); // [0..423] structs (eph_orbit = 424 B), [424..447] eph_observer (24 B)
+  const obsPtr = scratch + 424;
+  const f64 = (ptr, n) => new Float64Array(e.memory.buffer, ptr, n);
+  const i32 = (ptr, n) => new Int32Array(e.memory.buffer, ptr, n);
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+
+  const writeObserver = (lonDeg, latDeg, elevationM = 0) => {
+    const view = f64(obsPtr, 3);
+    view[0] = lonDeg / DEG;
+    view[1] = latDeg / DEG;
+    view[2] = elevationM;
+    return obsPtr;
+  };
+
+  // A NUL-terminated string in wasm memory ('' for NULL).
+  const cString = (ptr) => {
+    if (!ptr) return '';
+    const bytes = new Uint8Array(e.memory.buffer, ptr);
+    let end = 0;
+    while (bytes[end] !== 0) end++;
+    return decoder.decode(bytes.subarray(0, end));
+  };
+
+  const withCString = (str, fn) => {
+    const bytes = encoder.encode(str + '\0');
+    if (bytes.length <= 424) {
+      new Uint8Array(e.memory.buffer, scratch, bytes.length).set(bytes);
+      return fn(scratch);
+    }
+    const p = e.malloc(bytes.length);
+    new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
+    const out = fn(p);
+    e.free(p);
+    return out;
+  };
+
+  const readPosition = (rc) => {
+    if (rc !== 0) return null; // no data loaded for this body or date
+    const [lon, lat, dist, vlon, vlat, vdist] = f64(scratch, 6);
+    return {
+      longitude: lon * DEG, latitude: lat * DEG, distance: dist,
+      longitudeSpeed: vlon * DEG, latitudeSpeed: vlat * DEG, distanceSpeed: vdist,
+    };
+  };
+
+  return {
+    // Load a data file (Uint8Array); returns true on success.
+    loadData(bytes) {
+      const p = e.malloc(bytes.length);
+      new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
+      const rc = e.eph_load_data(p, bytes.length); // copies
+      e.free(p);
+      return rc === 0;
+    },
+    unloadData: () => e.eph_unload_data(),
+    loadEmbedded: () => e.eph_load_embedded() === 0,
+
+    julianDate: (year, month, day) => e.eph_julian_date(year, month, day),
+    deltaT: (year) => e.eph_delta_t(year),
+    utToTt: (jdUt, year) => e.eph_ut_to_tt(jdUt, year),
+    ttToUt: (jdTt, year) => e.eph_tt_to_ut(jdTt, year),
+    // { year, month, day } with the fraction of the day in day.
+    calendarDate(jd) {
+      e.eph_calendar_date(jd, scratch, scratch + 4, scratch + 8);
+      const [year, month] = i32(scratch, 2);
+      return { year, month, day: f64(scratch + 8, 1)[0] };
+    },
+    // Civil UTC (leap seconds from 1972) to { jdTt, jdUt }; null if invalid.
+    utcToJd(year, month, day, hour = 0, minute = 0, second = 0) {
+      if (e.eph_utc_to_jd(year, month, day, hour, minute, second, scratch, scratch + 8) !== 0)
+        return null;
+      const [jdTt, jdUt] = f64(scratch, 2);
+      return { jdTt, jdUt };
+    },
+    tdbMinusTt: (jdTt) => e.eph_tdb_minus_tt(jdTt), // seconds
+    // Greenwich apparent sidereal time (IAU 2006), degrees.
+    siderealTime: (jdUt) => e.eph_sidereal_time(jdUt) * DEG,
+    // Equation of time (apparent - mean solar time), minutes; null without data.
+    equationOfTime(jdUt) {
+      return e.eph_equation_of_time(jdUt, scratch) === 0 ? f64(scratch, 1)[0] * 1440 : null;
+    },
+    // Mean obliquity (IAU 2006) and nutation (IAU 2000B), degrees.
+    meanObliquity: (jdTt) => e.eph_mean_obliquity(jdTt) * DEG,
+    nutation(jdTt) {
+      e.eph_nutation(jdTt, scratch, scratch + 8);
+      const [dpsi, deps] = f64(scratch, 2);
+      return { longitude: dpsi * DEG, obliquity: deps * DEG };
+    },
+    // Apparent ecliptic -> equatorial (true obliquity), degrees: declination
+    // for parallels, right ascension.
+    eclipticToEquatorial(lonDeg, latDeg, jdTt) {
+      e.eph_ecliptic_to_equatorial(lonDeg / DEG, latDeg / DEG, jdTt, scratch, scratch + 8);
+      const [ra, dec] = f64(scratch, 2);
+      return { rightAscension: ra * DEG, declination: dec * DEG };
+    },
+
+    // Apparent geocentric position for a UT Julian date (null if no data).
+    // year (fractional) selects Delta-T; derived from jdUt if omitted.
+    position(body, jdUt, { apparent = true, year } = {}) {
+      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+      const fn = apparent ? e.eph_position_apparent_ut : e.eph_position_ut;
+      return readPosition(fn(body, jdUt, y, scratch));
+    },
+    positionTT(body, jdTt, { apparent = true } = {}) {
+      const fn = apparent ? e.eph_position_apparent_tt : e.eph_position_tt;
+      return readPosition(fn(body, jdTt, scratch));
+    },
+    // Heliocentric ecliptic of date { longitude, latitude, distance }; null
+    // for the Sun and Moon or without data.
+    heliocentric(body, jdTt) {
+      if (e.eph_heliocentric_tt(body, jdTt, scratch, scratch + 8, scratch + 16) !== 0) return null;
+      const [lon, lat, distance] = f64(scratch, 3);
+      return { longitude: lon * DEG, latitude: lat * DEG, distance };
+    },
+    bodyName: (body) => cString(e.eph_body_name(body)),
+    topocentric(body, jdUt, lonDeg, latDeg, elevationM = 0, { year } = {}) {
+      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      return readPosition(e.eph_position_topocentric_ut(body, jdUt, y, obs, scratch));
+    },
+
+    ascMc(jdUt, lonDeg, latDeg) {
+      const obs = writeObserver(lonDeg, latDeg);
+      e.eph_asc_mc(jdUt, obs, scratch, scratch + 8);
+      const [asc, mc] = f64(scratch, 2);
+      return { asc: asc * DEG, mc: mc * DEG };
+    },
+    houses(jdUt, lonDeg, latDeg, system = HouseSystem.Porphyry) {
+      const obs = writeObserver(lonDeg, latDeg);
+      const rc = e.eph_houses(jdUt, obs, system, scratch);
+      // rc 1: the system is undefined there (polar); Porphyry cusps.
+      return rc >= 0 ? Array.from(f64(scratch, 12), (c) => c * DEG) : null;
+    },
+    // houses() plus fallback: true where the system is undefined (Placidus,
+    // Koch, Alcabitius inside the polar circles) and Porphyry was used.
+    housesInfo(jdUt, lonDeg, latDeg, system = HouseSystem.Porphyry) {
+      const obs = writeObserver(lonDeg, latDeg);
+      const rc = e.eph_houses(jdUt, obs, system, scratch);
+      return rc >= 0
+        ? { cusps: Array.from(f64(scratch, 12), (c) => c * DEG), fallback: rc === 1 } : null;
+    },
+    // Asc, MC, ARMC, Vertex, equatorial Ascendant, co-Ascendants, polar
+    // Ascendant (degrees).
+    houseAngles(jdUt, lonDeg, latDeg) {
+      const obs = writeObserver(lonDeg, latDeg);
+      e.eph_house_angles(jdUt, obs, scratch);
+      const [ascendant, mc, armc, vertex, equatorialAscendant, coAscendantKoch,
+             coAscendantMunkasey, polarAscendant] = Array.from(f64(scratch, 8), (x) => x * DEG);
+      return { ascendant, mc, armc, vertex, equatorialAscendant, coAscendantKoch,
+               coAscendantMunkasey, polarAscendant };
+    },
+    // House (1.0 .. 12.999) of an ecliptic longitude, cusps from houses().
+    housePosition(cusps, lonDeg) {
+      const view = f64(scratch, 12);
+      for (let i = 0; i < 12; i++) view[i] = cusps[i] / DEG;
+      return e.eph_house_position(scratch, lonDeg / DEG);
+    },
+    // { phaseAngle, phase (0..1), elongation, diameter (degrees), magnitude }.
+    phenomena(body, jdTt) {
+      if (e.eph_phenomena_tt(body, jdTt, scratch) !== 0) return null;
+      const [phaseAngle, phase, elongation, diameter, magnitude] = f64(scratch, 5);
+      return { phaseAngle: phaseAngle * DEG, phase, elongation: elongation * DEG,
+               diameter: diameter * DEG, magnitude };
+    },
+    // Event searches (UT in and out; null if none within maxDays).
+    // With { ayanamsa } the longitude is sidereal: the ayanamsa (an Ayanamsa
+    // system, or { jdT0, valueAtT0 } in degrees for a custom one) is taken at
+    // the crossing itself, for sidereal returns and ingresses.
+    longitudeCrossing(body, lonDeg, jdUt, direction = 1, maxDays = 400, { ayanamsa } = {}) {
+      const out = scratch;
+      if (ayanamsa === undefined)
+        return e.eph_longitude_crossing_ut(body, lonDeg / DEG, jdUt, direction, maxDays, out) === 0
+          ? f64(out, 1)[0] : null;
+      const year = (jd) => 2000 + (jd - 2451545.0) / 365.25;
+      const jdTt = e.eph_ut_to_tt(jdUt, year(jdUt));
+      const rc = typeof ayanamsa === 'number'
+        ? e.eph_longitude_crossing_sidereal(body, lonDeg / DEG, ayanamsa, jdTt, direction, maxDays, out)
+        : e.eph_longitude_crossing_sidereal_custom(body, lonDeg / DEG, ayanamsa.jdT0,
+            ayanamsa.valueAtT0 / DEG, jdTt, direction, maxDays, out);
+      if (rc !== 0) return null;
+      const tt = f64(out, 1)[0];
+      return e.eph_tt_to_ut(tt, year(tt));
+    },
+    // Planetary nodes and apsides: the orbit's elements (degrees, AU) and its
+    // ascending/descending nodes, perihelion and aphelion as points, each
+    // heliocentric and geocentric.  null if unsupported or without data.
+    orbit(body, jdTt, method = OrbitMethod.Mean) {
+      const rc = e.eph_orbit_tt(body, jdTt, method, scratch);
+      if (rc !== 0) return null;
+      const [semiMajorAxis, eccentricity, inclination, node, perihelion] = f64(scratch, 5);
+      const point = (offset) => {
+        const [lon, lat, dist, vlon, vlat, vdist] = f64(scratch + offset, 6);
+        return { longitude: lon * DEG, latitude: lat * DEG, distance: dist,
+                 longitudeSpeed: vlon * DEG, latitudeSpeed: vlat * DEG, distanceSpeed: vdist };
+      };
+      const set = (base) => ({
+        ascendingNode: point(base), descendingNode: point(base + 48),
+        perihelion: point(base + 96), aphelion: point(base + 144),
+      });
+      return {
+        semiMajorAxis, eccentricity, inclination: inclination * DEG, node: node * DEG,
+        perihelion: perihelion * DEG, heliocentric: set(40), geocentric: set(232),
+      };
+    },
+    // Heliocentric longitude crossing (TT in and out).
+    heliocentricCrossing(body, lonDeg, jdTt, direction = 1, maxDays = 40000, { ayanamsa } = {}) {
+      const rc = ayanamsa === undefined
+        ? e.eph_heliocentric_crossing(body, lonDeg / DEG, jdTt, direction, maxDays, scratch)
+        : typeof ayanamsa === 'number'
+          ? e.eph_heliocentric_crossing_sidereal(body, lonDeg / DEG, ayanamsa, jdTt, direction,
+              maxDays, scratch)
+          : e.eph_heliocentric_crossing_sidereal_custom(body, lonDeg / DEG, ayanamsa.jdT0,
+              ayanamsa.valueAtT0 / DEG, jdTt, direction, maxDays, scratch);
+      return rc === 0 ? f64(scratch, 1)[0] : null;
+    },
+    // TT in and out: { jd, node: 'ascending' | 'descending', longitude }.
+    nodeCrossing(body, jdTt, direction = 1, maxDays = 40) {
+      const rc = e.eph_node_crossing(body, jdTt, direction, maxDays, scratch, scratch + 8);
+      if (rc < 1) return null;
+      const [jd, lon] = f64(scratch, 2);
+      return { jd, node: rc === 1 ? 'ascending' : 'descending', longitude: lon * DEG };
+    },
+    // TT in and out: { jd, turns: 'retrograde' | 'direct' }.
+    station(body, jdTt, direction = 1, maxDays = 800) {
+      const rc = e.eph_station(body, jdTt, direction, maxDays, scratch);
+      return rc < 1 ? null : { jd: f64(scratch, 1)[0], turns: rc === 1 ? 'retrograde' : 'direct' };
+    },
+    // Eclipses (TT Julian days in and out; 0 marks a phase that does not
+    // occur; null if not found).  type: EclipseType flags.
+    solarEclipse(jdTt, direction = 1) {
+      const rc = e.eph_solar_eclipse_next(jdTt, direction, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const saros = i32(scratch + 48, 1)[0];
+      const [maximum, gamma, magnitude, lat, lon] = f64(scratch + 8, 5);
+      const [partialBegin, partialEnd, centralBegin, centralEnd, centerLineBegin,
+             centerLineEnd] = f64(scratch + 56, 6);
+      return {
+        type, maximum, gamma, magnitude, latitude: lat * DEG, longitude: lon * DEG, saros,
+        partialBegin, partialEnd, centralBegin, centralEnd, centerLineBegin, centerLineEnd,
+      };
+    },
+    // The next/previous solar eclipse seen from a place (check altitude:
+    // the Sun may be below the horizon).
+    solarEclipseLocal(jdTt, lonDeg, latDeg, elevationM = 0, direction = 1) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      const rc = e.eph_solar_eclipse_local(jdTt, obs, direction, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const saros = i32(scratch + 72, 1)[0];
+      const [maximum, firstContact, secondContact, thirdContact, fourthContact, magnitude,
+             obscuration, altitude] = f64(scratch + 8, 8);
+      return {
+        type, maximum, firstContact, secondContact, thirdContact, fourthContact,
+        magnitude, obscuration, altitude: altitude * DEG, saros,
+      };
+    },
+    // Where the shadow axis meets the Earth at jdTt: { latitude, longitude },
+    // or null if it misses.
+    solarEclipseWhere(jdTt) {
+      if (e.eph_solar_eclipse_where(jdTt, scratch, scratch + 8) !== 0) return null;
+      const [lat, lon] = f64(scratch, 2);
+      return { latitude: lat * DEG, longitude: lon * DEG };
+    },
+    // The eclipse seen from a place at an instant: { type (0: none),
+    // magnitude, obscuration, altitude }.
+    solarEclipseHow(jdTt, lonDeg, latDeg, elevationM = 0) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      const rc = e.eph_solar_eclipse_how(jdTt, obs, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const [magnitude, obscuration, altitude] = f64(scratch + 8, 3);
+      return { type, magnitude, obscuration, altitude: altitude * DEG };
+    },
+    lunarEclipse(jdTt, direction = 1) {
+      const rc = e.eph_lunar_eclipse_next(jdTt, direction, scratch);
+      if (rc !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const saros = i32(scratch + 40, 1)[0];
+      const [maximum, gamma, umbralMagnitude, penumbralMagnitude] = f64(scratch + 8, 4);
+      const [penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin,
+             totalEnd] = f64(scratch + 48, 6);
+      return {
+        type, maximum, gamma, umbralMagnitude, penumbralMagnitude, saros,
+        penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin, totalEnd,
+      };
+    },
+    // Minor planets (load a minor-planet file such as eph-minor.bin): the
+    // body id for "433", "Eros" or "433 Eros" (usable with position(),
+    // searches, phenomena, orbit()), or null.
+    minorBody(name) {
+      const i = withCString(name, (p) => e.eph_minor_find(p));
+      return i < 0 ? null : MINOR_BASE + i;
+    },
+    minorCount: () => e.eph_minor_count(),
+    // { body, number, name } of each loaded minor planet.
+    minorList() {
+      const n = e.eph_minor_count(), out = [];
+      for (let i = 0; i < n; i++)
+        out.push({ body: MINOR_BASE + i, number: e.eph_minor_number(i),
+                   name: cString(e.eph_minor_name(i)) });
+      return out;
+    },
+    // Fixed stars (load eph-stars.bin): index by name, "alf Leo" or "HIP n".
+    starFind(name) {
+      return withCString(name, (p) => e.eph_star_find(p));
+    },
+    // Listing the catalogue: indices 0 .. starCount() - 1.
+    starCount: () => e.eph_star_count(),
+    starName: (index) => cString(e.eph_star_name(index)),               // "Regulus"
+    starDesignation: (index) => cString(e.eph_star_designation(index)), // "alf Leo" or ""
+    starMagnitude: (index) => e.eph_star_magnitude(index),              // V
+    starPosition(index, jdUt, { year } = {}) {
+      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+      return readPosition(e.eph_star_position_apparent_ut(index, jdUt, y, scratch));
+    },
+    ayanamsa: (system, jdTt) => e.eph_ayanamsa(system, jdTt) * DEG,
+    ayanamsaCustom: (jdT0, valueDegT0, jdTt) =>
+      e.eph_ayanamsa_custom(jdT0, valueDegT0 / DEG, jdTt) * DEG,
+    ayanamsaLahiri: (jdTt) => e.eph_ayanamsa_lahiri(jdTt) * DEG,
+    ayanamsaName: (system) => cString(e.eph_ayanamsa_name(system)),
+
+    // Utilities (degrees).
+    midpoint: (aDeg, bDeg) => e.eph_midpoint(aDeg / DEG, bDeg / DEG) * DEG,
+    // { sign (0 = Aries .. 11), degrees, minutes, seconds } within the sign.
+    splitLongitude(lonDeg) {
+      e.eph_split_longitude(lonDeg / DEG, scratch, scratch + 4, scratch + 8, scratch + 16);
+      const [sign, degrees, minutes] = i32(scratch, 3);
+      return { sign, degrees, minutes, seconds: f64(scratch + 16, 1)[0] };
+    },
+  };
+}
+
+/** @deprecated Renamed fromWasm (0.4.0). */
+export const createEphemeris = fromWasm;
