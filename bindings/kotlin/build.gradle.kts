@@ -8,7 +8,7 @@ plugins {
 
 // JitPack sets GROUP and VERSION (com.github.intellecat, the tag).
 group = System.getenv("GROUP") ?: "io.github.intellecat"
-version = System.getenv("VERSION") ?: "0.4.1"
+version = System.getenv("VERSION") ?: "0.5.0"
 
 android {
     namespace = "io.github.intellecat.ephemera"
