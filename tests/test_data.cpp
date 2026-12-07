@@ -2,7 +2,9 @@
  * rejection of damaged files, and the accuracy of each series level.
  * Usage: test_data <data directory> */
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <algorithm>
 #include <cstdlib>
 #include <string>
@@ -96,6 +98,67 @@ int main(int argc, char** argv) {
         if (eph_load_data(bad.data(), bad.size()) == 0) eph_unload_data();
     }
     check(eph_position_tt(EPH_SUN, 2451545.0, &p) != 0, "nothing left loaded");
+
+    /* Valid-CRC compact Chebyshev sections with non-finite headers rejected. */
+    {
+        auto make_cheb_file = [](double t0, double t_unit, double quantum) {
+            std::vector<unsigned char> sec;
+            auto put32 = [&](uint32_t v) {
+                for (int i = 0; i < 4; ++i)
+                    sec.push_back((unsigned char)((v >> (8 * i)) & 0xFF));
+            };
+            auto putf64 = [&](double d) {
+                uint64_t u;
+                std::memcpy(&u, &d, 8);
+                for (int i = 0; i < 8; ++i)
+                    sec.push_back((unsigned char)((u >> (8 * i)) & 0xFF));
+            };
+            put32(1); /* nseg */
+            put32(1); /* ncoef */
+            put32(0); /* segbits */
+            put32(0); /* pad */
+            putf64(t0);
+            putf64(t_unit);
+            putf64(quantum);
+            sec.insert(sec.end(), {0, 0, 1, 0, 0, 0, 0}); /* t_off[2], bits[3] */
+            sec.insert(sec.end(), 8, 0);                  /* tail pad */
+
+            std::vector<unsigned char> f = {'E', 'P', 'H', 'D'};
+            auto f32 = [&](uint32_t v) {
+                for (int i = 0; i < 4; ++i)
+                    f.push_back((unsigned char)((v >> (8 * i)) & 0xFF));
+            };
+            auto f64 = [&](uint64_t v) {
+                for (int i = 0; i < 8; ++i)
+                    f.push_back((unsigned char)((v >> (8 * i)) & 0xFF));
+            };
+            f32(2);
+            f32(1);
+            f32(0);
+            f32(12); /* kSectionChebCompact */
+            f32(255);
+            f64(40);
+            f64(sec.size());
+            f.insert(f.end(), sec.begin(), sec.end());
+            uint32_t crc = 0xFFFFFFFFu;
+            for (size_t i = 16; i < f.size(); ++i) {
+                crc ^= f[i];
+                for (int k = 0; k < 8; ++k)
+                    crc = (crc & 1) ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+            }
+            crc ^= 0xFFFFFFFFu;
+            for (int i = 0; i < 4; ++i)
+                f[12 + i] = (unsigned char)((crc >> (8 * i)) & 0xFF);
+            return f;
+        };
+        const auto bad_nan = make_cheb_file(std::nan(""), 1.0, 1e-8);
+        const auto bad_inf_t = make_cheb_file(2451545.0, HUGE_VAL, 1e-8);
+        const auto bad_inf_q = make_cheb_file(2451545.0, 1.0, HUGE_VAL);
+        check(eph_load_data(bad_nan.data(), bad_nan.size()) != 0 &&
+                  eph_load_data(bad_inf_t.data(), bad_inf_t.size()) != 0 &&
+                  eph_load_data(bad_inf_q.data(), bad_inf_q.size()) != 0,
+              "non-finite compact Chebyshev headers rejected");
+    }
 
     /* In place: needs 8-byte alignment. */
     std::vector<double> aligned((full.size() + 15) / 8);

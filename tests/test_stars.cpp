@@ -33,8 +33,10 @@ int main(int argc, char** argv) {
           "lookup by name, designation, HIP");
     check(eph_star_find("Asellus Australis") == eph_star_find("del Cnc"),
           "two-word names");
-    check(eph_star_find("No Such Star") == -1 && eph_star_name(-1) == nullptr,
-          "unknown star");
+    check(eph_star_find("No Such Star") == -1 && eph_star_name(-1) == nullptr &&
+              eph_star_find("HIP 4294999645") == -1 &&
+              eph_star_find("HIP 99999999999999999") == -1,
+          "unknown star and overflowing HIP");
     check(std::fabs(eph_star_magnitude(regulus) - 1.36) < 0.01, "magnitude");
 
     /* Apparent positions vs ERFA's space motion + Skyfield/DE440. */

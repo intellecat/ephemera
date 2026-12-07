@@ -17,6 +17,34 @@ static void check(bool ok, const char* what) {
 
 int main(int argc, char** argv) {
     if (!load_data_args(argc, argv)) return 1;
+
+    /* Cold-start cache check at jd = -1.0 (must not collide with a sentinel)
+     * and far-epoch finiteness beyond the fast range-reduction guard. */
+    {
+        double dpsi1 = 0.0, deps1 = 0.0, dpsi2 = 0.0, deps2 = 0.0;
+        eph_nutation(-1.0, &dpsi1, &deps1);
+        eph_nutation(2451545.0, &dpsi2, &deps2);
+        eph_nutation(-1.0, &dpsi2, &deps2);
+        check((dpsi1 != 0.0 || deps1 != 0.0) && dpsi1 == dpsi2 && deps1 == deps2,
+              "nutation cache cold-start at jd = -1");
+
+        eph_position p1, p2, p3;
+        check(eph_position_apparent_tt(EPH_MOON, -1.0, &p1) == 0 &&
+                  eph_position_apparent_tt(EPH_MOON, 2451545.0, &p2) == 0 &&
+                  eph_position_apparent_tt(EPH_MOON, -1.0, &p3) == 0 &&
+                  std::isfinite(p1.longitude) && std::isfinite(p1.longitude_speed) &&
+                  p1.longitude == p3.longitude && p1.latitude == p3.latitude &&
+                  p1.longitude_speed == p3.longitude_speed,
+              "frame cache cold-start at jd = -1");
+
+        const double jd_far = 2451545.0 + 30.0 * 365250.0;
+        check(eph_position_apparent_tt(EPH_MERCURY, jd_far, &p1) == 0 &&
+                  std::isfinite(p1.longitude) && std::isfinite(p1.longitude_speed) &&
+                  eph_position_apparent_tt(EPH_MOON, jd_far, &p2) == 0 &&
+                  std::isfinite(p2.longitude) && std::isfinite(p2.longitude_speed),
+              "far-epoch VSOP87D and ELP evaluation");
+    }
+
     double tt, ut, tt2;
 
     /* UTC: TT = UTC + 37 s + 32.184 s since 2017; a leap second at the
