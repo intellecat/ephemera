@@ -6,13 +6,13 @@
 
 | File                         | Size   | brotli | Contents                                      |
 |------------------------------|--------|--------|-----------------------------------------------|
-| `data/eph-1as.bin`           | 145 KB | 112 KB | series truncated to ~0.5″ (4,719 terms)        |
-| `data/eph-01as.bin`          | 303 KB | 213 KB | series truncated to ~0.2″ (14,176 terms)       |
-| `data/eph-full.bin`          | 649 KB | 420 KB | the full series (34,530 terms)                 |
-| `data/eph-*-chiron.bin`      | +60 KB | +55 KB | each level above with Chiron (1600–2500)       |
-| `data/eph-chiron.bin`        | 60 KB  | 56 KB  | Chiron alone, to add to any series file        |
-| `data/eph-asteroids.bin`     | 425 KB | 397 KB | Ceres, Pallas, Juno, Vesta, Chiron, 1600–2500  |
-| `data/eph-stars.bin`         | 26 KB  |        | 410 named stars and the Galactic Center        |
+| `data/eph-1as.bin`           | 83 KB  | 68 KB  | series truncated to ~0.5″ (4,719 terms)       |
+| `data/eph-01as.bin`          | 160 KB | 124 KB | series truncated to ~0.2″ (14,176 terms)      |
+| `data/eph-full.bin`          | 323 KB | 238 KB | the full series (34,530 terms)                |
+| `data/eph-*-chiron.bin`      | +26 KB | +25 KB | each level above with Chiron (1600–2500)      |
+| `data/eph-chiron.bin`        | 26 KB  | 25 KB  | Chiron alone, to add to any series file       |
+| `data/eph-asteroids.bin`     | 254 KB | 254 KB | Ceres, Pallas, Juno, Vesta, Chiron, 1600–2500 |
+| `data/eph-stars.bin`         | 21 KB  | 16 KB  | 410 named stars and the Galactic Center       |
 | `data/de440/de440-YEAR.bin`  | ~330 KB each | ~310 KB | DE440 table for YEAR..YEAR+100, ~0.002″ |
 
 Chiron comes three ways with the same data: inside a series file
@@ -57,12 +57,21 @@ without measurable loss:
 
 * **VSOP87D** — the secular (`C == 0`) terms are folded into an exact
   `double` polynomial (their amplitudes reach ~10⁴ rad/millennium and must
-  not be float32); the small periodic terms are stored as
-  `{float amplitude, uint32 phase, double frequency}` — 24 → 16 bytes/term.
-* **ELP2000-82B** — the bounded phase (mod 2π) is stored in 30 bits, with
-  the time power packed into the top 2 bits and only the rate kept as
-  `double` — 48/24 → 40/16 bytes/term.
-* **Pluto, asteroids, corrections** — float32 Chebyshev coefficients.
+  not be float32); periodic terms are split into three amplitude tiers:
+  wide (`{float, uint32, double}`, 16 bytes/term), medium SoA
+  (`float` amplitude & frequency + `uint16` phase, 10 bytes/term), and
+  small (`custom 16-bit float` amplitude + `uint16` phase + `float`
+  frequency, 8 bytes/term).
+* **ELP2000-82B** — main-problem terms store only a `float` amplitude and
+  4 signed `int8` Delaunay multipliers (`D, l', l, F`) — 48 → 8 bytes/term,
+  evaluated via precomputed angle-addition tables with zero per-term trig
+  calls.  Perturbation terms are split into wide (16 bytes/term) and small
+  (8 bytes/term) tiers.
+* **Pluto and asteroids** — uniformly quantized, bit-packed Chebyshev
+  coefficients (LSB-first stream with per-coefficient bit widths) and
+  `uint16` knot offsets.
+* **Fixed stars** — quantized 32-bit RA/Dec and milli-magnitude records
+  (36 bytes/star) plus a compact string pool.
 
 ## Coefficient provenance and regeneration
 

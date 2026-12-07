@@ -4,10 +4,10 @@
 
 **A pocket-sized, MIT-licensed ephemeris for astrology and astronomy.**
 JPL-grade planetary positions, houses, ayanamsas, eclipses, fixed stars and
-1,000+ asteroids, in a 49 KB WebAssembly core with no dependencies. It
+1,000+ asteroids, in a 48 KB WebAssembly core with no dependencies. It
 works in Node 18+, browsers and bundlers.
 
-- **Tiny:** 49 KB core plus 145 KB of planetary data, built in by default.
+- **Tiny:** 48 KB core plus 83 KB of planetary data, built in by default.
 - **Accurate:** within 0.6″ of NASA JPL's DE440 over 1550–2650, or 0.03″
   with the high-precision tables.
 - **MIT licensed:** use it in closed-source and commercial apps.
@@ -45,10 +45,10 @@ from the package:
 
 | `module` | Size (brotli) | Data built in |
 |---|---|---|
-| `'1as'` (default) | 162 KB | 1" series, 1550–2650 |
-| `'1as-chiron'` | 217 KB | the same plus Chiron |
-| `'core'` | 49 KB | none: pass `data` |
-| `'lite'` | 42 KB | none; no eclipses or fixed stars |
+| `'1as'` (default) | 116 KB | 1" series, 1550–2650 |
+| `'1as-chiron'` | 142 KB | the same plus Chiron |
+| `'core'` | 48 KB | none: pass `data` |
+| `'lite'` | 41 KB | none; no eclipses or fixed stars |
 
 The `data` names are `'1as'`, `'01as'` (~0.2"), `'chiron'`,
 `'1as-chiron'`, `'01as-chiron'`, `'asteroids'` (Ceres–Vesta and Chiron)

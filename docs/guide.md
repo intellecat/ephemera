@@ -60,10 +60,10 @@ runtime: `WebAssembly.instantiate(bytes, {})` is enough):
 
 | Module                                 | Size   | brotli | Data built in               |
 |----------------------------------------|--------|--------|-----------------------------|
-| `build/wasm/ephemeris.wasm`            | 118 KB | 49 KB  | none: load a file           |
-| `build/wasm/ephemeris-lite.wasm`       | 100 KB | 42 KB  | none; no eclipses or stars  |
-| `build/wasm/ephemeris-1as.wasm`        | 263 KB | 162 KB | `eph-1as.bin`               |
-| `build/wasm/ephemeris-1as-chiron.wasm` | 322 KB | 217 KB | `eph-1as-chiron.bin`        |
+| `build/wasm/ephemeris.wasm`            | 116 KB | 48 KB  | none: load a file           |
+| `build/wasm/ephemeris-lite.wasm`       | 96 KB  | 41 KB  | none; no eclipses or stars  |
+| `build/wasm/ephemeris-1as.wasm`        | 200 KB | 116 KB | `eph-1as.bin`               |
+| `build/wasm/ephemeris-1as-chiron.wasm` | 225 KB | 142 KB | `eph-1as-chiron.bin`        |
 
 They ship as the npm package **`@astrologer/ephemera`** (`bindings/js/`:
 the wrapper `ephemeris.mjs`, `createEphemera()`, TypeScript types and a
@@ -71,7 +71,7 @@ demo page; angles in degrees):
 
 ```sh
 make npm           # stages the package in build/npm (wasm modules, data files)
-make npm-test      # smoke-tests it with node and shows the tarball size (1.8 MB)
+make npm-test      # smoke-tests it with node and shows the tarball size (1.1 MB)
 ```
 
 ```js
@@ -342,12 +342,12 @@ durations within 0.5 min.  Against a brute-force reference from DE440
 (local, and global for non-grazing eclipses; up to 2 s where the shadow
 only grazes the Earth), local magnitudes within 0.0003 and obscuration
 within 0.002. With the 1″ file the only change is 1986 Oct 3, a hybrid of
-magnitude 1.0000 that becomes annular.  A search takes ~8 ms with the full
-series and ~1 ms with the 1″ file.
+magnitude 1.0000 that becomes annular.  A search takes ~2.5 ms with the full
+series and ~0.6 ms with the 1″ file.
 
 ## Fixed stars
 
-`data/eph-stars.bin` (26 KB) holds the 410 stars with IAU-approved names
+`data/eph-stars.bin` (21 KB) holds the 410 stars with IAU-approved names
 that have a Hipparcos number, plus the Galactic Center (Sgr A*):
 positions, proper motions and parallaxes from the Hipparcos new reduction
 (van Leeuwen 2007), radial velocities from SIMBAD, names from the IAU

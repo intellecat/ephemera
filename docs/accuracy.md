@@ -8,7 +8,7 @@ Every figure here comes from a test or tool in this repository; see also the per
 
 | What | Checked against | Agreement |
 |---|---|---|
-| Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.03″ (DE440 tables), 0.15″ (full series), 0.6″ (145 KB file) |
+| Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.03″ (DE440 tables), 0.15″ (full series), 0.6″ (83 KB file) |
 | Houses (14 systems) and angles | independent geometric implementation with ERFA | 0.011″ |
 | Ayanamsas | IAU 2006 precession (ERFA); *Indian Astronomical Ephemeris* (Lahiri) | exact; 0.05″ |
 | Lunar nodes, Lilith | ELP2000-82B mean elements; DE440 osculating orbit | 0.12″ / 0.54″ (mean); 0.15″ / 1.9″ (true, DE440 tables) |
@@ -82,10 +82,11 @@ series alone and degrade gradually (Pluto has no data there).
 
 ## Performance
 
-Each position evaluates the body's series three times (position, velocity
-and acceleration together); light-time uses that expansion instead of
-re-evaluating, speeds come from the same velocities, and the Earth is
-cached per date and thread.  A full chart (14 bodies with speeds, Asc/MC,
-houses) takes, on one core of a 2024 desktop CPU, ~1.4 ms with the full
-series, ~0.6 ms with the 0.1″ file, ~0.22 ms with the 1″ file and
-~0.13 ms with the DE440 tables.
+Each position evaluates the body's series in a single pass with analytical
+first and second derivatives (position, velocity and acceleration
+together); light-time uses that expansion instead of re-evaluating, speeds
+come from the same velocities, and the Earth, Moon, frame rotations and
+nutation are cached per date and thread.  A full chart (14 bodies with
+speeds, Asc/MC, houses) takes, on one core of a modern desktop/laptop CPU,
+~0.20 ms with the full series, ~0.10 ms with the 0.1″ file, ~0.05 ms with
+the 1″ file and ~0.04 ms with the DE440 tables.

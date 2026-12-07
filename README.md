@@ -7,12 +7,12 @@
 
 **A pocket-sized, MIT-licensed ephemeris for astrology and astronomy.**
 JPL-grade planetary positions, houses, ayanamsas, eclipses, fixed stars and
-1,000+ asteroids, in a dependency-free C library and a 49 KB WebAssembly core.
+1,000+ asteroids, in a dependency-free C library and a 48 KB WebAssembly core.
 
 [![npm](https://img.shields.io/npm/v/@astrologer/ephemera)](https://www.npmjs.com/package/@astrologer/ephemera)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
-![wasm core: 49 KB](https://img.shields.io/badge/wasm%20core-49%20KB%20brotli-informational)
+![wasm core: 48 KB](https://img.shields.io/badge/wasm%20core-48%20KB%20brotli-informational)
 
 ```js
 import { createEphemera, Body } from '@astrologer/ephemera';
@@ -24,7 +24,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 
 ## Why Ephemera
 
-- **Tiny.** A 49 KB WebAssembly core, plus 145 KB of data for all the
+- **Tiny.** A 48 KB WebAssembly core, plus 83 KB of data for all the
   planets to ~0.5″. Swiss Ephemeris needs about 2 MB of data files for full
   precision over 600 years.
 - **Accurate.** Within 0.03″ of NASA JPL's DE440 over 1550–2650 with the
@@ -46,8 +46,8 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 |  | Ephemera | Swiss Ephemeris |
 |---|---|---|
 | Licence | **MIT** | AGPL or paid commercial licence |
-| WebAssembly core | **118 KB (49 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
-| Data for ~0.5″ planets and Moon | **145 KB, 1550–2650** | Moshier mode needs no files, but is up to 3.2″ off for the Moon and 2.5″ for Pluto (1850–2140) |
+| WebAssembly core | **116 KB (48 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
+| Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | Moshier mode needs no files, but is up to 3.2″ off for the Moon and 2.5″ for Pluto (1850–2140) |
 | High-precision data | 0.03″ max, 0.002″ median: 3.7 MB for 1550–2650 | about 2 MB per 600 years (1800–2400) |
 | Date range at full accuracy | 1550–2650 | **13,000 BC – AD 17,000** |
 | House systems | 14 | **~25** |
@@ -124,12 +124,12 @@ Load one planetary file; everything else is optional.
 
 | File | Size | Accuracy | Covers |
 |---|---|---|---|
-| `eph-1as.bin` (built into the npm default) | 145 KB | ~0.5″ | planets, Sun, Moon, Pluto, 1550–2650 |
-| `eph-01as.bin` | 303 KB | ~0.2″ | the same |
-| `eph-full.bin` | 649 KB | ~0.15″ | the same |
+| `eph-1as.bin` (built into the npm default) | 83 KB | ~0.5″ | planets, Sun, Moon, Pluto, 1550–2650 |
+| `eph-01as.bin` | 160 KB | ~0.2″ | the same |
+| `eph-full.bin` | 323 KB | ~0.15″ | the same |
 | `de440/de440-YEAR.bin` | ~330 KB per century | 0.03″ (0.002″ median) | the same, per century |
-| `eph-chiron.bin`, `eph-asteroids.bin` | 60 KB, 425 KB | 0.02″ | Chiron; Ceres to Vesta and Chiron, 1600–2500 |
-| `eph-stars.bin` | 26 KB | 0.015″ | 411 named stars |
+| `eph-chiron.bin`, `eph-asteroids.bin` | 26 KB, 254 KB | 0.02″ | Chiron; Ceres to Vesta and Chiron, 1600–2500 |
+| `eph-stars.bin` | 21 KB | 0.015″ | 411 named stars |
 | `eph-minor.bin`, `eph-minor-1000.bin` | 5.7 MB, 17 MB | 0.25″ | 180 popular minor planets; numbered 1–1000, 1900–2100 |
 
 Details are in [data files](docs/data.md).
