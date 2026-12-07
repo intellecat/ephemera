@@ -281,6 +281,8 @@ inline float unpack_f16(uint16_t h) {
  * of the series. */
 bool earth_heliocentric_state(double jd_tt, Vec3& p, Vec3& v);
 bool earth_heliocentric_full_state(double jd_tt, State& e);
+Vec3 deflect_sun(const Vec3& p, const Vec3& q, const Vec3& e_hat,
+                 double earth_sun_au, double d_over_rb);
 void reduce_direction(double jd_tt, bool apparent, const Vec3& g, const Vec3& e,
                       const Vec3& ev, double& lon, double& lat);
 Vec3 ecliptic_j2000_to_date(double jd_tt, const Vec3& v);

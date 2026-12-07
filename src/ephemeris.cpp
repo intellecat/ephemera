@@ -189,28 +189,20 @@ void geocentric(eph_body body, const State& b, const State& e,
 
 enum class Kind { Geometric, Apparent };
 
-/* Relativistic light deflection by the Sun for a body at finite distance. */
-Vec3 deflect(const Vec3& p, const Vec3& q, const Vec3& e, double earth_sun_au) {
-    const double denom = 1.0 + dot(q, e);
-    if (denom < 1e-9) return p;
-    constexpr double gm = 1.32712440018e20; /* m^3/s^2 */
-    constexpr double c = 2.99792458e8;      /* m/s     */
-    constexpr double k2GMc2AU = 2.0 * gm / (c * c * 1.495978707e11);
-    const double f = k2GMc2AU / (earth_sun_au * denom);
-    const double pq = dot(p, q), ep = dot(e, p);
-    return normalize_vec(Vec3{p.x + f * (pq * e.x - ep * q.x),
-                              p.y + f * (pq * e.y - ep * q.y),
-                              p.z + f * (pq * e.z - ep * q.z)});
-}
-
 /* Unit apparent/geometric direction in the IAU-1976 ecliptic of date. */
 Vec3 reduce_vec(eph_body body, bool apparent, const Vec3& g, const Vec3& e,
                 const Vec3& ev) {
-    Vec3 u = normalize_vec(g);
+    const double gm_dist = length(g);
+    Vec3 u = (gm_dist > 0.0) ? scale(g, 1.0 / gm_dist) : g;
     if (apparent) {
         if (body != EPH_SUN) {
             const double em = length(e);
-            u = deflect(u, normalize_vec(add(e, g)), scale(e, 1.0 / em), em);
+            const Vec3 bvec = add(e, g);
+            const double bm = length(bvec);
+            if (em > 0.0 && bm > 0.0) {
+                u = deflect_sun(u, scale(bvec, 1.0 / bm), scale(e, 1.0 / em),
+                                em, gm_dist / bm);
+            }
         }
         if (body != EPH_MOON)
             u = normalize_vec(add(u, scale(ev, 1.0 / AU_PER_LIGHT_DAY)));
@@ -474,6 +466,43 @@ bool earth_heliocentric_state(double jd_tt, Vec3& p, Vec3& v) {
     p = e.p;
     v = e.v;
     return true;
+}
+
+/* Relativistic light deflection by the Sun for a body at finite or infinite
+ * distance.  Outside the Sun's disc this is the exact general-relativistic
+ * deflection; inside the disc (when the body lies behind the Sun) the
+ * denominator is floored at its solar-limb value so the deflection fades
+ * smoothly to zero at the Sun's centre instead of diverging. */
+Vec3 deflect_sun(const Vec3& p, const Vec3& q, const Vec3& e_hat,
+                 double earth_sun_au, double d_over_rb) {
+    if (earth_sun_au <= 0.0) return p;
+    const double q_dot_e = dot(q, e_hat);
+    double denom;
+    if (q_dot_e < 0.0) {
+        /* 1 + q.e = |q x e|^2 / (1 - q.e): avoids cancellation near -1. */
+        const Vec3 qxe = cross(q, e_hat);
+        denom = dot(qxe, qxe) / (1.0 - q_dot_e);
+        if (dot(e_hat, p) < 0.0) {
+            /* Behind the Sun: floor denom at the Sun's limb (b = R_sun).
+             * By the law of sines, sin(alpha_limb) = (d / r_b) * (R_sun / r_e). */
+            constexpr double kSunRadiusAU = 695700.0 / 149597870.7;
+            const double sin_limb = d_over_rb * (kSunRadiusAU / earth_sun_au);
+            const double denom_limb = (sin_limb * sin_limb) / (1.0 - q_dot_e);
+            if (denom < denom_limb) denom = denom_limb;
+        }
+    } else {
+        denom = 1.0 + q_dot_e;
+    }
+    if (denom < 1e-12) return p;
+
+    constexpr double gm = 1.32712440018e20; /* m^3/s^2 */
+    constexpr double c = 2.99792458e8;      /* m/s     */
+    constexpr double k2GMc2AU = 2.0 * gm / (c * c * 1.495978707e11);
+    const double f = k2GMc2AU / (earth_sun_au * denom);
+    const double pq = dot(p, q), ep = dot(e_hat, p);
+    return normalize_vec(Vec3{p.x + f * (pq * e_hat.x - ep * q.x),
+                              p.y + f * (pq * e_hat.y - ep * q.y),
+                              p.z + f * (pq * e_hat.z - ep * q.z)});
 }
 
 void reduce_direction(double jd_tt, bool apparent, const Vec3& g, const Vec3& e,

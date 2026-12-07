@@ -147,24 +147,24 @@ bool star_date_context(double jd_tt, const StarDateCache*& out) {
     return true;
 }
 
-Vec3 deflect_star(const Vec3& p, const Vec3& q, const Vec3& e, double earth_sun_au) {
-    const double denom = 1.0 + dot(q, e);
-    if (denom < 1e-9) return p;
-    constexpr double gm = 1.32712440018e20;
-    constexpr double c = 2.99792458e8;
-    constexpr double k2GMc2AU = 2.0 * gm / (c * c * 1.495978707e11);
-    const double f = k2GMc2AU / (earth_sun_au * denom);
-    const double pq = dot(p, q), ep = dot(e, p);
-    return normalize_vec(Vec3{p.x + f * (pq * e.x - ep * q.x),
-                              p.y + f * (pq * e.y - ep * q.y),
-                              p.z + f * (pq * e.z - ep * q.z)});
-}
-
-Vec3 reduce_star_vec(bool apparent, const Vec3& g, const Vec3& e, const Vec3& ev) {
-    Vec3 u = normalize_vec(g);
+Vec3 reduce_star_vec(bool apparent, bool far, const Vec3& g, const Vec3& e,
+                     const Vec3& ev) {
+    const double gm_dist = length(g);
+    Vec3 u = (gm_dist > 0.0) ? scale(g, 1.0 / gm_dist) : g;
     if (apparent) {
         const double em = length(e);
-        u = deflect_star(u, normalize_vec(add(e, g)), scale(e, 1.0 / em), em);
+        if (em > 0.0) {
+            if (far) {
+                u = deflect_sun(u, u, scale(e, 1.0 / em), em, 1.0);
+            } else {
+                const Vec3 bvec = add(e, g);
+                const double bm = length(bvec);
+                if (bm > 0.0) {
+                    u = deflect_sun(u, scale(bvec, 1.0 / bm),
+                                    scale(e, 1.0 / em), em, gm_dist / bm);
+                }
+            }
+        }
         u = normalize_vec(add(u, scale(ev, 1.0 / AU_PER_LIGHT_DAY)));
     }
     return u;
@@ -208,7 +208,7 @@ bool eval_star(const StarRecord& sr, double jd_tt, bool apparent,
     const Vec3 gv = far ? date.v : date.v - ctx->earth.v;
     out->distance = far ? 0.0 : length(g);
 
-    const Vec3 u0 = reduce_star_vec(apparent, g, ctx->earth.p, ctx->ev);
+    const Vec3 u0 = reduce_star_vec(apparent, far, g, ctx->earth.p, ctx->ev);
     const Vec3 v0 = mat_vec(ctx->R, u0);
     double r;
     cartesian_to_spherical(v0, out->longitude, out->latitude, r);
@@ -221,10 +221,10 @@ bool eval_star(const StarRecord& sr, double jd_tt, bool apparent,
     }
 
     const double step = 1e-3;
-    const Vec3 u1 = reduce_star_vec(apparent, g - scale(gv, step),
+    const Vec3 u1 = reduce_star_vec(apparent, far, g - scale(gv, step),
                                     ctx->earth.p - scale(ctx->earth.v, step),
                                     ctx->ev - scale(ctx->ea, step));
-    const Vec3 u2 = reduce_star_vec(apparent, add(g, scale(gv, step)),
+    const Vec3 u2 = reduce_star_vec(apparent, far, add(g, scale(gv, step)),
                                     add(ctx->earth.p, scale(ctx->earth.v, step)),
                                     add(ctx->ev, scale(ctx->ea, step)));
     const Vec3 ud = scale(u2 - u1, 0.5 / step);

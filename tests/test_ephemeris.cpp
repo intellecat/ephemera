@@ -140,6 +140,56 @@ int main(int argc, char** argv) {
         }
     }
 
+    /* Light deflection inside the Sun's disc must fade smoothly rather than
+     * diverging at exact superior conjunction (e.g. Jupiter 1949-01-01,
+     * Mars 1919-05-09, Mercury 2079-05-08). */
+    {
+        struct ConjCase {
+            eph_body body;
+            double jd_center;
+        };
+        const ConjCase cases[] = {
+            {EPH_JUPITER, eph_julian_date(1949, 1, 1.15)},
+            {EPH_MARS, eph_julian_date(1919, 5, 9.76)},
+            {EPH_MERCURY, eph_julian_date(2079, 5, 8.84)},
+        };
+        const double R2AS = R2D * 3600.0;
+        for (const ConjCase& c : cases) {
+            double prev_diff = 0.0;
+            bool have_prev = false;
+            for (int k = -35; k <= 35; ++k) {
+                const double jd = c.jd_center + k * 0.01;
+                eph_position pa, pg;
+                if (eph_position_apparent_tt(c.body, jd, &pa) != 0 ||
+                    eph_position_tt(c.body, jd, &pg) != 0) {
+                    failures++;
+                    break;
+                }
+                const double spd_diff =
+                    std::fabs(pa.longitude_speed - pg.longitude_speed) * R2D;
+                if (spd_diff > 0.005) {
+                    std::printf(
+                        "FAIL: %s solar-disc deflection speed jump %.5f deg/d at jd=%.4f\n",
+                        eph_body_name(c.body), spd_diff, jd);
+                    failures++;
+                    break;
+                }
+                double diff = (pa.longitude - pg.longitude) * R2AS;
+                while (diff > 648000.0) diff -= 1296000.0;
+                while (diff < -648000.0) diff += 1296000.0;
+                if (have_prev && std::fabs(diff - prev_diff) > 0.5) {
+                    std::printf(
+                        "FAIL: %s solar-disc deflection position jump %.3f\" at jd=%.4f\n",
+                        eph_body_name(c.body), diff - prev_diff, jd);
+                    failures++;
+                    break;
+                }
+                prev_diff = diff;
+                have_prev = true;
+            }
+        }
+    }
+
     failures += time_failures;
     if (failures == 0) std::printf("\nAll checks passed.\n");
     return failures == 0 ? 0 : 1;
