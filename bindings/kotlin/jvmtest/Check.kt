@@ -65,7 +65,7 @@ fun main(args: Array<String>) {
     val eqSpd = Ephemera.eclipticToEquatorialSpeed(sunPos.longitude, sunPos.latitude,
                                                    sunPos.longitudeSpeed, sunPos.latitudeSpeed, jdTt)
     check(eqSpd.rightAscensionSpeed in 0.8..1.3, "eclipticToEquatorialSpeed")
-    check(Ephemera.refraction(0.0) in 0.50..0.62, "refraction")
+    check(Ephemera.refraction(0.0) in 0.45..0.52 && Ephemera.refraction(-0.57) in 0.55..0.60, "refraction")
     val hz = Ephemera.horizontal(Body.SUN, jd, -0.1278, 51.5074)!!
     check(hz.azimuth in 175.0..185.0 && hz.altitude in 14.0..17.0 && hz.apparentAltitude > hz.altitude, "horizontal")
     val rise = Ephemera.riseSet(Body.SUN, RiseEvent.RISE, Ephemera.julianDate(2026, 3, 20.0), 0.0, 51.5074)
