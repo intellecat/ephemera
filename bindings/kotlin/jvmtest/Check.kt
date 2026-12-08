@@ -42,12 +42,12 @@ fun main(args: Array<String>) {
     check(Ephemera.longitudeCrossing(Body.SUN, 0.0, jd, ayanamsa = AyanamsaOption.System(Ayanamsa.LAHIRI)) != null,
           "sidereal ingress")
     check(Ephemera.station(Body.MERCURY, Ephemera.utToTt(jd)) != null, "station")
-    val eclipse = Ephemera.solarEclipse(2460400.0)
-    check(eclipse != null && eclipse.saros == 139 && eclipse.sarosMember == 30 &&
+    val eclipse = Ephemera.solarEclipse(2460400.0)!!
+    check(eclipse.saros == 139 && eclipse.sarosMember == 30 &&
           eclipse.type and EclipseType.TOTAL != 0 && eclipse.coreDiameterKm in 180.0..195.0, "solar eclipse")
     val eclipseUt = Ephemera.solarEclipseUt(2460400.0)
     check(eclipseUt != null && eclipseUt.saros == 139 &&
-          abs((eclipse!!.maximum - eclipseUt.maximum) * 86400 - Ephemera.deltaT(2024.27)) < 1.0, "solar eclipse UT")
+          abs((eclipse.maximum - eclipseUt.maximum) * 86400 - Ephemera.deltaT(2024.27)) < 1.0, "solar eclipse UT")
     val where = Ephemera.solarEclipseWhere(eclipse.maximum)
     check(where != null && where.coreDiameterKm in 180.0..195.0, "solarEclipseWhere")
     val local = Ephemera.solarEclipseLocalUt(2460400.0, -96.797, 32.7767)
