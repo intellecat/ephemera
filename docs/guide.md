@@ -88,11 +88,39 @@ but return -1 (null in the wrapper).  Native builds do the same with
 -DEPHEMERIS_STARS=OFF`.
 
 With the core module, pass data files: `createEphemera({ module: 'core', data:
-['01as', 'stars'] })`, or raw bytes such as a DE440 table (also published on npm
-as **`@astrologer/ephemera-de440`**); any module can take more data the same way
-(or with `eph.loadData(bytes)`).  For synchronous startup in Node/Deno or with
-pre-fetched WebAssembly bytes, use `createEphemeraSync({ module, data })` or
-`fromWasmSync(bytes)`.
+['01as', 'stars'] })`, or raw bytes such as a DE440 table; any module can take
+more data the same way (or with `eph.loadData(bytes)`).  For synchronous startup
+in Node/Deno or with pre-fetched WebAssembly bytes, use
+`createEphemeraSync({ module, data })` or `fromWasmSync(bytes)`.
+
+### High-precision DE440 tables (`@astrologer/ephemera-de440`)
+
+For JPL DE440 precision (~0.002″ median, 6–10× faster than the analytical
+series), install the companion data package **`@astrologer/ephemera-de440`**
+(`bindings/js-de440/`), which ships all 12 pure-Chebyshev century files
+(`1550–2650`, ~488 KB per full century, 5.3 MB total):
+
+```sh
+npm install @astrologer/ephemera @astrologer/ephemera-de440
+```
+
+```js
+import { createEphemeraSync, Body } from '@astrologer/ephemera';
+import { loadDe440Sync } from '@astrologer/ephemera-de440';
+
+// Load only the centuries you need; `to` is exclusive (1900 + 2000 here).
+// Add `module: '1as-chiron'` if you also want fallback outside 1900–2100.
+const eph = createEphemeraSync({ module: 'core', data: ['asteroids', 'stars'] });
+loadDe440Sync(eph, { from: 1900, to: 2100 });
+const moon = eph.position(Body.Moon, eph.julianDate(2026, 6, 21.5));
+```
+
+Async callers (including browsers) use `await loadDe440(eph, { from, to })` or
+`readDe440(century)`, and bundlers can import individual tables via the
+`@astrologer/ephemera-de440/data/de440-YEAR.bin` subpath export.  C, Python,
+Swift and Kotlin load the exact same binary files from `data/de440/`.  See
+`bindings/js-de440/README.md` for the full API (`CENTURIES`,
+`centuriesForRange`, `readDe440[Sync]`, `loadDe440[Sync]`).
 
 ## Python
 

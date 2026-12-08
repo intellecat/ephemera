@@ -1,6 +1,6 @@
 {
   "name": "@astrologer/ephemera-de440",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Pure-Chebyshev JPL DE440 tables (1550–2650, ~0.002″ accuracy, zero VSOP87/ELP coefficients) for @astrologer/ephemera. MIT licensed.",
   "license": "MIT",
   "author": "Intellecat",
