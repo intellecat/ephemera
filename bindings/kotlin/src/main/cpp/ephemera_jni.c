@@ -69,6 +69,7 @@ FN(jdouble, ttToUt)(ARGS, jdouble jd, jdouble year) { (void)env; (void)cls; retu
 FN(jdouble, tdbMinusTt)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_tdb_minus_tt(jd); }
 FN(jdouble, siderealTime)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_sidereal_time(jd); }
 FN(jdouble, meanObliquity)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_mean_obliquity(jd); }
+FN(jdouble, trueObliquity)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_true_obliquity(jd); }
 
 FN(jdoubleArray, calendarDate)(ARGS, jdouble jd) {
     (void)cls;
@@ -104,6 +105,72 @@ FN(jdoubleArray, eclipticToEquatorial)(ARGS, jdouble lon, jdouble lat, jdouble j
     double v[2];
     eph_ecliptic_to_equatorial(lon, lat, jd, &v[0], &v[1]);
     return doubles(env, v, 2);
+}
+
+FN(jdoubleArray, eclipticToEquatorialSpeed)(ARGS, jdouble lon, jdouble lat, jdouble lonSpeed,
+                                            jdouble latSpeed, jdouble jd) {
+    (void)cls;
+    double v[4];
+    eph_ecliptic_to_equatorial_speed(lon, lat, lonSpeed, latSpeed, jd, &v[0], &v[1], &v[2], &v[3]);
+    return doubles(env, v, 4);
+}
+
+/* ---- horizon, refraction, rise and set ---- */
+
+FN(jdouble, refraction)(ARGS, jdouble trueAlt, jdouble pressureHpa, jdouble tempC) {
+    (void)env; (void)cls;
+    return eph_refraction(trueAlt, pressureHpa, tempC);
+}
+
+FN(jdoubleArray, equatorialToHorizontal)(ARGS, jdouble ra, jdouble dec, jdouble jdUt, jdouble lon,
+                                         jdouble lat, jdouble pressureHpa, jdouble tempC) {
+    (void)cls;
+    eph_observer o = observer(lon, lat, 0);
+    double az, alt;
+    eph_equatorial_to_horizontal(ra, dec, jdUt, &o, &az, &alt);
+    double app = alt + eph_refraction(alt, pressureHpa, tempC);
+    double v[3] = {az, alt, app};
+    return doubles(env, v, 3);
+}
+
+FN(jdoubleArray, horizontalUt)(ARGS, jint body, jdouble jdUt, jdouble year, jdouble lon, jdouble lat,
+                               jdouble elevation, jdouble pressureHpa, jdouble tempC) {
+    (void)cls;
+    eph_observer o = observer(lon, lat, elevation);
+    eph_horizontal h;
+    if (eph_horizontal_ut((eph_body)body, jdUt, year, &o, pressureHpa, tempC, &h) != 0) return NULL;
+    double v[3] = {h.azimuth, h.altitude, h.apparent_altitude};
+    return doubles(env, v, 3);
+}
+
+FN(jdoubleArray, starHorizontalUt)(ARGS, jint index, jdouble jdUt, jdouble year, jdouble lon,
+                                   jdouble lat, jdouble elevation, jdouble pressureHpa, jdouble tempC) {
+    (void)cls;
+    eph_observer o = observer(lon, lat, elevation);
+    eph_horizontal h;
+    if (eph_star_horizontal_ut(index, jdUt, year, &o, pressureHpa, tempC, &h) != 0) return NULL;
+    double v[3] = {h.azimuth, h.altitude, h.apparent_altitude};
+    return doubles(env, v, 3);
+}
+
+FN(jdouble, riseSetUt)(ARGS, jint body, jint event, jdouble jdUt, jdouble lon, jdouble lat,
+                       jdouble elevation, jint flags, jdouble horizonAlt, jdouble pressureHpa,
+                       jdouble tempC) {
+    (void)env; (void)cls;
+    eph_observer o = observer(lon, lat, elevation);
+    double out;
+    return eph_rise_set_ut((eph_body)body, (eph_rise_event)event, jdUt, &o, flags, horizonAlt,
+                           pressureHpa, tempC, &out) == 0 ? out : NAN;
+}
+
+FN(jdouble, starRiseSetUt)(ARGS, jint index, jint event, jdouble jdUt, jdouble lon, jdouble lat,
+                           jdouble elevation, jint flags, jdouble horizonAlt, jdouble pressureHpa,
+                           jdouble tempC) {
+    (void)env; (void)cls;
+    eph_observer o = observer(lon, lat, elevation);
+    double out;
+    return eph_star_rise_set_ut(index, (eph_rise_event)event, jdUt, &o, flags, horizonAlt,
+                                pressureHpa, tempC, &out) == 0 ? out : NAN;
 }
 
 /* ---- positions ---- */
@@ -265,31 +332,73 @@ FN(jdoubleArray, orbit)(ARGS, jint body, jdouble jd, jint method) {
 
 /* ---- eclipses ---- */
 
+static jdoubleArray pack_solar(JNIEnv* env, const eph_solar_eclipse* e) {
+    double v[15] = {e->type, e->maximum, e->gamma, e->magnitude, e->latitude, e->longitude,
+                    e->saros, e->saros_member, e->partial_begin, e->partial_end,
+                    e->central_begin, e->central_end, e->center_line_begin, e->center_line_end,
+                    e->core_diameter_km};
+    return doubles(env, v, 15);
+}
+
+static jdoubleArray pack_local_solar(JNIEnv* env, const eph_local_solar_eclipse* e) {
+    double v[16] = {e->type, e->maximum, e->first_contact, e->second_contact, e->third_contact,
+                    e->fourth_contact, e->magnitude, e->obscuration, e->altitude, e->saros,
+                    e->saros_member, e->azimuth, e->sunrise, e->sunset,
+                    e->partial_visible, e->max_visible};
+    return doubles(env, v, 16);
+}
+
+static jdoubleArray pack_lunar(JNIEnv* env, const eph_lunar_eclipse* e) {
+    double v[13] = {e->type, e->maximum, e->gamma, e->umbral_magnitude, e->penumbral_magnitude,
+                    e->saros, e->saros_member, e->penumbral_begin, e->penumbral_end,
+                    e->partial_begin, e->partial_end, e->total_begin, e->total_end};
+    return doubles(env, v, 13);
+}
+
 FN(jdoubleArray, solarEclipse)(ARGS, jdouble jd, jint dir) {
     (void)cls;
     eph_solar_eclipse e;
     if (eph_solar_eclipse_next(jd, dir, &e) != 0) return NULL;
-    double v[13] = {e.type, e.maximum, e.gamma, e.magnitude, e.latitude, e.longitude, e.saros,
-                    e.partial_begin, e.partial_end, e.central_begin, e.central_end,
-                    e.center_line_begin, e.center_line_end};
-    return doubles(env, v, 13);
+    return pack_solar(env, &e);
 }
 
-FN(jdoubleArray, solarEclipseLocal)(ARGS, jdouble jd, jdouble lon, jdouble lat, jdouble elevation, jint dir) {
+FN(jdoubleArray, solarEclipseUt)(ARGS, jdouble jd, jint dir) {
+    (void)cls;
+    eph_solar_eclipse e;
+    if (eph_solar_eclipse_next_ut(jd, dir, &e) != 0) return NULL;
+    return pack_solar(env, &e);
+}
+
+FN(jdoubleArray, solarEclipseLocal)(ARGS, jdouble jd, jdouble lon, jdouble lat, jdouble elevation,
+                                    jint dir, jint flags) {
     (void)cls;
     eph_observer o = observer(lon, lat, elevation);
     eph_local_solar_eclipse e;
-    if (eph_solar_eclipse_local(jd, &o, dir, &e) != 0) return NULL;
-    double v[10] = {e.type, e.maximum, e.first_contact, e.second_contact, e.third_contact,
-                    e.fourth_contact, e.magnitude, e.obscuration, e.altitude, e.saros};
-    return doubles(env, v, 10);
+    if (eph_solar_eclipse_local_ex(jd, &o, dir, flags, &e) != 0) return NULL;
+    return pack_local_solar(env, &e);
+}
+
+FN(jdoubleArray, solarEclipseLocalUt)(ARGS, jdouble jd, jdouble lon, jdouble lat, jdouble elevation,
+                                      jint dir, jint flags) {
+    (void)cls;
+    eph_observer o = observer(lon, lat, elevation);
+    eph_local_solar_eclipse e;
+    if (eph_solar_eclipse_local_ut(jd, &o, dir, flags, &e) != 0) return NULL;
+    return pack_local_solar(env, &e);
 }
 
 FN(jdoubleArray, solarEclipseWhere)(ARGS, jdouble jd) {
     (void)cls;
-    double v[2];
-    if (eph_solar_eclipse_where(jd, &v[0], &v[1]) != 0) return NULL;
-    return doubles(env, v, 2);
+    double v[3];
+    if (eph_solar_eclipse_where_ex(jd, &v[0], &v[1], &v[2]) != 0) return NULL;
+    return doubles(env, v, 3);
+}
+
+FN(jdoubleArray, solarEclipseWhereUt)(ARGS, jdouble jd) {
+    (void)cls;
+    double v[3];
+    if (eph_solar_eclipse_where_ut(jd, &v[0], &v[1], &v[2]) != 0) return NULL;
+    return doubles(env, v, 3);
 }
 
 FN(jdoubleArray, solarEclipseHow)(ARGS, jdouble jd, jdouble lon, jdouble lat, jdouble elevation) {
@@ -297,18 +406,31 @@ FN(jdoubleArray, solarEclipseHow)(ARGS, jdouble jd, jdouble lon, jdouble lat, jd
     eph_observer o = observer(lon, lat, elevation);
     eph_local_eclipse_state s;
     if (eph_solar_eclipse_how(jd, &o, &s) != 0) return NULL;
-    double v[4] = {s.type, s.magnitude, s.obscuration, s.altitude};
-    return doubles(env, v, 4);
+    double v[5] = {s.type, s.magnitude, s.obscuration, s.altitude, s.azimuth};
+    return doubles(env, v, 5);
+}
+
+FN(jdoubleArray, solarEclipseHowUt)(ARGS, jdouble jd, jdouble lon, jdouble lat, jdouble elevation) {
+    (void)cls;
+    eph_observer o = observer(lon, lat, elevation);
+    eph_local_eclipse_state s;
+    if (eph_solar_eclipse_how_ut(jd, &o, &s) != 0) return NULL;
+    double v[5] = {s.type, s.magnitude, s.obscuration, s.altitude, s.azimuth};
+    return doubles(env, v, 5);
 }
 
 FN(jdoubleArray, lunarEclipse)(ARGS, jdouble jd, jint dir) {
     (void)cls;
     eph_lunar_eclipse e;
     if (eph_lunar_eclipse_next(jd, dir, &e) != 0) return NULL;
-    double v[12] = {e.type, e.maximum, e.gamma, e.umbral_magnitude, e.penumbral_magnitude, e.saros,
-                    e.penumbral_begin, e.penumbral_end, e.partial_begin, e.partial_end,
-                    e.total_begin, e.total_end};
-    return doubles(env, v, 12);
+    return pack_lunar(env, &e);
+}
+
+FN(jdoubleArray, lunarEclipseUt)(ARGS, jdouble jd, jint dir) {
+    (void)cls;
+    eph_lunar_eclipse e;
+    if (eph_lunar_eclipse_next_ut(jd, dir, &e) != 0) return NULL;
+    return pack_lunar(env, &e);
 }
 
 /* ---- minor planets and stars ---- */

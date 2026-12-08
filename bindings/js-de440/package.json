@@ -1,0 +1,44 @@
+{
+  "name": "@astrologer/ephemera-de440",
+  "version": "0.6.0",
+  "description": "Pure-Chebyshev JPL DE440 tables (1550–2650, ~0.002″ accuracy, zero VSOP87/ELP coefficients) for @astrologer/ephemera. MIT licensed.",
+  "license": "MIT",
+  "author": "Intellecat",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/intellecat/ephemera.git",
+    "directory": "bindings/js-de440"
+  },
+  "homepage": "https://intellecat.github.io/ephemera/",
+  "bugs": {
+    "url": "https://github.com/intellecat/ephemera/issues"
+  },
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.mjs"
+    },
+    "./data/*": "./data/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "data/"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "ephemeris",
+    "de440",
+    "jpl",
+    "astrology",
+    "astronomy",
+    "ephemera"
+  ]
+}

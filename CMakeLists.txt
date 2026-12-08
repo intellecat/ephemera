@@ -51,6 +51,7 @@ add_library(ephemeris STATIC
     src/orbits.cpp
     src/uranian.cpp
     src/minor.cpp
+    src/horizon.cpp
     ${EMBED_SRC}
     data/delta_t_data.cpp
 )
@@ -156,4 +157,8 @@ if(EPHEMERIS_BUILD_TESTS)
         target_link_libraries(test_eclipses PRIVATE ephemeris)
         add_test(NAME eclipses COMMAND test_eclipses ${DATA}/eph-full.bin)
     endif()
+
+    add_executable(test_horizon tests/test_horizon.cpp)
+    target_link_libraries(test_horizon PRIVATE ephemeris)
+    add_test(NAME horizon COMMAND test_horizon ${DATA}/eph-full.bin ${DATA}/eph-stars.bin)
 endif()

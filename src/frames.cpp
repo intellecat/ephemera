@@ -149,7 +149,7 @@ inline void cs_combine(CS& acc, const CS* tab, int m) {
 struct NutCache {
     bool valid = false;
     double jd = 0.0;
-    double dpsi = 0.0, deps = 0.0, dpsi_dot = 0.0;
+    double dpsi = 0.0, deps = 0.0, dpsi_dot = 0.0, deps_dot = 0.0;
 };
 thread_local NutCache g_nut;
 
@@ -256,12 +256,13 @@ FrameCache& frame_for(double jd_tt) {
 /* IAU 2000B nutation (and daily rate of dpsi): within ~1 mas of IAU 2000A
  * over 1995-2050 and a few mas over 1850-2150.  All 77 terms are combined
  * from the 5 base Delaunay angles by angle-addition (5 sincos calls). */
-void nutation_with_rate(double jd_tt, double& dpsi, double& deps,
-                        double& dpsi_dot) {
+void nutation_with_rates(double jd_tt, double& dpsi, double& deps,
+                         double& dpsi_dot, double& deps_dot) {
     if (g_nut.valid && g_nut.jd == jd_tt) {
         dpsi = g_nut.dpsi;
         deps = g_nut.deps;
         dpsi_dot = g_nut.dpsi_dot;
+        deps_dot = g_nut.deps_dot;
         return;
     }
     const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
@@ -287,7 +288,7 @@ void nutation_with_rate(double jd_tt, double& dpsi, double& deps,
     cs_table(d, td, 4);
     cs_table(om, tom, 2);
 
-    double dp = 0.0, de = 0.0, dp_dot = 0.0;
+    double dp = 0.0, de = 0.0, dp_dot = 0.0, de_dot = 0.0;
     for (int i = (int)(sizeof kNutation / sizeof kNutation[0]) - 1; i >= 0; --i) {
         const NutTerm& t = kNutation[i];
         CS cs = {1.0, 0.0};
@@ -297,17 +298,33 @@ void nutation_with_rate(double jd_tt, double& dpsi, double& deps,
         cs_combine(cs, td, t.d);
         cs_combine(cs, tom, t.om);
         const double ps = t.ps + t.pst * T;
+        const double ec = t.ec + t.ect * T;
         dp += ps * cs.s + t.pc * cs.c;
-        de += (t.ec + t.ect * T) * cs.c + t.es * cs.s;
+        de += ec * cs.c + t.es * cs.s;
         const double rate = t.l * kLRate + t.lp * kLpRate + t.f * kFRate +
                             t.d * kDRate + t.om * kOmRate;
         dp_dot += (t.pst / DAYS_PER_CENTURY) * cs.s +
                   rate * (ps * cs.c - t.pc * cs.s);
+        de_dot += (t.ect / DAYS_PER_CENTURY) * cs.c +
+                  rate * (-ec * cs.s + t.es * cs.c);
     }
     dpsi = dp * 1e-7 * ARCSEC - 0.135e-3 * ARCSEC;
     deps = de * 1e-7 * ARCSEC + 0.388e-3 * ARCSEC;
     dpsi_dot = dp_dot * 1e-7 * ARCSEC;
-    g_nut = {true, jd_tt, dpsi, deps, dpsi_dot};
+    deps_dot = de_dot * 1e-7 * ARCSEC;
+    g_nut = {true, jd_tt, dpsi, deps, dpsi_dot, deps_dot};
+}
+
+void nutation_with_rate(double jd_tt, double& dpsi, double& deps,
+                        double& dpsi_dot) {
+    double deps_dot;
+    nutation_with_rates(jd_tt, dpsi, deps, dpsi_dot, deps_dot);
+}
+
+double true_obliquity(double jd_tt) {
+    double dpsi, deps;
+    nutation(jd_tt, dpsi, deps);
+    return mean_obliquity(jd_tt) + deps;
 }
 
 void nutation(double jd_tt, double& dpsi, double& deps) {
@@ -372,7 +389,53 @@ void ecliptic_to_equatorial(double lon, double lat, double jd_tt, double* ra,
     const double y = ce * cb * sl - se * sb;
     const double z = se * cb * sl + ce * sb;
     *ra = normalize(std::atan2(y, x));
-    *dec = std::asin(z);
+    *dec = std::asin(std::fmax(-1.0, std::fmin(1.0, z)));
+}
+
+void ecliptic_to_equatorial_speed(double lon, double lat, double lon_speed,
+                                  double lat_speed, double jd_tt, double* ra,
+                                  double* dec, double* ra_speed,
+                                  double* dec_speed) {
+    double dpsi, deps, dpsi_dot, deps_dot;
+    nutation_with_rates(jd_tt, dpsi, deps, dpsi_dot, deps_dot);
+    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
+    const double eps_mean_dot =
+        (-46.836769 +
+         T * (-2.0 * 0.0001831 +
+              T * (3.0 * 0.00200340 +
+                   T * (-4.0 * 0.000000576 - 5.0 * 0.0000000434 * T)))) *
+        ARCSEC / DAYS_PER_CENTURY;
+    const double eps = mean_obliquity(jd_tt) + deps;
+    const double eps_dot = eps_mean_dot + deps_dot;
+
+    const double ce = std::cos(eps), se = std::sin(eps);
+    const double sl = std::sin(lon), cl = std::cos(lon);
+    const double sb = std::sin(lat), cb = std::cos(lat);
+
+    const double xe = cb * cl, ye = cb * sl, ze = sb;
+    const double x = xe;
+    const double y = ce * ye - se * ze;
+    const double z = se * ye + ce * ze;
+
+    if (ra) *ra = normalize(std::atan2(y, x));
+    if (dec) *dec = std::asin(std::fmax(-1.0, std::fmin(1.0, z)));
+
+    if (ra_speed || dec_speed) {
+        const double xed = -sb * cl * lat_speed - cb * sl * lon_speed;
+        const double yed = -sb * sl * lat_speed + cb * cl * lon_speed;
+        const double zed = cb * lat_speed;
+        const double xd = xed;
+        const double yd = ce * yed - se * zed - z * eps_dot;
+        const double zd = se * yed + ce * zed + y * eps_dot;
+        const double rho2 = x * x + y * y;
+        if (rho2 > 0.0) {
+            if (ra_speed) *ra_speed = (x * yd - y * xd) / rho2;
+            if (dec_speed) *dec_speed = zd / std::sqrt(rho2);
+        } else {
+            if (ra_speed) *ra_speed = 0.0;
+            if (dec_speed) *dec_speed = 0.0;
+        }
+    }
 }
 
 void equatorial_to_ecliptic(double ra, double dec, double jd_tt, double* lon,

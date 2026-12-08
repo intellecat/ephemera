@@ -92,12 +92,67 @@ object Ephemera {
     /** Mean obliquity of the ecliptic (IAU 2006), degrees. */
     @JvmStatic fun meanObliquity(jdTt: Double): Double = Native.meanObliquity(jdTt) * DEG
 
+    /** True obliquity of the ecliptic (mean + nutation in obliquity), degrees. */
+    @JvmStatic fun trueObliquity(jdTt: Double): Double = Native.trueObliquity(jdTt) * DEG
+
     /** Nutation in longitude and obliquity (IAU 2000B), degrees. */
     @JvmStatic fun nutation(jdTt: Double): Nutation = Native.nutation(jdTt).let { Nutation(it[0] * DEG, it[1] * DEG) }
 
     /** Apparent ecliptic to equatorial coordinates (true obliquity), degrees. */
     @JvmStatic fun eclipticToEquatorial(lon: Double, lat: Double, jdTt: Double): Equatorial =
         Native.eclipticToEquatorial(lon * RAD, lat * RAD, jdTt).let { Equatorial(it[0] * DEG, it[1] * DEG) }
+
+    /** Apparent ecliptic to equatorial coordinates and daily speeds (degrees, degrees/day). */
+    @JvmStatic fun eclipticToEquatorialSpeed(lon: Double, lat: Double, lonSpeed: Double, latSpeed: Double,
+                                             jdTt: Double): EquatorialSpeed =
+        Native.eclipticToEquatorialSpeed(lon * RAD, lat * RAD, lonSpeed * RAD, latSpeed * RAD, jdTt).let {
+            EquatorialSpeed(it[0] * DEG, it[1] * DEG, it[2] * DEG, it[3] * DEG)
+        }
+
+    // ---- horizon, refraction, rise and set ----
+
+    /** Atmospheric refraction (degrees) to add to a true altitude; pressureHpa 0 uses 1013.25 hPa. */
+    @JvmStatic @JvmOverloads
+    fun refraction(trueAltitude: Double, pressureHpa: Double = 0.0, tempC: Double = 10.0): Double =
+        Native.refraction(trueAltitude * RAD, pressureHpa, tempC) * DEG
+
+    /** Equatorial (RA, Dec) to local horizontal coordinates (azimuth from north, altitude, apparent altitude), degrees. */
+    @JvmStatic @JvmOverloads
+    fun equatorialToHorizontal(ra: Double, dec: Double, jdUt: Double, lon: Double, lat: Double,
+                               pressureHpa: Double = 0.0, tempC: Double = 10.0): Horizontal =
+        Native.equatorialToHorizontal(ra * RAD, dec * RAD, jdUt, lon * RAD, lat * RAD, pressureHpa, tempC).let {
+            Horizontal(it[0] * DEG, it[1] * DEG, it[2] * DEG)
+        }
+
+    /** Local horizontal coordinates of a body at a UT Julian day; null without data. */
+    @JvmStatic @JvmOverloads
+    fun horizontal(body: Body, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
+                   pressureHpa: Double = 0.0, tempC: Double = 10.0, year: Double = year(jdUt)): Horizontal? =
+        Native.horizontalUt(body.id, jdUt, year, lon * RAD, lat * RAD, elevation, pressureHpa, tempC)?.let {
+            Horizontal(it[0] * DEG, it[1] * DEG, it[2] * DEG)
+        }
+
+    /** Local horizontal coordinates of a fixed star at a UT Julian day; null if unavailable. */
+    @JvmStatic @JvmOverloads
+    fun starHorizontal(index: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
+                       pressureHpa: Double = 0.0, tempC: Double = 10.0, year: Double = year(jdUt)): Horizontal? =
+        Native.starHorizontalUt(index, jdUt, year, lon * RAD, lat * RAD, elevation, pressureHpa, tempC)?.let {
+            Horizontal(it[0] * DEG, it[1] * DEG, it[2] * DEG)
+        }
+
+    /** Next rise, set or transit of a body after [jdUt] (UT); null if circumpolar / never rises. */
+    @JvmStatic @JvmOverloads
+    fun riseSet(body: Body, event: RiseEvent, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
+                flags: Int = 0, horizonAlt: Double = 0.0, pressureHpa: Double = 0.0, tempC: Double = 10.0): Double? =
+        Native.riseSetUt(body.id, event.ordinal, jdUt, lon * RAD, lat * RAD, elevation, flags,
+                         horizonAlt * RAD, pressureHpa, tempC).orNull()
+
+    /** Next rise, set or transit of a fixed star after [jdUt] (UT); null if none. */
+    @JvmStatic @JvmOverloads
+    fun starRiseSet(index: Int, event: RiseEvent, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
+                    flags: Int = 0, horizonAlt: Double = 0.0, pressureHpa: Double = 0.0, tempC: Double = 10.0): Double? =
+        Native.starRiseSetUt(index, event.ordinal, jdUt, lon * RAD, lat * RAD, elevation, flags,
+                             horizonAlt * RAD, pressureHpa, tempC).orNull()
 
     // ---- positions ----
 
@@ -215,38 +270,76 @@ object Ephemera {
 
     // ---- eclipses ----
 
+    private fun toSolarEclipse(v: DoubleArray) = SolarEclipse(
+        v[0].toInt(), v[1], v[2], v[3], v[4] * DEG, v[5] * DEG, v[6].toInt(), v[7].toInt(),
+        v[8], v[9], v[10], v[11], v[12], v[13], v[14],
+    )
+
+    private fun toLocalSolarEclipse(v: DoubleArray) = LocalSolarEclipse(
+        v[0].toInt(), v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] * DEG, v[9].toInt(),
+        v[10].toInt(), v[11] * DEG, v[12], v[13], v[14] != 0.0, v[15] != 0.0,
+    )
+
+    private fun toLunarEclipse(v: DoubleArray) = LunarEclipse(
+        v[0].toInt(), v[1], v[2], v[3], v[4], v[5].toInt(), v[6].toInt(), v[7], v[8], v[9],
+        v[10], v[11], v[12],
+    )
+
     /** The next (or previous, direction -1) solar eclipse anywhere; TT. */
     @JvmStatic @JvmOverloads
-    fun solarEclipse(jdTt: Double, direction: Int = 1): SolarEclipse? = Native.solarEclipse(jdTt, direction)?.let {
-        SolarEclipse(it[0].toInt(), it[1], it[2], it[3], it[4] * DEG, it[5] * DEG, it[6].toInt(),
-                     it[7], it[8], it[9], it[10], it[11], it[12])
-    }
+    fun solarEclipse(jdTt: Double, direction: Int = 1): SolarEclipse? =
+        Native.solarEclipse(jdTt, direction)?.let(::toSolarEclipse)
 
-    /** The next solar eclipse seen from a place (check `altitude`: the Sun may be below the horizon). */
+    /** The next (or previous) solar eclipse anywhere; UT in and out. */
+    @JvmStatic @JvmOverloads
+    fun solarEclipseUt(jdUt: Double, direction: Int = 1): SolarEclipse? =
+        Native.solarEclipseUt(jdUt, direction)?.let(::toSolarEclipse)
+
+    /** The next solar eclipse seen from a place (skips wholly below-horizon eclipses by default); TT. */
     @JvmStatic @JvmOverloads
     fun solarEclipseLocal(jdTt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
-                          direction: Int = 1): LocalSolarEclipse? =
-        Native.solarEclipseLocal(jdTt, lon * RAD, lat * RAD, elevation, direction)?.let {
-            LocalSolarEclipse(it[0].toInt(), it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8] * DEG, it[9].toInt())
-        }
+                          direction: Int = 1, includeBelowHorizon: Boolean = false): LocalSolarEclipse? =
+        Native.solarEclipseLocal(jdTt, lon * RAD, lat * RAD, elevation, direction,
+                                 if (includeBelowHorizon) 1 else 0)?.let(::toLocalSolarEclipse)
 
-    /** Where the shadow axis meets the Earth; null if it misses. */
+    /** The next solar eclipse seen from a place (skips wholly below-horizon eclipses by default); UT in and out. */
+    @JvmStatic @JvmOverloads
+    fun solarEclipseLocalUt(jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
+                            direction: Int = 1, includeBelowHorizon: Boolean = false): LocalSolarEclipse? =
+        Native.solarEclipseLocalUt(jdUt, lon * RAD, lat * RAD, elevation, direction,
+                                   if (includeBelowHorizon) 1 else 0)?.let(::toLocalSolarEclipse)
+
+    /** Where the shadow axis meets the Earth (plus core shadow diameter in km); null if it misses; TT. */
     @JvmStatic fun solarEclipseWhere(jdTt: Double): GeoPoint? =
-        Native.solarEclipseWhere(jdTt)?.let { GeoPoint(it[0] * DEG, it[1] * DEG) }
+        Native.solarEclipseWhere(jdTt)?.let { GeoPoint(it[0] * DEG, it[1] * DEG, it[2]) }
 
-    /** The solar eclipse seen from a place at an instant (type 0: none). */
+    /** Where the shadow axis meets the Earth (plus core shadow diameter in km); UT. */
+    @JvmStatic fun solarEclipseWhereUt(jdUt: Double): GeoPoint? =
+        Native.solarEclipseWhereUt(jdUt)?.let { GeoPoint(it[0] * DEG, it[1] * DEG, it[2]) }
+
+    /** The solar eclipse seen from a place at an instant (type 0: none); TT. */
     @JvmStatic @JvmOverloads
     fun solarEclipseHow(jdTt: Double, lon: Double, lat: Double, elevation: Double = 0.0): LocalEclipseState? =
         Native.solarEclipseHow(jdTt, lon * RAD, lat * RAD, elevation)?.let {
-            LocalEclipseState(it[0].toInt(), it[1], it[2], it[3] * DEG)
+            LocalEclipseState(it[0].toInt(), it[1], it[2], it[3] * DEG, it[4] * DEG)
+        }
+
+    /** The solar eclipse seen from a place at an instant (type 0: none); UT. */
+    @JvmStatic @JvmOverloads
+    fun solarEclipseHowUt(jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0): LocalEclipseState? =
+        Native.solarEclipseHowUt(jdUt, lon * RAD, lat * RAD, elevation)?.let {
+            LocalEclipseState(it[0].toInt(), it[1], it[2], it[3] * DEG, it[4] * DEG)
         }
 
     /** The next (or previous) lunar eclipse, penumbral ones included; TT. */
     @JvmStatic @JvmOverloads
-    fun lunarEclipse(jdTt: Double, direction: Int = 1): LunarEclipse? = Native.lunarEclipse(jdTt, direction)?.let {
-        LunarEclipse(it[0].toInt(), it[1], it[2], it[3], it[4], it[5].toInt(), it[6], it[7], it[8], it[9],
-                     it[10], it[11])
-    }
+    fun lunarEclipse(jdTt: Double, direction: Int = 1): LunarEclipse? =
+        Native.lunarEclipse(jdTt, direction)?.let(::toLunarEclipse)
+
+    /** The next (or previous) lunar eclipse, penumbral ones included; UT in and out. */
+    @JvmStatic @JvmOverloads
+    fun lunarEclipseUt(jdUt: Double, direction: Int = 1): LunarEclipse? =
+        Native.lunarEclipseUt(jdUt, direction)?.let(::toLunarEclipse)
 
     // ---- minor planets ----
 

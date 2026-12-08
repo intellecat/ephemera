@@ -60,10 +60,10 @@ runtime: `WebAssembly.instantiate(bytes, {})` is enough):
 
 | Module                                 | Size   | brotli | Data built in               |
 |----------------------------------------|--------|--------|-----------------------------|
-| `build/wasm/ephemeris.wasm`            | 116 KB | 48 KB  | none: load a file           |
-| `build/wasm/ephemeris-lite.wasm`       | 96 KB  | 41 KB  | none; no eclipses or stars  |
-| `build/wasm/ephemeris-1as.wasm`        | 200 KB | 116 KB | `eph-1as.bin`               |
-| `build/wasm/ephemeris-1as-chiron.wasm` | 225 KB | 142 KB | `eph-1as-chiron.bin`        |
+| `build/wasm/ephemeris.wasm`            | 126 KB | 50 KB  | none: load a file           |
+| `build/wasm/ephemeris-lite.wasm`       | 101 KB | 42 KB  | none; no eclipses or stars  |
+| `build/wasm/ephemeris-1as.wasm`        | 207 KB | 117 KB | `eph-1as.bin`               |
+| `build/wasm/ephemeris-1as-chiron.wasm` | 232 KB | 142 KB | `eph-1as-chiron.bin`        |
 
 They ship as the npm package **`@astrologer/ephemera`** (`bindings/js/`:
 the wrapper `ephemeris.mjs`, `createEphemera()`, TypeScript types and a
@@ -88,8 +88,11 @@ but return -1 (null in the wrapper).  Native builds do the same with
 -DEPHEMERIS_STARS=OFF`.
 
 With the core module, pass data files: `createEphemera({ module: 'core', data:
-['01as', 'stars'] })`, or raw bytes such as a DE440 table; any module
-can take more data the same way (or with `eph.loadData(bytes)`).
+['01as', 'stars'] })`, or raw bytes such as a DE440 table (also published on npm
+as **`@astrologer/ephemera-de440`**); any module can take more data the same way
+(or with `eph.loadData(bytes)`).  For synchronous startup in Node/Deno or with
+pre-fetched WebAssembly bytes, use `createEphemeraSync({ module, data })` or
+`fromWasmSync(bytes)`.
 
 ## Python
 
@@ -174,11 +177,15 @@ directly.  The `_ut` variants apply ΔT.  Every position carries its own
 longitude/latitude/distance and their time derivatives (negative longitude
 speed means retrograde).
 
-For real equatorial coordinates:
+For real equatorial coordinates (and their daily speeds):
 
 ```c
-double ra, dec;
+double ra, dec, ra_speed, dec_speed;
 eph_ecliptic_to_equatorial(moon.longitude, moon.latitude, jd_tt, &ra, &dec);
+eph_ecliptic_to_equatorial_speed(moon.longitude, moon.latitude,
+                                 moon.longitude_speed, moon.latitude_speed,
+                                 jd_tt, &ra, &dec, &ra_speed, &dec_speed);
+double eps = eph_true_obliquity(jd_tt);  /* mean obliquity + nutation in obliquity */
 ```
 
 Heliocentric coordinates are available for the planets and Pluto via
@@ -193,9 +200,32 @@ eph_position_topocentric_ut(EPH_MOON, jd_ut, year, &obs, &p);
 ```
 
 Validated to ~0.3" vs Skyfield/DE440s (1987-2005).  Uses apparent
-sidereal time.  The Moon's ~1 degree parallax is the dominant effect.  Refraction
-is not applied (it affects altitude, not the ecliptic longitude used in
-charts).
+sidereal time.  The Moon's ~1 degree parallax is the dominant effect.  Refraction is not applied to topocentric ecliptic positions (it affects altitude,
+not the ecliptic longitude used in charts).  For local sky coordinates, atmospheric
+refraction and rise/set/transit times, use the horizon functions:
+
+```c
+eph_horizontal h;
+eph_horizontal_ut(EPH_MOON, jd_ut, year, &obs, 0.0, 10.0, &h);
+/* h.azimuth (clockwise from north), h.altitude (geometric), h.apparent_altitude */
+
+double jd_rise;
+int rc = eph_rise_set_ut(EPH_SUN, EPH_RISE, jd_ut, &obs, EPH_RISE_DISC_UPPER,
+                         0.0, 0.0, 10.0, &jd_rise);
+/* rc == 0: found; rc == 1: circumpolar / never rises; rc < 0: error.
+ * Pass horizon_alt = -6*DEG_TO_RAD (with EPH_RISE_DISC_CENTER | EPH_RISE_NO_REFRACTION)
+ * for civil twilight, or EPH_UPPER_TRANSIT / EPH_LOWER_TRANSIT for meridian crossings. */
+```
+
+`eph_refraction(true_alt, pressure_hpa, temp_c)` uses Sæmundsson's (1986) formula
+with a smooth taper below −1.5° (`pressure_hpa = 0` defaults to 1013.25 hPa).
+For limb rise/set (`EPH_RISE_DISC_UPPER` / `EPH_RISE_DISC_LOWER`), refraction is
+evaluated at the limb altitude so upper-limb sunrise occurs near the standard
+−0.833° Sun-centre altitude.  In JavaScript/TypeScript use `RiseEvent`
+(`Rise`, `Set`, `UpperTransit`, `LowerTransit`) and `RiseFlag` (`DiscUpper`,
+`DiscCenter`, `DiscLower`, `NoRefraction`) with `riseSet` / `starRiseSet`.
+`eph_equatorial_to_horizontal`, `eph_horizontal_tt`, `eph_star_horizontal_ut` and
+`eph_star_rise_set_ut` cover fixed stars and arbitrary RA/Dec coordinates.
 
 ## Conventions
 
@@ -325,14 +355,32 @@ eph_solar_eclipse_next(jd_tt, +1, &e);   /* -1: previous */
 * `eph_solar_eclipse_next`: global circumstances, from Besselian elements
   computed from the apparent positions (Explanatory Supplement, 1992),
   with the Earth's flattening and NASA's lunar radii (k = 0.272488
-  penumbra, 0.272281 umbra).
-* `eph_solar_eclipse_local`: the next eclipse seen from a place: contacts,
-  magnitude, obscuration and the Sun's altitude; `eph_solar_eclipse_how`
-  gives the same at any instant, and `eph_solar_eclipse_where` the point
-  under the shadow axis.
+  penumbra, 0.272281 umbra). Includes `saros`, `saros_member` (1-based index in
+  the series), and `core_diameter_km` (umbra/antumbra diameter perpendicular to
+  the shadow axis).
+* `eph_solar_eclipse_local` / `eph_solar_eclipse_local_ex`: the next solar eclipse
+  seen from a place: contacts, magnitude, obscuration, Sun altitude and azimuth,
+  `saros`/`saros_member`, `sunrise`/`sunset` when they fall during the eclipse,
+  and `partial_visible`/`max_visible` flags (`partialVisible`/`maxVisible` in JS).
+  **From 0.6.0**, eclipses whose Sun upper limb stays wholly below the refracted
+  horizon are skipped by default (note: Swiss Ephemeris uses the lower limb, so
+  Ephemera includes brief horizon-grazing eclipses that Swiss skips); pass
+  `EPH_ECLIPSE_INCLUDE_BELOW_HORIZON` to `eph_solar_eclipse_local_ex` (or
+  `includeBelowHorizon: true` in bindings) to include them. When `max_visible` is
+  false and `partial_visible` is true, `maximum`, `magnitude`, `obscuration`,
+  `altitude`, and `azimuth` still report the geometric instant of greatest
+  eclipse — call `eph_solar_eclipse_how` (`solarEclipseHow` / `solarEclipseHowUT`)
+  at `sunrise` or `sunset` for the maximum visible phase. `eph_solar_eclipse_where`
+  / `eph_solar_eclipse_where_ex` return the point under the shadow axis (plus
+  `core_diameter_km`).
 * `eph_lunar_eclipse_next`: total, partial and penumbral eclipses, with
-  the umbral and penumbral magnitudes and the contacts; the shadow is
-  enlarged for the atmosphere by Danjon's rule.
+  `saros`/`saros_member`, umbral and penumbral magnitudes and contacts; the shadow
+  is enlarged for the atmosphere by Danjon's rule.
+* Every eclipse function also has a UT-in / UT-out wrapper (`eph_solar_eclipse_next_ut`,
+  `eph_solar_eclipse_local_ut`, `eph_solar_eclipse_where_ut`,
+  `eph_solar_eclipse_how_ut`, `eph_lunar_eclipse_next_ut`; in JS:
+  `solarEclipseUT`, `solarEclipseLocalUT`, `solarEclipseWhereUT`,
+  `solarEclipseHowUT`, `lunarEclipseUT`).
 
 Against NASA's *Five Millennium Canon* for all 909 eclipses of 1901–2100,
 types and saros series agree everywhere. Gamma and magnitudes agree within

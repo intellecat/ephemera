@@ -536,6 +536,31 @@ bool position_geometric_nospeed_tt(int body, double jd_tt, double& lon,
     return true;
 }
 
+bool topocentric_equatorial_nospeed(int body, double jd_tt, double jd_ut,
+                                    double lon_obs, double lat_obs,
+                                    double elev_obs, double& ra, double& dec,
+                                    double& dist_au) {
+    double lon, lat, dist;
+    if (!position_apparent_nospeed_tt(body, jd_tt, lon, lat, dist))
+        return false;
+    ecliptic_to_equatorial(lon, lat, jd_tt, &ra, &dec);
+    if (body >= EPH_MEAN_NODE && body <= EPH_OSCU_LILITH) {
+        dist_au = 0.0;
+        return true;
+    }
+    if (dist <= 0.0) {
+        dist_au = dist;
+        return true;
+    }
+    const eph_observer obs = {lon_obs, lat_obs, elev_obs};
+    double ra2, dec2, d2;
+    topocentric_correct(ra, dec, dist, jd_ut, &obs, &ra2, &dec2, &d2);
+    ra = normalize(ra2);
+    dec = dec2;
+    dist_au = d2;
+    return true;
+}
+
 extern "C" {
 
 int eph_position_tt(eph_body body, double jd_tt, eph_position* out) {

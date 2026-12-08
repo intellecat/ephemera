@@ -77,14 +77,18 @@ export const EclipseType = Object.freeze({
   Total: 1, Annular: 2, Hybrid: 4, Partial: 8, Penumbral: 16, NonCentral: 32,
 });
 
+export const RiseEvent = Object.freeze({
+  Rise: 0, Set: 1, UpperTransit: 2, LowerTransit: 3,
+});
+
+export const RiseFlag = Object.freeze({
+  DiscUpper: 0, DiscCenter: 1, DiscLower: 2, NoRefraction: 4,
+});
+
 const DEG = 180 / Math.PI;
 const MINOR_BASE = 1000; // EPH_MINOR_BASE
 
-// source: an ArrayBuffer / typed array with the .wasm bytes, or a
-// WebAssembly.Module.
-export async function fromWasm(source) {
-  const result = await WebAssembly.instantiate(source, {});
-  const instance = result.instance ?? result;
+function wrapInstance(instance) {
   const e = instance.exports;
   if (e._initialize) e._initialize(); // runs constructors: loads built-in data
 
@@ -134,6 +138,49 @@ export async function fromWasm(source) {
     };
   };
 
+  const readSolarEclipse = (rc) => {
+    if (rc !== 0) return null;
+    const type = i32(scratch, 1)[0];
+    const [saros, sarosMember] = i32(scratch + 48, 2);
+    const [maximum, gamma, magnitude, lat, lon] = f64(scratch + 8, 5);
+    const [partialBegin, partialEnd, centralBegin, centralEnd, centerLineBegin,
+           centerLineEnd, coreDiameterKm] = f64(scratch + 56, 7);
+    return {
+      type, maximum, gamma, magnitude, latitude: lat * DEG, longitude: lon * DEG,
+      saros, sarosMember, partialBegin, partialEnd, centralBegin, centralEnd,
+      centerLineBegin, centerLineEnd, coreDiameterKm,
+    };
+  };
+
+  const readLocalSolarEclipse = (rc) => {
+    if (rc !== 0) return null;
+    const type = i32(scratch, 1)[0];
+    const [saros, sarosMember] = i32(scratch + 72, 2);
+    const [maximum, firstContact, secondContact, thirdContact, fourthContact,
+           magnitude, obscuration, altitude] = f64(scratch + 8, 8);
+    const [azimuth, sunrise, sunset] = f64(scratch + 80, 3);
+    const [partialVis, maxVis] = i32(scratch + 104, 2);
+    return {
+      type, maximum, firstContact, secondContact, thirdContact, fourthContact,
+      magnitude, obscuration, altitude: altitude * DEG, azimuth: azimuth * DEG,
+      saros, sarosMember, sunrise, sunset,
+      partialVisible: partialVis !== 0, maxVisible: maxVis !== 0,
+    };
+  };
+
+  const readLunarEclipse = (rc) => {
+    if (rc !== 0) return null;
+    const type = i32(scratch, 1)[0];
+    const [saros, sarosMember] = i32(scratch + 40, 2);
+    const [maximum, gamma, umbralMagnitude, penumbralMagnitude] = f64(scratch + 8, 4);
+    const [penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin,
+           totalEnd] = f64(scratch + 48, 6);
+    return {
+      type, maximum, gamma, umbralMagnitude, penumbralMagnitude, saros, sarosMember,
+      penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin, totalEnd,
+    };
+  };
+
   return {
     // Load a data file (Uint8Array); returns true on success.
     loadData(bytes) {
@@ -170,8 +217,9 @@ export async function fromWasm(source) {
     equationOfTime(jdUt) {
       return e.eph_equation_of_time(jdUt, scratch) === 0 ? f64(scratch, 1)[0] * 1440 : null;
     },
-    // Mean obliquity (IAU 2006) and nutation (IAU 2000B), degrees.
+    // Mean and true obliquity (IAU 2006) and nutation (IAU 2000B), degrees.
     meanObliquity: (jdTt) => e.eph_mean_obliquity(jdTt) * DEG,
+    trueObliquity: (jdTt) => e.eph_true_obliquity(jdTt) * DEG,
     nutation(jdTt) {
       e.eph_nutation(jdTt, scratch, scratch + 8);
       const [dpsi, deps] = f64(scratch, 2);
@@ -183,6 +231,64 @@ export async function fromWasm(source) {
       e.eph_ecliptic_to_equatorial(lonDeg / DEG, latDeg / DEG, jdTt, scratch, scratch + 8);
       const [ra, dec] = f64(scratch, 2);
       return { rightAscension: ra * DEG, declination: dec * DEG };
+    },
+    // Apparent ecliptic + daily speeds -> equatorial RA/Dec + daily speeds (deg, deg/day).
+    eclipticToEquatorialSpeed(lonDeg, latDeg, lonSpeedDeg, latSpeedDeg, jdTt) {
+      e.eph_ecliptic_to_equatorial_speed(
+        lonDeg / DEG, latDeg / DEG, lonSpeedDeg / DEG, latSpeedDeg / DEG, jdTt,
+        scratch, scratch + 8, scratch + 16, scratch + 24,
+      );
+      const [ra, dec, raSpeed, decSpeed] = f64(scratch, 4);
+      return {
+        rightAscension: ra * DEG, declination: dec * DEG,
+        rightAscensionSpeed: raSpeed * DEG, declinationSpeed: decSpeed * DEG,
+      };
+    },
+    // Atmospheric refraction (degrees) to add to true altitude (Saemundsson 1986).
+    refraction(trueAltDeg, { pressureHpa = 1013.25, tempC = 10 } = {}) {
+      return e.eph_refraction(trueAltDeg / DEG, pressureHpa, tempC) * DEG;
+    },
+    // Equatorial RA/Dec -> horizontal { azimuth, altitude } (degrees, Az clockwise from N).
+    equatorialToHorizontal(raDeg, decDeg, jdUt, lonDeg, latDeg) {
+      const obs = writeObserver(lonDeg, latDeg);
+      e.eph_equatorial_to_horizontal(raDeg / DEG, decDeg / DEG, jdUt, obs, scratch, scratch + 8);
+      const [azimuth, altitude] = f64(scratch, 2);
+      return { azimuth: azimuth * DEG, altitude: altitude * DEG };
+    },
+    // Topocentric horizontal coordinates { azimuth, altitude, apparentAltitude } (degrees).
+    horizontal(body, jdUt, lonDeg, latDeg, elevationM = 0,
+               { pressureHpa = 1013.25, tempC = 10, year } = {}) {
+      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      if (e.eph_horizontal_ut(body, jdUt, y, obs, pressureHpa, tempC, scratch) !== 0) return null;
+      const [azimuth, altitude, apparentAltitude] = f64(scratch, 3);
+      return { azimuth: azimuth * DEG, altitude: altitude * DEG,
+               apparentAltitude: apparentAltitude * DEG };
+    },
+    starHorizontal(index, jdUt, lonDeg, latDeg, elevationM = 0,
+                   { pressureHpa = 1013.25, tempC = 10, year } = {}) {
+      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      if (e.eph_star_horizontal_ut(index, jdUt, y, obs, pressureHpa, tempC, scratch) !== 0)
+        return null;
+      const [azimuth, altitude, apparentAltitude] = f64(scratch, 3);
+      return { azimuth: azimuth * DEG, altitude: altitude * DEG,
+               apparentAltitude: apparentAltitude * DEG };
+    },
+    // Next rise, set, or transit after jdUt (UT in and out; null if circumpolar/never rises).
+    riseSet(body, event, jdUt, lonDeg, latDeg, elevationM = 0,
+            { flags = 0, horizonAlt = 0, pressureHpa = 1013.25, tempC = 10 } = {}) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      return e.eph_rise_set_ut(body, event, jdUt, obs, flags, horizonAlt / DEG,
+                               pressureHpa, tempC, scratch) === 0
+        ? f64(scratch, 1)[0] : null;
+    },
+    starRiseSet(index, event, jdUt, lonDeg, latDeg, elevationM = 0,
+                { flags = 0, horizonAlt = 0, pressureHpa = 1013.25, tempC = 10 } = {}) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      return e.eph_star_rise_set_ut(index, event, jdUt, obs, flags, horizonAlt / DEG,
+                                    pressureHpa, tempC, scratch) === 0
+        ? f64(scratch, 1)[0] : null;
     },
 
     // Apparent geocentric position for a UT Julian date (null if no data).
@@ -316,65 +422,64 @@ export async function fromWasm(source) {
       const rc = e.eph_station(body, jdTt, direction, maxDays, scratch);
       return rc < 1 ? null : { jd: f64(scratch, 1)[0], turns: rc === 1 ? 'retrograde' : 'direct' };
     },
-    // Eclipses (TT Julian days in and out; 0 marks a phase that does not
-    // occur; null if not found).  type: EclipseType flags.
+    // Eclipses (TT Julian days in and out, or UT for *UT variants; 0 marks a
+    // phase that does not occur; null if not found).  type: EclipseType flags.
     solarEclipse(jdTt, direction = 1) {
-      const rc = e.eph_solar_eclipse_next(jdTt, direction, scratch);
-      if (rc !== 0) return null;
-      const type = i32(scratch, 1)[0];
-      const saros = i32(scratch + 48, 1)[0];
-      const [maximum, gamma, magnitude, lat, lon] = f64(scratch + 8, 5);
-      const [partialBegin, partialEnd, centralBegin, centralEnd, centerLineBegin,
-             centerLineEnd] = f64(scratch + 56, 6);
-      return {
-        type, maximum, gamma, magnitude, latitude: lat * DEG, longitude: lon * DEG, saros,
-        partialBegin, partialEnd, centralBegin, centralEnd, centerLineBegin, centerLineEnd,
-      };
+      return readSolarEclipse(e.eph_solar_eclipse_next(jdTt, direction, scratch));
     },
-    // The next/previous solar eclipse seen from a place (check altitude:
-    // the Sun may be below the horizon).
-    solarEclipseLocal(jdTt, lonDeg, latDeg, elevationM = 0, direction = 1) {
+    solarEclipseUT(jdUt, direction = 1) {
+      return readSolarEclipse(e.eph_solar_eclipse_next_ut(jdUt, direction, scratch));
+    },
+    // The next/previous solar eclipse seen from a place (skips wholly
+    // below-horizon eclipses by default; pass { includeBelowHorizon: true }
+    // to include them).
+    solarEclipseLocal(jdTt, lonDeg, latDeg, elevationM = 0, direction = 1,
+                      { includeBelowHorizon = false } = {}) {
       const obs = writeObserver(lonDeg, latDeg, elevationM);
-      const rc = e.eph_solar_eclipse_local(jdTt, obs, direction, scratch);
-      if (rc !== 0) return null;
-      const type = i32(scratch, 1)[0];
-      const saros = i32(scratch + 72, 1)[0];
-      const [maximum, firstContact, secondContact, thirdContact, fourthContact, magnitude,
-             obscuration, altitude] = f64(scratch + 8, 8);
-      return {
-        type, maximum, firstContact, secondContact, thirdContact, fourthContact,
-        magnitude, obscuration, altitude: altitude * DEG, saros,
-      };
+      const flags = includeBelowHorizon ? 1 : 0;
+      return readLocalSolarEclipse(e.eph_solar_eclipse_local_ex(jdTt, obs, direction, flags, scratch));
     },
-    // Where the shadow axis meets the Earth at jdTt: { latitude, longitude },
-    // or null if it misses.
+    solarEclipseLocalUT(jdUt, lonDeg, latDeg, elevationM = 0, direction = 1,
+                        { includeBelowHorizon = false } = {}) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      const flags = includeBelowHorizon ? 1 : 0;
+      return readLocalSolarEclipse(e.eph_solar_eclipse_local_ut(jdUt, obs, direction, flags, scratch));
+    },
+    // Where the shadow axis meets the Earth at jdTt: { latitude, longitude,
+    // coreDiameterKm }, or null if it misses.
     solarEclipseWhere(jdTt) {
-      if (e.eph_solar_eclipse_where(jdTt, scratch, scratch + 8) !== 0) return null;
-      const [lat, lon] = f64(scratch, 2);
-      return { latitude: lat * DEG, longitude: lon * DEG };
+      if (e.eph_solar_eclipse_where_ex(jdTt, scratch, scratch + 8, scratch + 16) !== 0)
+        return null;
+      const [lat, lon, coreDiameterKm] = f64(scratch, 3);
+      return { latitude: lat * DEG, longitude: lon * DEG, coreDiameterKm };
+    },
+    solarEclipseWhereUT(jdUt) {
+      if (e.eph_solar_eclipse_where_ut(jdUt, scratch, scratch + 8, scratch + 16) !== 0)
+        return null;
+      const [lat, lon, coreDiameterKm] = f64(scratch, 3);
+      return { latitude: lat * DEG, longitude: lon * DEG, coreDiameterKm };
     },
     // The eclipse seen from a place at an instant: { type (0: none),
-    // magnitude, obscuration, altitude }.
+    // magnitude, obscuration, altitude, azimuth }.
     solarEclipseHow(jdTt, lonDeg, latDeg, elevationM = 0) {
       const obs = writeObserver(lonDeg, latDeg, elevationM);
-      const rc = e.eph_solar_eclipse_how(jdTt, obs, scratch);
-      if (rc !== 0) return null;
+      if (e.eph_solar_eclipse_how(jdTt, obs, scratch) !== 0) return null;
       const type = i32(scratch, 1)[0];
-      const [magnitude, obscuration, altitude] = f64(scratch + 8, 3);
-      return { type, magnitude, obscuration, altitude: altitude * DEG };
+      const [magnitude, obscuration, altitude, azimuth] = f64(scratch + 8, 4);
+      return { type, magnitude, obscuration, altitude: altitude * DEG, azimuth: azimuth * DEG };
+    },
+    solarEclipseHowUT(jdUt, lonDeg, latDeg, elevationM = 0) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      if (e.eph_solar_eclipse_how_ut(jdUt, obs, scratch) !== 0) return null;
+      const type = i32(scratch, 1)[0];
+      const [magnitude, obscuration, altitude, azimuth] = f64(scratch + 8, 4);
+      return { type, magnitude, obscuration, altitude: altitude * DEG, azimuth: azimuth * DEG };
     },
     lunarEclipse(jdTt, direction = 1) {
-      const rc = e.eph_lunar_eclipse_next(jdTt, direction, scratch);
-      if (rc !== 0) return null;
-      const type = i32(scratch, 1)[0];
-      const saros = i32(scratch + 40, 1)[0];
-      const [maximum, gamma, umbralMagnitude, penumbralMagnitude] = f64(scratch + 8, 4);
-      const [penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin,
-             totalEnd] = f64(scratch + 48, 6);
-      return {
-        type, maximum, gamma, umbralMagnitude, penumbralMagnitude, saros,
-        penumbralBegin, penumbralEnd, partialBegin, partialEnd, totalBegin, totalEnd,
-      };
+      return readLunarEclipse(e.eph_lunar_eclipse_next(jdTt, direction, scratch));
+    },
+    lunarEclipseUT(jdUt, direction = 1) {
+      return readLunarEclipse(e.eph_lunar_eclipse_next_ut(jdUt, direction, scratch));
     },
     // Minor planets (load a minor-planet file such as eph-minor.bin): the
     // body id for "433", "Eros" or "433 Eros" (usable with position(),
@@ -420,6 +525,22 @@ export async function fromWasm(source) {
       return { sign, degrees, minutes, seconds: f64(scratch + 16, 1)[0] };
     },
   };
+}
+
+// source: an ArrayBuffer / typed array with the .wasm bytes, or a
+// WebAssembly.Module.
+export async function fromWasm(source) {
+  const result = await WebAssembly.instantiate(source, {});
+  return wrapInstance(result.instance ?? result);
+}
+
+// Synchronous version of fromWasm (Node, Workers, or a pre-compiled
+// WebAssembly.Module; browsers may disallow compiling > 4 KB synchronously
+// on the main thread).
+export function fromWasmSync(source) {
+  const mod = source instanceof WebAssembly.Module
+    ? source : new WebAssembly.Module(source);
+  return wrapInstance(new WebAssembly.Instance(mod, {}));
 }
 
 /** @deprecated Renamed fromWasm (0.4.0). */

@@ -107,6 +107,22 @@ export declare const EclipseType: {
 };
 export type EclipseType = (typeof EclipseType)[keyof typeof EclipseType];
 
+export declare const RiseEvent: {
+  readonly Rise: 0;
+  readonly Set: 1;
+  readonly UpperTransit: 2;
+  readonly LowerTransit: 3;
+};
+export type RiseEvent = (typeof RiseEvent)[keyof typeof RiseEvent];
+
+export declare const RiseFlag: {
+  readonly DiscUpper: 0;
+  readonly DiscCenter: 1;
+  readonly DiscLower: 2;
+  readonly NoRefraction: 4;
+};
+export type RiseFlag = (typeof RiseFlag)[keyof typeof RiseFlag];
+
 export declare const OrbitMethod: {
   /** Secular mean elements (Simon et al. 1994 / Meeus ch. 31): Mercury..Neptune. */
   readonly Mean: 0;
@@ -169,7 +185,25 @@ export interface Phenomena {
   magnitude: number;
 }
 
-/** Times are TT Julian days; 0 marks a phase that does not occur. */
+export interface Horizontal {
+  /** Clockwise from north, degrees [0, 360). */
+  azimuth: number;
+  /** True (airless) topocentric altitude, degrees. */
+  altitude: number;
+  /** Refracted altitude, degrees. */
+  apparentAltitude: number;
+}
+
+export interface RiseSetOptions {
+  /** Bitwise combination of RiseFlag (default: DiscUpper + refraction). */
+  flags?: number;
+  /** Target altitude in degrees (0 for horizon; -6/-12/-18 for twilight). */
+  horizonAlt?: number;
+  pressureHpa?: number;
+  tempC?: number;
+}
+
+/** Times are TT Julian days (or UT for *UT methods); 0 marks a phase that does not occur. */
 export interface SolarEclipse {
   /** EclipseType flags. */
   type: number;
@@ -179,14 +213,25 @@ export interface SolarEclipse {
   latitude: number;
   longitude: number;
   saros: number;
+  /** 1-based member index within the Saros series (0 if outside 0..180). */
+  sarosMember: number;
   partialBegin: number;
   partialEnd: number;
   centralBegin: number;
   centralEnd: number;
   centerLineBegin: number;
   centerLineEnd: number;
+  /** Core shadow diameter at greatest eclipse, km (0 if non-central or partial). */
+  coreDiameterKm: number;
 }
 
+/**
+ * Local solar eclipse circumstances (TT, or UT for `solarEclipseLocalUT`).
+ * `maximum`, `magnitude`, `obscuration`, `altitude`, and `azimuth` always
+ * describe the geometric instant of greatest eclipse; when `maxVisible` is
+ * false and `partialVisible` is true, call `solarEclipseHow` (or
+ * `solarEclipseHowUT`) at `sunrise` or `sunset` for the maximum visible state.
+ */
 export interface LocalSolarEclipse {
   type: number;
   maximum: number;
@@ -196,9 +241,21 @@ export interface LocalSolarEclipse {
   fourthContact: number;
   magnitude: number;
   obscuration: number;
-  /** Of the Sun at maximum; below 0: not visible. */
+  /** True Sun altitude at maximum, degrees. */
   altitude: number;
+  /** Sun azimuth clockwise from north at maximum, degrees. */
+  azimuth: number;
   saros: number;
+  /** 1-based member index within the Saros series. */
+  sarosMember: number;
+  /** Sunrise between first and fourth contact (0 if none). */
+  sunrise: number;
+  /** Sunset between first and fourth contact (0 if none). */
+  sunset: number;
+  /** True if any phase of the eclipse occurs above the horizon. */
+  partialVisible: boolean;
+  /** True if maximum eclipse occurs above the horizon. */
+  maxVisible: boolean;
 }
 
 export interface LunarEclipse {
@@ -208,6 +265,8 @@ export interface LunarEclipse {
   umbralMagnitude: number;
   penumbralMagnitude: number;
   saros: number;
+  /** 1-based member index within the Saros series. */
+  sarosMember: number;
   penumbralBegin: number;
   penumbralEnd: number;
   partialBegin: number;
@@ -240,11 +299,36 @@ export interface Ephemeris {
   equationOfTime(jdUt: number): number | null;
   /** Mean obliquity of the ecliptic (IAU 2006), degrees. */
   meanObliquity(jdTt: number): number;
+  /** True obliquity of the ecliptic (mean + nutation), degrees. */
+  trueObliquity(jdTt: number): number;
   /** Nutation in longitude and obliquity (IAU 2000B), degrees. */
   nutation(jdTt: number): { longitude: number; obliquity: number };
   /** Apparent ecliptic to equatorial coordinates (true obliquity), degrees. */
   eclipticToEquatorial(lon: number, lat: number, jdTt: number):
     { rightAscension: number; declination: number };
+  /** Apparent ecliptic + daily speeds to equatorial RA/Dec + daily speeds (deg, deg/day). */
+  eclipticToEquatorialSpeed(lon: number, lat: number, lonSpeed: number, latSpeed: number,
+                            jdTt: number): {
+    rightAscension: number;
+    declination: number;
+    rightAscensionSpeed: number;
+    declinationSpeed: number;
+  };
+  /** Atmospheric refraction (degrees) to add to true altitude (Saemundsson 1986). */
+  refraction(trueAltDeg: number, options?: { pressureHpa?: number; tempC?: number }): number;
+  /** Equatorial RA/Dec to horizontal azimuth (clockwise from N) & true altitude, degrees. */
+  equatorialToHorizontal(ra: number, dec: number, jdUt: number, lon: number, lat: number):
+    { azimuth: number; altitude: number };
+  /** Topocentric horizontal coordinates with refraction; null without data. */
+  horizontal(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number,
+             options?: { pressureHpa?: number; tempC?: number; year?: number }): Horizontal | null;
+  starHorizontal(index: number, jdUt: number, lon: number, lat: number, elevationM?: number,
+                 options?: { pressureHpa?: number; tempC?: number; year?: number }): Horizontal | null;
+  /** Next rise, set, or transit after jdUt (UT in and out); null if circumpolar or never rises. */
+  riseSet(body: Body, event: RiseEvent, jdUt: number, lon: number, lat: number,
+          elevationM?: number, options?: RiseSetOptions): number | null;
+  starRiseSet(index: number, event: RiseEvent, jdUt: number, lon: number, lat: number,
+              elevationM?: number, options?: RiseSetOptions): number | null;
 
   /** Geocentric position, apparent by default; null without data. */
   position(body: Body, jdUt: number, options?: { apparent?: boolean; year?: number }): Position | null;
@@ -288,14 +372,23 @@ export interface Ephemeris {
     { jd: number; turns: 'retrograde' | 'direct' } | null;
 
   solarEclipse(jdTt: number, direction?: 1 | -1): SolarEclipse | null;
+  solarEclipseUT(jdUt: number, direction?: 1 | -1): SolarEclipse | null;
+  /** Next/previous solar eclipse seen from a place (skips wholly below-horizon
+   *  eclipses by default). */
   solarEclipseLocal(jdTt: number, lon: number, lat: number, elevationM?: number,
-                    direction?: 1 | -1): LocalSolarEclipse | null;
+                    direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
+  solarEclipseLocalUT(jdUt: number, lon: number, lat: number, elevationM?: number,
+                      direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
   /** Where the shadow axis meets the Earth; null if it misses. */
-  solarEclipseWhere(jdTt: number): { latitude: number; longitude: number } | null;
+  solarEclipseWhere(jdTt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
+  solarEclipseWhereUT(jdUt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
   /** The solar eclipse seen from a place at an instant (type 0: none). */
   solarEclipseHow(jdTt: number, lon: number, lat: number, elevationM?: number):
-    { type: number; magnitude: number; obscuration: number; altitude: number } | null;
+    { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
+  solarEclipseHowUT(jdUt: number, lon: number, lat: number, elevationM?: number):
+    { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
   lunarEclipse(jdTt: number, direction?: 1 | -1): LunarEclipse | null;
+  lunarEclipseUT(jdUt: number, direction?: 1 | -1): LunarEclipse | null;
 
   /** Star index by name, "alf Leo" or "HIP 49669"; -1 if unknown. */
   starFind(name: string): number;
@@ -334,10 +427,21 @@ export declare function createEphemera(options?: {
   data?: (DataName | Uint8Array)[];
 }): Promise<Ephemeris>;
 
+/** Synchronous version of createEphemera for Node / server runtimes. */
+export declare function createEphemeraSync(options?: {
+  module?: ModuleName;
+  data?: (DataName | Uint8Array)[];
+}): Ephemeris;
+
 /** Create an ephemeris from .wasm bytes (or a compiled module) you load
  *  yourself. */
 export declare function fromWasm(
   source: BufferSource | WebAssembly.Module): Promise<Ephemeris>;
+
+/** Synchronous version of fromWasm (Node, Workers, or a pre-compiled
+ *  WebAssembly.Module). */
+export declare function fromWasmSync(
+  source: BufferSource | WebAssembly.Module): Ephemeris;
 
 export type ModuleName = '1as' | '1as-chiron' | 'core' | 'lite';
 /** Packaged data files (data/eph-<name>.bin). */

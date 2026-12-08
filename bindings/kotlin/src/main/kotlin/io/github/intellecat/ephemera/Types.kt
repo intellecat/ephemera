@@ -67,6 +67,19 @@ enum class OrbitMethod {
     OSCULATING,
 }
 
+/** Rise, set and meridian transit events (ordinal matches `eph_rise_event`). */
+enum class RiseEvent {
+    RISE, SET, UPPER_TRANSIT, LOWER_TRANSIT,
+}
+
+/** Flags for [Ephemera.riseSet] and [Ephemera.starRiseSet]. */
+object RiseFlag {
+    const val DISC_UPPER = 0
+    const val DISC_CENTER = 1
+    const val DISC_LOWER = 2
+    const val NO_REFRACTION = 4
+}
+
 /** Eclipse type flags (the `type` of an eclipse result). */
 object EclipseType {
     const val TOTAL = 1
@@ -96,6 +109,12 @@ data class CalendarDate(val year: Int, val month: Int, val day: Double)
 data class JulianDates(val tt: Double, val ut: Double)
 data class Nutation(val longitude: Double, val obliquity: Double)
 data class Equatorial(val rightAscension: Double, val declination: Double)
+data class EquatorialSpeed(
+    val rightAscension: Double, val declination: Double,
+    val rightAscensionSpeed: Double, val declinationSpeed: Double,
+)
+/** Azimuth clockwise from north (0..360), true geometric altitude, and apparent refracted altitude (degrees). */
+data class Horizontal(val azimuth: Double, val altitude: Double, val apparentAltitude: Double)
 data class Heliocentric(val longitude: Double, val latitude: Double, val distance: Double)
 data class AscMc(val asc: Double, val mc: Double)
 
@@ -128,31 +147,35 @@ data class Orbit(
     val perihelion: Double, val heliocentric: OrbitPoints, val geocentric: OrbitPoints,
 )
 
-/** Times are TT Julian days; 0 marks a phase that does not occur.  [type]: [EclipseType] flags. */
+/** Times are TT Julian days (or UT for `*Ut` calls); 0 marks a phase that does not occur.  [type]: [EclipseType] flags. */
 data class SolarEclipse(
     val type: Int, val maximum: Double, val gamma: Double, val magnitude: Double,
-    val latitude: Double, val longitude: Double, val saros: Int,
+    val latitude: Double, val longitude: Double, val saros: Int, val sarosMember: Int,
     val partialBegin: Double, val partialEnd: Double, val centralBegin: Double, val centralEnd: Double,
-    val centerLineBegin: Double, val centerLineEnd: Double,
+    val centerLineBegin: Double, val centerLineEnd: Double, val coreDiameterKm: Double,
 )
 
-/** [altitude]: of the Sun at maximum; below 0, not visible. */
+/** Local solar eclipse circumstances (TT, or UT for `*Ut` calls). */
 data class LocalSolarEclipse(
     val type: Int, val maximum: Double, val firstContact: Double, val secondContact: Double,
     val thirdContact: Double, val fourthContact: Double, val magnitude: Double, val obscuration: Double,
-    val altitude: Double, val saros: Int,
+    val altitude: Double, val saros: Int, val sarosMember: Int, val azimuth: Double,
+    val sunrise: Double, val sunset: Double, val partialVisible: Boolean, val maxVisible: Boolean,
 )
 
 /** [type] 0: no eclipse here and now. */
-data class LocalEclipseState(val type: Int, val magnitude: Double, val obscuration: Double, val altitude: Double)
+data class LocalEclipseState(
+    val type: Int, val magnitude: Double, val obscuration: Double, val altitude: Double, val azimuth: Double,
+)
 
 data class LunarEclipse(
     val type: Int, val maximum: Double, val gamma: Double, val umbralMagnitude: Double,
-    val penumbralMagnitude: Double, val saros: Int, val penumbralBegin: Double, val penumbralEnd: Double,
-    val partialBegin: Double, val partialEnd: Double, val totalBegin: Double, val totalEnd: Double,
+    val penumbralMagnitude: Double, val saros: Int, val sarosMember: Int, val penumbralBegin: Double,
+    val penumbralEnd: Double, val partialBegin: Double, val partialEnd: Double, val totalBegin: Double,
+    val totalEnd: Double,
 )
 
-data class GeoPoint(val latitude: Double, val longitude: Double)
+data class GeoPoint(val latitude: Double, val longitude: Double, val coreDiameterKm: Double = 0.0)
 data class MinorPlanet(val body: Body, val number: Int, val name: String)
 
 /** [sign]: 0 = Aries .. 11 = Pisces. */

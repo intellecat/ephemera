@@ -121,6 +121,9 @@ int eph_equation_of_time(double jd_ut, double* e_days);
 /* Mean obliquity of the ecliptic (radians), IAU 2006. */
 double eph_mean_obliquity(double jd_tt);
 
+/* True obliquity of the ecliptic (radians): mean obliquity + nutation deps. */
+double eph_true_obliquity(double jd_tt);
+
 /* Nutation in longitude and obliquity (radians), IAU 2000B, 77 terms. */
 void eph_nutation(double jd_tt, double* dpsi, double* deps);
 
@@ -129,6 +132,14 @@ void eph_nutation(double jd_tt, double* dpsi, double* deps);
  * the true obliquity. */
 void eph_ecliptic_to_equatorial(double lon, double lat, double jd_tt,
                                 double* ra, double* dec);
+
+/* Convert apparent ecliptic coordinates and daily motions (radians, rad/day)
+ * to equatorial RA/Dec and daily motions (radians, rad/day).  Any output
+ * pointer may be NULL. */
+void eph_ecliptic_to_equatorial_speed(double lon, double lat,
+                                      double lon_speed, double lat_speed,
+                                      double jd_tt, double* ra, double* dec,
+                                      double* ra_speed, double* dec_speed);
 
 /* ---- positions ----------------------------------------------------- */
 
@@ -168,6 +179,70 @@ int eph_position_topocentric_ut(eph_body body, double jd_ut, double year,
 int eph_position_topocentric_tt(eph_body body, double jd_tt, double jd_ut,
                                 const eph_observer* observer,
                                 eph_position* out);
+
+/* ---- horizontal coordinates, refraction and rise/set ----------------- */
+
+/* Atmospheric refraction (radians) to add to true (airless) altitude to get
+ * apparent altitude (Saemundsson 1986).  pressure_hpa <= 0 uses standard
+ * sea-level pressure (1013.25 hPa); temp_c is in degrees Celsius (standard 10). */
+double eph_refraction(double true_altitude, double pressure_hpa, double temp_c);
+
+/* Convert equatorial RA/Dec (radians) to horizontal azimuth and true altitude
+ * (radians) for an observer at jd_ut.  Azimuth is clockwise from north
+ * (0 = N, pi/2 = E, pi = S, 3pi/2 = W). */
+void eph_equatorial_to_horizontal(double ra, double dec, double jd_ut,
+                                  const eph_observer* observer,
+                                  double* azimuth, double* altitude);
+
+typedef struct {
+    double azimuth;           /* radians, clockwise from north [0, 2pi) */
+    double altitude;          /* true (airless) topocentric altitude, rad */
+    double apparent_altitude; /* refracted altitude, radians             */
+} eph_horizontal;
+
+/* Horizontal coordinates of a body (with diurnal parallax and refraction).
+ * pressure_hpa <= 0 uses 1013.25 hPa.  Returns 0, or -1 without data. */
+int eph_horizontal_ut(eph_body body, double jd_ut, double year,
+                      const eph_observer* observer,
+                      double pressure_hpa, double temp_c,
+                      eph_horizontal* out);
+int eph_horizontal_tt(eph_body body, double jd_tt, double jd_ut,
+                      const eph_observer* observer,
+                      double pressure_hpa, double temp_c,
+                      eph_horizontal* out);
+int eph_star_horizontal_ut(int star_index, double jd_ut, double year,
+                           const eph_observer* observer,
+                           double pressure_hpa, double temp_c,
+                           eph_horizontal* out);
+
+typedef enum {
+    EPH_RISE = 0,
+    EPH_SET,
+    EPH_UPPER_TRANSIT,
+    EPH_LOWER_TRANSIT
+} eph_rise_event;
+
+enum {
+    EPH_RISE_DISC_UPPER    = 0, /* upper limb + refraction (default) */
+    EPH_RISE_DISC_CENTER   = 1, /* disc centre + refraction          */
+    EPH_RISE_DISC_LOWER    = 2, /* lower limb + refraction           */
+    EPH_RISE_NO_REFRACTION = 4  /* geometric (airless) horizon       */
+};
+
+/* Next rise, set, upper transit or lower transit after jd_ut (UT Julian day).
+ * horizon_alt is the target altitude in radians (0 for the horizon; negative
+ * for twilight, e.g. -6/-12/-18 deg).  pressure_hpa <= 0 uses 1013.25 hPa.
+ * Returns 0 on success (writing UT Julian day to *jd_out), 1 if the event
+ * does not occur in the search window (e.g. circumpolar or never rises),
+ * or -1 on bad arguments or missing data. */
+int eph_rise_set_ut(eph_body body, eph_rise_event event, double jd_ut,
+                    const eph_observer* observer, int flags,
+                    double horizon_alt, double pressure_hpa, double temp_c,
+                    double* jd_out);
+int eph_star_rise_set_ut(int star_index, eph_rise_event event, double jd_ut,
+                         const eph_observer* observer, int flags,
+                         double horizon_alt, double pressure_hpa,
+                         double temp_c, double* jd_out);
 
 /* ---- sidereal zodiac and houses ------------------------------------ */
 
@@ -310,12 +385,17 @@ int eph_phenomena_ut(eph_body body, double jd_ut, double year, eph_phenomena* ou
  * (next) or -1 (previous); the searches return 0, or -1 without data. */
 
 enum {
-    EPH_ECLIPSE_TOTAL = 1,
-    EPH_ECLIPSE_ANNULAR = 2,
-    EPH_ECLIPSE_HYBRID = 4,      /* annular-total                       */
-    EPH_ECLIPSE_PARTIAL = 8,
-    EPH_ECLIPSE_PENUMBRAL = 16,  /* lunar only                          */
-    EPH_ECLIPSE_NONCENTRAL = 32  /* with TOTAL/ANNULAR: axis misses Earth */
+    EPH_ECLIPSE_TOTAL           = 1,
+    EPH_ECLIPSE_ANNULAR         = 2,
+    EPH_ECLIPSE_HYBRID          = 4,   /* annular-total                         */
+    EPH_ECLIPSE_PARTIAL         = 8,
+    EPH_ECLIPSE_PENUMBRAL       = 16,  /* lunar only                            */
+    EPH_ECLIPSE_NONCENTRAL      = 32   /* with TOTAL/ANNULAR: axis misses Earth */
+};
+
+enum {
+    EPH_ECLIPSE_VISIBLE_ONLY          = 0, /* default: skip wholly below-horizon */
+    EPH_ECLIPSE_INCLUDE_BELOW_HORIZON = 1  /* include wholly below-horizon       */
 };
 
 typedef struct {
@@ -326,24 +406,38 @@ typedef struct {
     double magnitude;          /* at greatest eclipse                       */
     double latitude, longitude;/* where greatest eclipse is seen, radians   */
     int saros;
+    int saros_member;          /* 1-based member index within Saros series  */
     double partial_begin, partial_end;          /* penumbra on the Earth   */
     double central_begin, central_end;          /* umbra/antumbra on Earth */
     double center_line_begin, center_line_end;  /* axis on the Earth       */
+    double core_diameter_km;   /* core shadow diameter at max (km; 0 if non-central) */
 } eph_solar_eclipse;
 
 typedef struct {
-    int type;           /* as seen at this place and time (0: none)       */
+    int type;           /* as seen at this place and time (0: none)        */
     double magnitude;   /* fraction of the Sun's diameter covered          */
     double obscuration; /* fraction of the Sun's disc area covered         */
-    double altitude;    /* of the Sun, radians (below 0: not visible)      */
+    double altitude;    /* true Sun altitude, radians                      */
+    double azimuth;     /* Sun azimuth clockwise from north, radians       */
 } eph_local_eclipse_state;
 
+/* Local solar eclipse circumstances.  `maximum`, `magnitude`, `obscuration`,
+ * `altitude` and `azimuth` always describe the geometric instant of greatest
+ * eclipse; when `max_visible == 0` and `partial_visible == 1`, call
+ * `eph_solar_eclipse_how` at `sunrise` or `sunset` for the maximum visible
+ * magnitude and obscuration. */
 typedef struct {
-    int type;
+    int type;           /* TOTAL, ANNULAR or PARTIAL                       */
     double maximum;
     double first_contact, second_contact, third_contact, fourth_contact;
-    double magnitude, obscuration, altitude; /* at maximum */
+    double magnitude, obscuration, altitude; /* at geometric maximum       */
     int saros;
+    int saros_member;   /* 1-based member index within Saros series        */
+    double azimuth;     /* Sun azimuth at geometric maximum, radians       */
+    double sunrise;     /* sunrise between C1 and C4, or 0                 */
+    double sunset;      /* sunset between C1 and C4, or 0                  */
+    int partial_visible;/* 1 if any phase is above the horizon, else 0     */
+    int max_visible;    /* 1 if maximum is above the horizon, else 0       */
 } eph_local_solar_eclipse;
 
 typedef struct {
@@ -352,6 +446,7 @@ typedef struct {
     double gamma;                /* Moon from the shadow axis, Earth radii */
     double umbral_magnitude, penumbral_magnitude;
     int saros;
+    int saros_member;            /* 1-based member index within Saros     */
     double penumbral_begin, penumbral_end;
     double partial_begin, partial_end;
     double total_begin, total_end;
@@ -361,15 +456,35 @@ typedef struct {
 int eph_solar_eclipse_next(double jd_tt, int direction, eph_solar_eclipse* out);
 /* Where the shadow axis meets the Earth at jd_tt: 0, or 1 if it misses. */
 int eph_solar_eclipse_where(double jd_tt, double* latitude, double* longitude);
+/* As above, also writing core shadow diameter (km) at the axis point to
+ * *width_km (if non-NULL). */
+int eph_solar_eclipse_where_ex(double jd_tt, double* latitude, double* longitude,
+                               double* width_km);
 /* The eclipse as seen from a place at jd_tt. */
 int eph_solar_eclipse_how(double jd_tt, const eph_observer* observer,
                           eph_local_eclipse_state* out);
-/* The next/previous solar eclipse seen from a place (the Sun may be below
- * the horizon: check `altitude`). */
+/* The next/previous solar eclipse visible from a place (skips eclipses wholly
+ * below the horizon by default; see eph_solar_eclipse_local_ex). */
 int eph_solar_eclipse_local(double jd_tt, const eph_observer* observer,
                             int direction, eph_local_solar_eclipse* out);
+/* Local solar eclipse search with flags (EPH_ECLIPSE_VISIBLE_ONLY or
+ * EPH_ECLIPSE_INCLUDE_BELOW_HORIZON). */
+int eph_solar_eclipse_local_ex(double jd_tt, const eph_observer* observer,
+                               int direction, int flags,
+                               eph_local_solar_eclipse* out);
 /* The next/previous lunar eclipse (penumbral ones included). */
 int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out);
+
+/* UT-in / UT-out eclipse wrappers (input and non-zero output times are UT). */
+int eph_solar_eclipse_next_ut(double jd_ut, int direction, eph_solar_eclipse* out);
+int eph_solar_eclipse_where_ut(double jd_ut, double* latitude, double* longitude,
+                               double* width_km);
+int eph_solar_eclipse_how_ut(double jd_ut, const eph_observer* observer,
+                             eph_local_eclipse_state* out);
+int eph_solar_eclipse_local_ut(double jd_ut, const eph_observer* observer,
+                               int direction, int flags,
+                               eph_local_solar_eclipse* out);
+int eph_lunar_eclipse_next_ut(double jd_ut, int direction, eph_lunar_eclipse* out);
 
 /* ---- event searches -------------------------------------------------- *
  * Search forward (direction +1) or backward (-1) from a date for at most

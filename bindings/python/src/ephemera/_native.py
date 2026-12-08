@@ -45,17 +45,24 @@ class Phenomena(Structure):
     _fields_ = [(n, c_double) for n in ("phase_angle", "phase", "elongation", "diameter", "magnitude")]
 
 
+class Horizontal(Structure):
+    _fields_ = [("azimuth", c_double), ("altitude", c_double),
+                ("apparent_altitude", c_double)]
+
+
 class SolarEclipse(Structure):
     _fields_ = [("type", c_int), ("maximum", c_double), ("gamma", c_double), ("magnitude", c_double),
-                ("latitude", c_double), ("longitude", c_double), ("saros", c_int),
+                ("latitude", c_double), ("longitude", c_double),
+                ("saros", c_int), ("saros_member", c_int),
                 ("partial_begin", c_double), ("partial_end", c_double),
                 ("central_begin", c_double), ("central_end", c_double),
-                ("center_line_begin", c_double), ("center_line_end", c_double)]
+                ("center_line_begin", c_double), ("center_line_end", c_double),
+                ("core_diameter_km", c_double)]
 
 
 class LocalEclipseState(Structure):
     _fields_ = [("type", c_int), ("magnitude", c_double), ("obscuration", c_double),
-                ("altitude", c_double)]
+                ("altitude", c_double), ("azimuth", c_double)]
 
 
 class LocalSolarEclipse(Structure):
@@ -63,12 +70,15 @@ class LocalSolarEclipse(Structure):
                 ("first_contact", c_double), ("second_contact", c_double),
                 ("third_contact", c_double), ("fourth_contact", c_double),
                 ("magnitude", c_double), ("obscuration", c_double), ("altitude", c_double),
-                ("saros", c_int)]
+                ("saros", c_int), ("saros_member", c_int),
+                ("azimuth", c_double), ("sunrise", c_double), ("sunset", c_double),
+                ("partial_visible", c_int), ("max_visible", c_int)]
 
 
 class LunarEclipse(Structure):
     _fields_ = [("type", c_int), ("maximum", c_double), ("gamma", c_double),
-                ("umbral_magnitude", c_double), ("penumbral_magnitude", c_double), ("saros", c_int),
+                ("umbral_magnitude", c_double), ("penumbral_magnitude", c_double),
+                ("saros", c_int), ("saros_member", c_int),
                 ("penumbral_begin", c_double), ("penumbral_end", c_double),
                 ("partial_begin", c_double), ("partial_end", c_double),
                 ("total_begin", c_double), ("total_end", c_double)]
@@ -100,8 +110,18 @@ _SIGNATURES = {
     "eph_equation_of_time": (I, [D, PD]),
     # frames
     "eph_mean_obliquity": (D, [D]),
+    "eph_true_obliquity": (D, [D]),
     "eph_nutation": (None, [D, PD, PD]),
     "eph_ecliptic_to_equatorial": (None, [D, D, D, PD, PD]),
+    "eph_ecliptic_to_equatorial_speed": (None, [D, D, D, D, D, PD, PD, PD, PD]),
+    # horizontal, refraction, rise/set
+    "eph_refraction": (D, [D, D, D]),
+    "eph_equatorial_to_horizontal": (None, [D, D, D, POBS, PD, PD]),
+    "eph_horizontal_ut": (I, [I, D, D, POBS, D, D, POINTER(Horizontal)]),
+    "eph_horizontal_tt": (I, [I, D, D, POBS, D, D, POINTER(Horizontal)]),
+    "eph_star_horizontal_ut": (I, [I, D, D, POBS, D, D, POINTER(Horizontal)]),
+    "eph_rise_set_ut": (I, [I, I, D, POBS, I, D, D, D, PD]),
+    "eph_star_rise_set_ut": (I, [I, I, D, POBS, I, D, D, D, PD]),
     # positions
     "eph_position_tt": (I, [I, D, PPOS]),
     "eph_position_apparent_tt": (I, [I, D, PPOS]),
@@ -123,9 +143,16 @@ _SIGNATURES = {
     "eph_phenomena_tt": (I, [I, D, POINTER(Phenomena)]),
     "eph_solar_eclipse_next": (I, [D, I, POINTER(SolarEclipse)]),
     "eph_solar_eclipse_where": (I, [D, PD, PD]),
+    "eph_solar_eclipse_where_ex": (I, [D, PD, PD, PD]),
     "eph_solar_eclipse_how": (I, [D, POBS, POINTER(LocalEclipseState)]),
     "eph_solar_eclipse_local": (I, [D, POBS, I, POINTER(LocalSolarEclipse)]),
+    "eph_solar_eclipse_local_ex": (I, [D, POBS, I, I, POINTER(LocalSolarEclipse)]),
     "eph_lunar_eclipse_next": (I, [D, I, POINTER(LunarEclipse)]),
+    "eph_solar_eclipse_next_ut": (I, [D, I, POINTER(SolarEclipse)]),
+    "eph_solar_eclipse_where_ut": (I, [D, PD, PD, PD]),
+    "eph_solar_eclipse_how_ut": (I, [D, POBS, POINTER(LocalEclipseState)]),
+    "eph_solar_eclipse_local_ut": (I, [D, POBS, I, I, POINTER(LocalSolarEclipse)]),
+    "eph_lunar_eclipse_next_ut": (I, [D, I, POINTER(LunarEclipse)]),
     # searches
     "eph_longitude_crossing": (I, [I, D, D, I, D, PD]),
     "eph_longitude_crossing_ut": (I, [I, D, D, I, D, PD]),

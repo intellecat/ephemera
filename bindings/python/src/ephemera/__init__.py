@@ -29,7 +29,7 @@ from typing import List, NamedTuple, Optional, Union
 from . import _native as _n
 from ._native import lib as _lib
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 DEG = 180.0 / math.pi
 _RAD = math.pi / 180.0
@@ -148,6 +148,20 @@ class EclipseType(IntFlag):
     NON_CENTRAL = 32
 
 
+class RiseEvent(IntEnum):
+    RISE = 0
+    SET = 1
+    UPPER_TRANSIT = 2
+    LOWER_TRANSIT = 3
+
+
+class RiseFlag(IntFlag):
+    DISC_UPPER = 0
+    DISC_CENTER = 1
+    DISC_LOWER = 2
+    NO_REFRACTION = 4
+
+
 # ---- results ---------------------------------------------------------------
 
 
@@ -184,6 +198,19 @@ class Nutation(NamedTuple):
 class Equatorial(NamedTuple):
     right_ascension: float
     declination: float
+
+
+class EquatorialSpeed(NamedTuple):
+    right_ascension: float
+    declination: float
+    right_ascension_speed: float
+    declination_speed: float
+
+
+class Horizontal(NamedTuple):
+    azimuth: float
+    altitude: float
+    apparent_altitude: float
 
 
 class Heliocentric(NamedTuple):
@@ -262,7 +289,7 @@ class Orbit:
 
 @dataclass(frozen=True)
 class SolarEclipse:
-    """Times are TT Julian days; 0 marks a phase that does not occur."""
+    """Times are TT Julian days (or UT for *_ut); 0 marks a phase that does not occur."""
     type: EclipseType
     maximum: float
     gamma: float
@@ -270,12 +297,14 @@ class SolarEclipse:
     latitude: float
     longitude: float
     saros: int
+    saros_member: int
     partial_begin: float
     partial_end: float
     central_begin: float
     central_end: float
     center_line_begin: float
     center_line_end: float
+    core_diameter_km: float
 
 
 @dataclass(frozen=True)
@@ -288,8 +317,14 @@ class LocalSolarEclipse:
     fourth_contact: float
     magnitude: float
     obscuration: float
-    altitude: float  # of the Sun at maximum; below 0: not visible
+    altitude: float  # true Sun altitude at maximum, degrees
+    azimuth: float   # Sun azimuth clockwise from north at maximum, degrees
     saros: int
+    saros_member: int
+    sunrise: float
+    sunset: float
+    partial_visible: bool
+    max_visible: bool
 
 
 @dataclass(frozen=True)
@@ -298,6 +333,7 @@ class LocalEclipseState:
     magnitude: float
     obscuration: float
     altitude: float
+    azimuth: float
 
 
 @dataclass(frozen=True)
@@ -308,6 +344,7 @@ class LunarEclipse:
     umbral_magnitude: float
     penumbral_magnitude: float
     saros: int
+    saros_member: int
     penumbral_begin: float
     penumbral_end: float
     partial_begin: float
@@ -319,6 +356,7 @@ class LunarEclipse:
 class GeoPoint(NamedTuple):
     latitude: float
     longitude: float
+    core_diameter_km: float = 0.0
 
 
 class MinorPlanet(NamedTuple):
@@ -462,6 +500,11 @@ def mean_obliquity(jd_tt: float) -> float:
     return _lib.eph_mean_obliquity(jd_tt) * DEG
 
 
+def true_obliquity(jd_tt: float) -> float:
+    """True obliquity of the ecliptic (mean + nutation), degrees."""
+    return _lib.eph_true_obliquity(jd_tt) * DEG
+
+
 def nutation(jd_tt: float) -> Nutation:
     """Nutation in longitude and obliquity (IAU 2000B), degrees."""
     dpsi, deps = c_double(), c_double()
@@ -474,6 +517,74 @@ def ecliptic_to_equatorial(lon: float, lat: float, jd_tt: float) -> Equatorial:
     ra, dec = c_double(), c_double()
     _lib.eph_ecliptic_to_equatorial(lon * _RAD, lat * _RAD, jd_tt, byref(ra), byref(dec))
     return Equatorial(ra.value * DEG, dec.value * DEG)
+
+
+def ecliptic_to_equatorial_speed(lon: float, lat: float, lon_speed: float,
+                                 lat_speed: float, jd_tt: float) -> EquatorialSpeed:
+    """Apparent ecliptic + daily speeds to equatorial RA/Dec + daily speeds (deg, deg/day)."""
+    ra, dec, ras, decs = c_double(), c_double(), c_double(), c_double()
+    _lib.eph_ecliptic_to_equatorial_speed(
+        lon * _RAD, lat * _RAD, lon_speed * _RAD, lat_speed * _RAD, jd_tt,
+        byref(ra), byref(dec), byref(ras), byref(decs))
+    return EquatorialSpeed(ra.value * DEG, dec.value * DEG, ras.value * DEG, decs.value * DEG)
+
+
+def refraction(true_altitude: float, pressure_hpa: float = 1013.25, temp_c: float = 10.0) -> float:
+    """Atmospheric refraction (degrees) to add to true altitude (Saemundsson 1986)."""
+    return _lib.eph_refraction(true_altitude * _RAD, pressure_hpa, temp_c) * DEG
+
+
+def equatorial_to_horizontal(ra: float, dec: float, jd_ut: float,
+                             lon: float, lat: float) -> tuple[float, float]:
+    """Equatorial RA/Dec to horizontal (azimuth, true_altitude) in degrees."""
+    az, alt = c_double(), c_double()
+    obs = _observer(lon, lat)
+    _lib.eph_equatorial_to_horizontal(ra * _RAD, dec * _RAD, jd_ut, byref(obs), byref(az), byref(alt))
+    return (az.value * DEG, alt.value * DEG)
+
+
+def horizontal(body: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
+               pressure_hpa: float = 1013.25, temp_c: float = 10.0,
+               year: Optional[float] = None) -> Optional[Horizontal]:
+    """Topocentric horizontal coordinates (azimuth, altitude, apparent_altitude), degrees."""
+    out = _n.Horizontal()
+    obs = _observer(lon, lat, elevation)
+    rc = _lib.eph_horizontal_ut(body, jd_ut, _year(jd_ut) if year is None else year,
+                                byref(obs), pressure_hpa, temp_c, byref(out))
+    return Horizontal(out.azimuth * DEG, out.altitude * DEG, out.apparent_altitude * DEG) if rc == 0 else None
+
+
+def star_horizontal(index: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
+                    pressure_hpa: float = 1013.25, temp_c: float = 10.0,
+                    year: Optional[float] = None) -> Optional[Horizontal]:
+    """Horizontal coordinates of a catalogue star (azimuth, altitude, apparent_altitude), degrees."""
+    out = _n.Horizontal()
+    obs = _observer(lon, lat, elevation)
+    rc = _lib.eph_star_horizontal_ut(index, jd_ut, _year(jd_ut) if year is None else year,
+                                     byref(obs), pressure_hpa, temp_c, byref(out))
+    return Horizontal(out.azimuth * DEG, out.altitude * DEG, out.apparent_altitude * DEG) if rc == 0 else None
+
+
+def rise_set(body: int, event: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
+             flags: int = RiseFlag.DISC_UPPER, horizon_alt: float = 0.0,
+             pressure_hpa: float = 1013.25, temp_c: float = 10.0) -> Optional[float]:
+    """Next rise, set, or transit after jd_ut (UT in and out); None if circumpolar/never rises."""
+    out = c_double()
+    obs = _observer(lon, lat, elevation)
+    rc = _lib.eph_rise_set_ut(body, int(event), jd_ut, byref(obs), int(flags),
+                              horizon_alt * _RAD, pressure_hpa, temp_c, byref(out))
+    return out.value if rc == 0 else None
+
+
+def star_rise_set(index: int, event: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
+                  flags: int = RiseFlag.DISC_CENTER, horizon_alt: float = 0.0,
+                  pressure_hpa: float = 1013.25, temp_c: float = 10.0) -> Optional[float]:
+    """Next rise, set, or transit of a catalogue star after jd_ut (UT in and out)."""
+    out = c_double()
+    obs = _observer(lon, lat, elevation)
+    rc = _lib.eph_star_rise_set_ut(index, int(event), jd_ut, byref(obs), int(flags),
+                                   horizon_alt * _RAD, pressure_hpa, temp_c, byref(out))
+    return out.value if rc == 0 else None
 
 
 # ---- positions ---------------------------------------------------------------
@@ -662,35 +773,81 @@ def orbit(body: int, jd_tt: float, method: int = OrbitMethod.MEAN) -> Optional[O
 # ---- eclipses ------------------------------------------------------------------------
 
 
+def _solar_eclipse(o: _n.SolarEclipse) -> SolarEclipse:
+    return SolarEclipse(EclipseType(o.type), o.maximum, o.gamma, o.magnitude, o.latitude * DEG,
+                        o.longitude * DEG, o.saros, o.saros_member, o.partial_begin, o.partial_end,
+                        o.central_begin, o.central_end, o.center_line_begin, o.center_line_end,
+                        o.core_diameter_km)
+
+
+def _local_solar_eclipse(o: _n.LocalSolarEclipse) -> LocalSolarEclipse:
+    return LocalSolarEclipse(EclipseType(o.type), o.maximum, o.first_contact, o.second_contact,
+                             o.third_contact, o.fourth_contact, o.magnitude, o.obscuration,
+                             o.altitude * DEG, o.azimuth * DEG, o.saros, o.saros_member,
+                             o.sunrise, o.sunset, bool(o.partial_visible), bool(o.max_visible))
+
+
+def _lunar_eclipse(o: _n.LunarEclipse) -> LunarEclipse:
+    return LunarEclipse(EclipseType(o.type), o.maximum, o.gamma, o.umbral_magnitude,
+                        o.penumbral_magnitude, o.saros, o.saros_member, o.penumbral_begin,
+                        o.penumbral_end, o.partial_begin, o.partial_end, o.total_begin, o.total_end)
+
+
 def solar_eclipse(jd_tt: float, direction: int = 1) -> Optional[SolarEclipse]:
     """The next (or previous, direction -1) solar eclipse anywhere; TT."""
     o = _n.SolarEclipse()
     if _lib.eph_solar_eclipse_next(jd_tt, direction, byref(o)) != 0:
         return None
-    return SolarEclipse(EclipseType(o.type), o.maximum, o.gamma, o.magnitude, o.latitude * DEG,
-                        o.longitude * DEG, o.saros, o.partial_begin, o.partial_end,
-                        o.central_begin, o.central_end, o.center_line_begin, o.center_line_end)
+    return _solar_eclipse(o)
+
+
+def solar_eclipse_ut(jd_ut: float, direction: int = 1) -> Optional[SolarEclipse]:
+    """The next (or previous) solar eclipse anywhere; UT in and out."""
+    o = _n.SolarEclipse()
+    if _lib.eph_solar_eclipse_next_ut(jd_ut, direction, byref(o)) != 0:
+        return None
+    return _solar_eclipse(o)
 
 
 def solar_eclipse_local(jd_tt: float, lon: float, lat: float, elevation: float = 0.0,
-                        direction: int = 1) -> Optional[LocalSolarEclipse]:
-    """The next solar eclipse seen from a place (check ``altitude``: the Sun
-    may be below the horizon)."""
+                        direction: int = 1,
+                        include_below_horizon: bool = False) -> Optional[LocalSolarEclipse]:
+    """The next solar eclipse seen from a place (skips wholly below-horizon
+    eclipses by default)."""
     o = _n.LocalSolarEclipse()
     obs = _observer(lon, lat, elevation)
-    if _lib.eph_solar_eclipse_local(jd_tt, byref(obs), direction, byref(o)) != 0:
+    flags = 1 if include_below_horizon else 0
+    if _lib.eph_solar_eclipse_local_ex(jd_tt, byref(obs), direction, flags, byref(o)) != 0:
         return None
-    return LocalSolarEclipse(EclipseType(o.type), o.maximum, o.first_contact, o.second_contact,
-                             o.third_contact, o.fourth_contact, o.magnitude, o.obscuration,
-                             o.altitude * DEG, o.saros)
+    return _local_solar_eclipse(o)
+
+
+def solar_eclipse_local_ut(jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
+                           direction: int = 1,
+                           include_below_horizon: bool = False) -> Optional[LocalSolarEclipse]:
+    """The next solar eclipse seen from a place; UT in and out."""
+    o = _n.LocalSolarEclipse()
+    obs = _observer(lon, lat, elevation)
+    flags = 1 if include_below_horizon else 0
+    if _lib.eph_solar_eclipse_local_ut(jd_ut, byref(obs), direction, flags, byref(o)) != 0:
+        return None
+    return _local_solar_eclipse(o)
 
 
 def solar_eclipse_where(jd_tt: float) -> Optional[GeoPoint]:
-    """Where the shadow axis meets the Earth; None if it misses."""
-    lat, lon = c_double(), c_double()
-    if _lib.eph_solar_eclipse_where(jd_tt, byref(lat), byref(lon)) != 0:
+    """Where the shadow axis meets the Earth (plus core_diameter_km); None if it misses."""
+    lat, lon, wkm = c_double(), c_double(), c_double()
+    if _lib.eph_solar_eclipse_where_ex(jd_tt, byref(lat), byref(lon), byref(wkm)) != 0:
         return None
-    return GeoPoint(lat.value * DEG, lon.value * DEG)
+    return GeoPoint(lat.value * DEG, lon.value * DEG, wkm.value)
+
+
+def solar_eclipse_where_ut(jd_ut: float) -> Optional[GeoPoint]:
+    """Where the shadow axis meets the Earth at a UT instant; None if it misses."""
+    lat, lon, wkm = c_double(), c_double(), c_double()
+    if _lib.eph_solar_eclipse_where_ut(jd_ut, byref(lat), byref(lon), byref(wkm)) != 0:
+        return None
+    return GeoPoint(lat.value * DEG, lon.value * DEG, wkm.value)
 
 
 def solar_eclipse_how(jd_tt: float, lon: float, lat: float,
@@ -700,7 +857,19 @@ def solar_eclipse_how(jd_tt: float, lon: float, lat: float,
     obs = _observer(lon, lat, elevation)
     if _lib.eph_solar_eclipse_how(jd_tt, byref(obs), byref(o)) != 0:
         return None
-    return LocalEclipseState(EclipseType(o.type), o.magnitude, o.obscuration, o.altitude * DEG)
+    return LocalEclipseState(EclipseType(o.type), o.magnitude, o.obscuration,
+                             o.altitude * DEG, o.azimuth * DEG)
+
+
+def solar_eclipse_how_ut(jd_ut: float, lon: float, lat: float,
+                         elevation: float = 0.0) -> Optional[LocalEclipseState]:
+    """The solar eclipse seen from a place at a UT instant (type 0: none)."""
+    o = _n.LocalEclipseState()
+    obs = _observer(lon, lat, elevation)
+    if _lib.eph_solar_eclipse_how_ut(jd_ut, byref(obs), byref(o)) != 0:
+        return None
+    return LocalEclipseState(EclipseType(o.type), o.magnitude, o.obscuration,
+                             o.altitude * DEG, o.azimuth * DEG)
 
 
 def lunar_eclipse(jd_tt: float, direction: int = 1) -> Optional[LunarEclipse]:
@@ -708,9 +877,15 @@ def lunar_eclipse(jd_tt: float, direction: int = 1) -> Optional[LunarEclipse]:
     o = _n.LunarEclipse()
     if _lib.eph_lunar_eclipse_next(jd_tt, direction, byref(o)) != 0:
         return None
-    return LunarEclipse(EclipseType(o.type), o.maximum, o.gamma, o.umbral_magnitude,
-                        o.penumbral_magnitude, o.saros, o.penumbral_begin, o.penumbral_end,
-                        o.partial_begin, o.partial_end, o.total_begin, o.total_end)
+    return _lunar_eclipse(o)
+
+
+def lunar_eclipse_ut(jd_ut: float, direction: int = 1) -> Optional[LunarEclipse]:
+    """The next (or previous) lunar eclipse; UT in and out."""
+    o = _n.LunarEclipse()
+    if _lib.eph_lunar_eclipse_next_ut(jd_ut, direction, byref(o)) != 0:
+        return None
+    return _lunar_eclipse(o)
 
 
 # ---- minor planets ------------------------------------------------------------------

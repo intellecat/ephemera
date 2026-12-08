@@ -170,6 +170,8 @@ double eph_tt_to_ut(double jd_tt, double year) {
 
 double eph_mean_obliquity(double jd_tt) { return eph::mean_obliquity(jd_tt); }
 
+double eph_true_obliquity(double jd_tt) { return eph::true_obliquity(jd_tt); }
+
 void eph_nutation(double jd_tt, double* dpsi, double* deps) {
     eph::nutation(jd_tt, *dpsi, *deps);
 }
@@ -177,6 +179,14 @@ void eph_nutation(double jd_tt, double* dpsi, double* deps) {
 void eph_ecliptic_to_equatorial(double lon, double lat, double jd_tt,
                                 double* ra, double* dec) {
     eph::ecliptic_to_equatorial(lon, lat, jd_tt, ra, dec);
+}
+
+void eph_ecliptic_to_equatorial_speed(double lon, double lat,
+                                      double lon_speed, double lat_speed,
+                                      double jd_tt, double* ra, double* dec,
+                                      double* ra_speed, double* dec_speed) {
+    eph::ecliptic_to_equatorial_speed(lon, lat, lon_speed, lat_speed, jd_tt,
+                                      ra, dec, ra_speed, dec_speed);
 }
 
 const char* eph_body_name(eph_body body) {

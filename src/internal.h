@@ -205,11 +205,18 @@ void cartesian_to_spherical(const Vec3& v, double& lon, double& lat, double& r);
 void precess_ecliptic_j2000_to_date(double jd_tt, double& lon, double& lat);
 double obliquity_iau1980(double jd_tt); /* native frame of the series */
 double mean_obliquity(double jd_tt);    /* IAU 2006, output frame       */
+double true_obliquity(double jd_tt);    /* mean obliquity + deps        */
 void nutation(double jd_tt, double& dpsi, double& deps);
 void nutation_with_rate(double jd_tt, double& dpsi, double& deps,
                         double& dpsi_dot);
+void nutation_with_rates(double jd_tt, double& dpsi, double& deps,
+                         double& dpsi_dot, double& deps_dot);
 void ecliptic_to_equatorial(double lon, double lat, double jd_tt, double* ra,
                             double* dec);
+void ecliptic_to_equatorial_speed(double lon, double lat, double lon_speed,
+                                  double lat_speed, double jd_tt, double* ra,
+                                  double* dec, double* ra_speed,
+                                  double* dec_speed);
 void equatorial_to_ecliptic(double ra, double dec, double jd_tt, double* lon,
                             double* lat);
 
@@ -290,6 +297,10 @@ bool position_apparent_nospeed_tt(int body, double jd_tt, double& lon,
                                   double& lat, double& dist);
 bool position_geometric_nospeed_tt(int body, double jd_tt, double& lon,
                                    double& lat, double& dist);
+bool topocentric_equatorial_nospeed(int body, double jd_tt, double jd_ut,
+                                    double lon_obs, double lat_obs,
+                                    double elev_obs, double& ra, double& dec,
+                                    double& dist_au);
 /* Apparent ecliptic longitude of a catalogue star (by Hipparcos number,
  * 0 for Galactic Center) without nutation, or NaN.  src/stars.cpp. */
 double star_longitude_no_nutation(unsigned hip, double jd_tt);

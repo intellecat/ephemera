@@ -43,9 +43,33 @@ fun main(args: Array<String>) {
           "sidereal ingress")
     check(Ephemera.station(Body.MERCURY, Ephemera.utToTt(jd)) != null, "station")
     val eclipse = Ephemera.solarEclipse(2460400.0)
-    check(eclipse?.saros == 139 && eclipse.type and EclipseType.TOTAL != 0, "solar eclipse")
-    check(Ephemera.lunarEclipse(2460400.0) != null, "lunar eclipse")
+    check(eclipse != null && eclipse.saros == 139 && eclipse.sarosMember == 30 &&
+          eclipse.type and EclipseType.TOTAL != 0 && eclipse.coreDiameterKm in 180.0..195.0, "solar eclipse")
+    val eclipseUt = Ephemera.solarEclipseUt(2460400.0)
+    check(eclipseUt != null && eclipseUt.saros == 139 &&
+          abs((eclipse!!.maximum - eclipseUt.maximum) * 86400 - Ephemera.deltaT(2024.27)) < 1.0, "solar eclipse UT")
+    val where = Ephemera.solarEclipseWhere(eclipse.maximum)
+    check(where != null && where.coreDiameterKm in 180.0..195.0, "solarEclipseWhere")
+    val local = Ephemera.solarEclipseLocalUt(2460400.0, -96.797, 32.7767)
+    check(local != null && local.saros == 139 && local.sarosMember == 30 &&
+          local.partialVisible && local.maxVisible && local.azimuth in 0.0..360.0, "local solar eclipse")
+    val lunar = Ephemera.lunarEclipse(2460400.0)
+    check(lunar != null && lunar.saros == 118 && lunar.sarosMember == 52, "lunar eclipse")
     check(near(Ephemera.orbit(Body.MARS, Ephemera.utToTt(jd))?.semiMajorAxis, 1.5237, 1e-3), "orbit")
+
+    // 0.6.0 frame, refraction, horizontal and rise/set checks
+    val jdTt = Ephemera.utToTt(jd)
+    check(near(Ephemera.trueObliquity(jdTt), Ephemera.meanObliquity(jdTt) + Ephemera.nutation(jdTt).obliquity, 1e-12),
+          "trueObliquity")
+    val sunPos = Ephemera.position(Body.SUN, jd)!!
+    val eqSpd = Ephemera.eclipticToEquatorialSpeed(sunPos.longitude, sunPos.latitude,
+                                                   sunPos.longitudeSpeed, sunPos.latitudeSpeed, jdTt)
+    check(eqSpd.rightAscensionSpeed in 0.8..1.3, "eclipticToEquatorialSpeed")
+    check(Ephemera.refraction(0.0) in 0.50..0.62, "refraction")
+    val hz = Ephemera.horizontal(Body.SUN, jd, -0.1278, 51.5074)!!
+    check(hz.azimuth in 175.0..185.0 && hz.altitude in 14.0..17.0 && hz.apparentAltitude > hz.altitude, "horizontal")
+    val rise = Ephemera.riseSet(Body.SUN, RiseEvent.RISE, Ephemera.julianDate(2026, 3, 20.0), 0.0, 51.5074)
+    check(rise != null && (rise - Ephemera.julianDate(2026, 3, 20.0)) * 24 in 5.8..6.3, "sunrise")
 
     check(Ephemera.starCount() == 0 && Ephemera.starFind("Regulus") == null, "no stars yet")
     check(Ephemera.loadData(File(data, "eph-stars.bin")), "load stars")

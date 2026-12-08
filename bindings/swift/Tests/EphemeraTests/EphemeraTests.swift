@@ -52,9 +52,38 @@ final class EphemeraTests: XCTestCase {
         XCTAssertNotNil(Ephemera.station(.mercury, jdTT: Ephemera.utToTT(jd)))
         let eclipse = try XCTUnwrap(Ephemera.solarEclipse(jdTT: 2460400.0))
         XCTAssertEqual(eclipse.saros, 139)
+        XCTAssertEqual(eclipse.sarosMember, 30)
+        XCTAssertTrue(eclipse.coreDiameterKm > 180 && eclipse.coreDiameterKm < 195)
         XCTAssertTrue(eclipse.type.contains(.total))
-        XCTAssertNotNil(Ephemera.lunarEclipse(jdTT: 2460400.0))
+        let wherePt = try XCTUnwrap(Ephemera.solarEclipseWhere(jdTT: eclipse.maximum))
+        XCTAssertEqual(wherePt.coreDiameterKm, eclipse.coreDiameterKm, accuracy: 1e-6)
+        let loc = try XCTUnwrap(Ephemera.solarEclipseLocalUT(jdUT: Ephemera.julianDate(2026, 8, 1.0),
+                                                             longitude: -3.7038, latitude: 40.4168))
+        XCTAssertEqual(loc.saros, 126)
+        XCTAssertEqual(loc.sarosMember, 48)
+        XCTAssertTrue(loc.partialVisible && loc.maxVisible && loc.sunset > 0)
+        let le = try XCTUnwrap(Ephemera.lunarEclipseUT(jdUT: Ephemera.julianDate(2026, 3, 1.0)))
+        XCTAssertEqual(le.saros, 133)
+        XCTAssertEqual(le.sarosMember, 27)
         XCTAssertEqual(Ephemera.orbit(.mars, jdTT: Ephemera.utToTT(jd))!.semiMajorAxis, 1.5237, accuracy: 1e-3)
+    }
+
+    func testHorizonAndRiseSet() throws {
+        XCTAssertEqual(Ephemera.trueObliquity(2451545.0),
+                       Ephemera.meanObliquity(2451545.0) + Ephemera.nutation(2451545.0).obliquity,
+                       accuracy: 1e-12)
+        let m = try XCTUnwrap(Ephemera.position(.moon, jdTT: 2461041.5))
+        let eq = Ephemera.eclipticToEquatorialSpeed(longitude: m.longitude, latitude: m.latitude,
+                                                    longitudeSpeed: m.longitudeSpeed,
+                                                    latitudeSpeed: m.latitudeSpeed, jdTT: 2461041.5)
+        XCTAssertTrue(abs(eq.rightAscensionSpeed) > 5)
+        XCTAssertTrue(Ephemera.refraction(trueAltitude: 0) > 0.45 && Ephemera.refraction(trueAltitude: 0) < 0.52)
+        let jdSol = Ephemera.julianDate(2026, 6, 21.0)
+        let hz = try XCTUnwrap(Ephemera.horizontal(.sun, jdUT: jdSol + 0.5, longitude: 0, latitude: 51.4769))
+        XCTAssertTrue(hz.altitude > 60 && hz.apparentAltitude > hz.altitude && hz.azimuth > 175 && hz.azimuth < 185)
+        let rise = try XCTUnwrap(Ephemera.riseSet(.sun, event: .rise, jdUT: jdSol, longitude: 0, latitude: 51.4769))
+        XCTAssertTrue((rise - jdSol) * 24 > 3.5 && (rise - jdSol) * 24 < 4.0)
+        XCTAssertNil(Ephemera.riseSet(.sun, event: .rise, jdUT: jdSol, longitude: 18.9553, latitude: 69.6492))
     }
 
     func testDataFiles() throws {

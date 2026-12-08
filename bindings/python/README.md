@@ -66,8 +66,9 @@ Loaded data is shared by the whole process.
 
 The [guide](https://github.com/intellecat/ephemera/blob/main/docs/guide.md)
 covers every feature. The Python names follow the JavaScript API in
-snake_case: `houses_info`, `longitude_crossing`, `solar_eclipse_local`,
-`minor_body`; calls that find nothing return `None`.
+snake_case: `houses_info`, `longitude_crossing`, `horizontal`, `rise_set`,
+`refraction`, `solar_eclipse_local`, `solar_eclipse_ut`, `minor_body`; calls
+that find nothing return `None`.
 
 ## License
 

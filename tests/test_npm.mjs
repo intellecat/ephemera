@@ -4,7 +4,8 @@ import { pathToFileURL } from 'url';
 import { join, resolve } from 'path';
 
 const dir = resolve(process.argv[2]);
-const { createEphemera, load, Body, HouseSystem, Ayanamsa } =
+const { createEphemera, createEphemeraSync, fromWasmSync, load, Body, HouseSystem,
+        Ayanamsa, RiseEvent, RiseFlag } =
   await import(pathToFileURL(join(dir, 'index.mjs')).href);
 let fails = 0;
 const check = (ok, what) => { if (!ok) { console.log('FAIL:', what); fails++; } };
@@ -34,6 +35,44 @@ check(core.starFind('Regulus') >= 0, 'core + stars: Regulus');
         `star listing (${n} stars)`);
 }
 check(core.solarEclipse(2460400.0)?.saros === 139, 'core: eclipse');
+{
+  /* 0.6.0 features: sync constructors, conveniences, horizon/rise-set, eclipses. */
+  const sync = createEphemeraSync({ module: '1as', data: ['stars'] });
+  check(typeof fromWasmSync === 'function', 'fromWasmSync exported');
+  check(Math.abs(sync.position(Body.Moon, jd).longitude - eph.position(Body.Moon, jd).longitude) < 1e-12,
+        'createEphemeraSync matches async');
+  const nut = sync.nutation(2451545.0);
+  check(Math.abs(sync.trueObliquity(2451545.0) - (sync.meanObliquity(2451545.0) + nut.obliquity)) < 1e-12,
+        'trueObliquity');
+  const m = sync.positionTT(Body.Moon, 2461041.5);
+  const eq = sync.eclipticToEquatorialSpeed(m.longitude, m.latitude, m.longitudeSpeed, m.latitudeSpeed, 2461041.5);
+  check(Number.isFinite(eq.rightAscensionSpeed) && Math.abs(eq.rightAscensionSpeed) > 5,
+        'eclipticToEquatorialSpeed');
+  check(sync.refraction(0) > 0.45 && sync.refraction(0) < 0.52, 'refraction at 0 deg');
+  const hz = sync.horizontal(Body.Sun, sync.julianDate(2026, 6, 21.5), 0, 51.4769);
+  check(hz && hz.altitude > 60 && hz.apparentAltitude > hz.altitude && hz.azimuth > 175 && hz.azimuth < 185,
+        'horizontal Sun at Greenwich noon');
+  const rise = sync.riseSet(Body.Sun, RiseEvent.Rise, sync.julianDate(2026, 6, 21.0), 0, 51.4769, 0,
+                            { flags: RiseFlag.DiscUpper });
+  check(rise !== null && (rise - sync.julianDate(2026, 6, 21.0)) * 24 > 3.5 &&
+        (rise - sync.julianDate(2026, 6, 21.0)) * 24 < 4.0, 'riseSet Sun Greenwich solstice');
+  const sirius = sync.starFind('Sirius');
+  check(sync.starHorizontal(sirius, jd, 0, 51.4769) !== null &&
+        sync.starRiseSet(sirius, RiseEvent.Rise, jd, 0, 51.4769) !== null,
+        'starHorizontal & starRiseSet');
+  const se = sync.solarEclipse(sync.julianDate(2027, 8, 1.0));
+  check(se && se.saros === 136 && se.sarosMember === 38 && se.coreDiameterKm > 245 && se.coreDiameterKm < 265,
+        'solarEclipse sarosMember & coreDiameterKm');
+  const wh = sync.solarEclipseWhere(se.maximum);
+  check(wh && Math.abs(wh.coreDiameterKm - se.coreDiameterKm) < 1e-6, 'solarEclipseWhere coreDiameterKm');
+  const loc = sync.solarEclipseLocal(sync.julianDate(2026, 8, 1.0), -3.7038, 40.4168);
+  check(loc && loc.saros === 126 && loc.sarosMember === 48 && loc.partialVisible && loc.maxVisible &&
+        loc.sunset > 0 && loc.azimuth > 260 && loc.azimuth < 310, 'solarEclipseLocal horizon fields');
+  const locUt = sync.solarEclipseLocalUT(sync.julianDate(2026, 8, 1.0), -3.7038, 40.4168);
+  check(locUt && Math.abs(locUt.maximum - sync.ttToUt(loc.maximum, 2026.6)) < 1e-5, 'solarEclipseLocalUT');
+  const le = sync.lunarEclipseUT(sync.julianDate(2026, 3, 1.0));
+  check(le && le.saros === 133 && le.sarosMember === 27, 'lunarEclipseUT sarosMember');
+}
 
 let threw = false;
 try { await createEphemera({ module: 'nope' }); } catch { threw = true; }

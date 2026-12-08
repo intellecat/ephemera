@@ -195,6 +195,140 @@ int main(int argc, char** argv) {
               1 / kDeg);
     }
 
+    /* 0.6.0 eclipse features: Saros member numbers, path width (km),
+     * local horizon visibility / sunrise-sunset / azimuth, UT wrappers. */
+    {
+        /* Solar Saros 136 member 38 (2027-08-02 total eclipse) and core diameter */
+        eph_solar_eclipse se;
+        const double jd_2027 = eph_julian_date(2027, 8, 1.0);
+        if (eph_solar_eclipse_next(jd_2027, 1, &se) != 0 ||
+            se.saros != 136 || se.saros_member != 38 ||
+            !(se.core_diameter_km > 245.0 && se.core_diameter_km < 265.0)) {
+            ++failures;
+            std::printf("FAIL 2027-08-02 saros=%d member=%d width=%.1f km\n",
+                        se.saros, se.saros_member, se.core_diameter_km);
+        }
+        double wlat = 0, wlon = 0, wkm = 0;
+        if (eph_solar_eclipse_where_ex(se.maximum, &wlat, &wlon, &wkm) != 0 ||
+            std::fabs(wkm - se.core_diameter_km) > 1e-6) {
+            ++failures;
+            std::printf("FAIL where_ex width %.3f vs %.3f\n", wkm, se.core_diameter_km);
+        }
+        /* Solar Saros 139 member 30 (2024-04-08 total eclipse) */
+        const double jd_2024 = eph_julian_date(2024, 4, 1.0);
+        if (eph_solar_eclipse_next(jd_2024, 1, &se) != 0 ||
+            se.saros != 139 || se.saros_member != 30 ||
+            !(se.core_diameter_km > 180.0 && se.core_diameter_km < 195.0)) {
+            ++failures;
+            std::printf("FAIL 2024-04-08 saros=%d member=%d width=%.1f km\n",
+                        se.saros, se.saros_member, se.core_diameter_km);
+        }
+        /* Lunar Saros 133 member 27 (2026-03-03 total lunar eclipse) */
+        eph_lunar_eclipse le;
+        if (eph_lunar_eclipse_next(eph_julian_date(2026, 3, 1.0), 1, &le) != 0 ||
+            le.saros != 133 || le.saros_member != 27) {
+            ++failures;
+            std::printf("FAIL 2026-03-03 lunar saros=%d member=%d\n",
+                        le.saros, le.saros_member);
+        }
+        /* Local solar eclipse: skip wholly below-horizon by default, include
+         * with EPH_ECLIPSE_INCLUDE_BELOW_HORIZON; check azimuth & sunset. */
+        /* 2026-08-12 total eclipse: visible at sunset from Madrid (40.42 N, 3.70 W),
+         * wholly below horizon at Tokyo (35.68 N, 139.69 E). */
+        const eph_observer madrid = {-3.7038 * kDeg, 40.4168 * kDeg, 0.0};
+        const eph_observer tokyo = {139.6917 * kDeg, 35.6895 * kDeg, 0.0};
+        const double jd_2026 = eph_julian_date(2026, 8, 1.0);
+        eph_local_solar_eclipse loc_mad, loc_tok_vis, loc_tok_all;
+        if (eph_solar_eclipse_local(jd_2026, &madrid, 1, &loc_mad) != 0 ||
+            loc_mad.saros != 126 || loc_mad.saros_member != 48 ||
+            !loc_mad.partial_visible || !loc_mad.max_visible ||
+            loc_mad.sunset <= 0.0 ||
+            !(loc_mad.azimuth > 260.0 * kDeg && loc_mad.azimuth < 310.0 * kDeg)) {
+            ++failures;
+            std::printf("FAIL Madrid 2026-08-12: saros=%d/%d vis=%d/%d sunset=%.5f az=%.1f\n",
+                        loc_mad.saros, loc_mad.saros_member,
+                        loc_mad.partial_visible, loc_mad.max_visible,
+                        loc_mad.sunset, loc_mad.azimuth / kDeg);
+        }
+        /* Default local search from Tokyo must skip below-horizon eclipses. */
+        if (eph_solar_eclipse_local(jd_2026, &tokyo, 1, &loc_tok_vis) != 0 ||
+            !loc_tok_vis.partial_visible) {
+            ++failures;
+            std::printf("FAIL Tokyo default local search returned invisible eclipse\n");
+        }
+        /* Verify include-below-horizon option works and flags stay consistent. */
+        if (eph_solar_eclipse_local_ex(jd_2026, &tokyo, 1,
+                                       EPH_ECLIPSE_INCLUDE_BELOW_HORIZON,
+                                       &loc_tok_all) != 0) {
+            ++failures;
+            std::printf("FAIL Tokyo include-below-horizon search failed\n");
+        }
+        /* UT wrapper round-trip check (same eclipses: 2024-04-08, 2026-08-12, 2026-03-03). */
+        eph_solar_eclipse se_ut;
+        eph_local_solar_eclipse loc_ut;
+        eph_lunar_eclipse le_ut;
+        if (eph_solar_eclipse_next_ut(jd_2024, 1, &se_ut) != 0 ||
+            se_ut.saros != se.saros || se_ut.saros_member != se.saros_member ||
+            std::fabs(se_ut.maximum - eph_tt_to_ut(se.maximum, 2024.27)) > 1e-5 ||
+            eph_solar_eclipse_local_ut(jd_2026, &madrid, 1,
+                                       EPH_ECLIPSE_VISIBLE_ONLY, &loc_ut) != 0 ||
+            std::fabs(loc_ut.maximum - eph_tt_to_ut(loc_mad.maximum, 2026.6)) > 1e-5 ||
+            eph_lunar_eclipse_next_ut(eph_julian_date(2026, 3, 1.0), 1, &le_ut) != 0 ||
+            std::fabs(le_ut.maximum - eph_tt_to_ut(le.maximum, 2026.2)) > 1e-5) {
+            ++failures;
+            std::printf("FAIL UT eclipse wrappers mismatch\n");
+        }
+        /* Sao Paulo, 1980-08-10: annularity occurs below the horizon while
+         * partial eclipse is visible before sunset -> downgraded to partial,
+         * second/third contacts cleared, max_visible == 0, sunset > 0. */
+        const eph_observer sao_paulo = {-46.6333 * kDeg, -23.5505 * kDeg, 0.0};
+        eph_local_solar_eclipse loc_sp;
+        if (eph_solar_eclipse_local(eph_julian_date(1980, 8, 1.0), &sao_paulo, 1, &loc_sp) != 0 ||
+            loc_sp.type != EPH_ECLIPSE_PARTIAL ||
+            loc_sp.second_contact != 0.0 || loc_sp.third_contact != 0.0 ||
+            !loc_sp.partial_visible || loc_sp.max_visible ||
+            !(loc_sp.sunset > loc_sp.first_contact && loc_sp.sunset < loc_sp.fourth_contact)) {
+            ++failures;
+            std::printf("FAIL Sao Paulo 1980-08-10: type=%d c2=%.5f c3=%.5f vis=%d/%d sunset=%.5f\n",
+                        loc_sp.type, loc_sp.second_contact, loc_sp.third_contact,
+                        loc_sp.partial_visible, loc_sp.max_visible, loc_sp.sunset);
+        }
+        /* Sunrise during eclipse: 2021-06-10 at New York City (40.71 N, 74.01 W)
+         * — the eclipse is already in progress at sunrise (max_visible == 1). */
+        const eph_observer nyc = {-74.0060 * kDeg, 40.7128 * kDeg, 0.0};
+        const double jd_2021 = eph_julian_date(2021, 6, 1.0);
+        eph_local_solar_eclipse loc_nyc;
+        double nyc_rise_ut = 0.0;
+        if (eph_solar_eclipse_local(jd_2021, &nyc, 1, &loc_nyc) != 0 ||
+            loc_nyc.saros != 147 || !loc_nyc.partial_visible || !loc_nyc.max_visible ||
+            !(loc_nyc.sunrise > loc_nyc.first_contact && loc_nyc.sunrise < loc_nyc.fourth_contact) ||
+            eph_rise_set_ut(EPH_SUN, EPH_RISE,
+                            eph_tt_to_ut(loc_nyc.first_contact, 2021.44), &nyc,
+                            EPH_RISE_DISC_UPPER, 0.0, 0.0, 10.0, &nyc_rise_ut) != 0 ||
+            std::fabs(eph_tt_to_ut(loc_nyc.sunrise, 2021.44) - nyc_rise_ut) * 86400.0 > 0.5) {
+            ++failures;
+            std::printf("FAIL NYC 2021-06-10 sunrise: saros=%d vis=%d/%d sunrise=%.5f rise=%.5f\n",
+                        loc_nyc.saros, loc_nyc.partial_visible, loc_nyc.max_visible,
+                        loc_nyc.sunrise, nyc_rise_ut);
+        }
+        /* Polar winter eclipse: 2011-01-04 at Tromso (69.65 N, 18.96 E) happens
+         * wholly below the horizon during polar night; default skips it,
+         * EPH_ECLIPSE_INCLUDE_BELOW_HORIZON returns it with partial_visible == 0. */
+        const eph_observer tromso = {18.9553 * kDeg, 69.6492 * kDeg, 0.0};
+        const double jd_2011 = eph_julian_date(2011, 1, 1.0);
+        eph_local_solar_eclipse loc_tr_all, loc_tr_vis;
+        if (eph_solar_eclipse_local_ex(jd_2011, &tromso, 1,
+                                       EPH_ECLIPSE_INCLUDE_BELOW_HORIZON, &loc_tr_all) != 0 ||
+            loc_tr_all.saros != 151 || loc_tr_all.partial_visible || loc_tr_all.max_visible ||
+            eph_solar_eclipse_local(jd_2011, &tromso, 1, &loc_tr_vis) != 0 ||
+            !loc_tr_vis.partial_visible || loc_tr_vis.maximum <= loc_tr_all.maximum) {
+            ++failures;
+            std::printf("FAIL Tromso 2011-01-04 polar: all(saros=%d vis=%d) vis(saros=%d vis=%d)\n",
+                        loc_tr_all.saros, loc_tr_all.partial_visible,
+                        loc_tr_vis.saros, loc_tr_vis.partial_visible);
+        }
+    }
+
     for (int i = 0; i < 32; ++i)
         if (names[i]) std::printf("  %-28s worst %.4f\n", names[i], worst[i]);
     std::printf("%s (%zu + %zu solar, %zu + %zu lunar, %zu local eclipses).\n",

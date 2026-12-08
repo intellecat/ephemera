@@ -172,40 +172,66 @@ extension Ephemera {
         public let heliocentric, geocentric: OrbitPoints
     }
 
-    /// Times are TT Julian days; 0 marks a phase that does not occur.
+    public enum RiseEvent: Int32, Hashable, Sendable {
+        case rise = 0, set = 1, upperTransit = 2, lowerTransit = 3
+    }
+
+    public struct RiseFlag: OptionSet, Hashable, Sendable {
+        public let rawValue: Int32
+        public init(rawValue: Int32) { self.rawValue = rawValue }
+        public static let discUpper: RiseFlag = []
+        public static let discCenter   = RiseFlag(rawValue: 1)
+        public static let discLower    = RiseFlag(rawValue: 2)
+        public static let noRefraction = RiseFlag(rawValue: 4)
+    }
+
+    public struct EquatorialSpeed: Hashable, Sendable {
+        public let rightAscension, declination: Double
+        public let rightAscensionSpeed, declinationSpeed: Double
+    }
+
+    public struct Horizontal: Hashable, Sendable {
+        public let azimuth, altitude, apparentAltitude: Double
+    }
+
+    /// Times are TT Julian days (or UT for *UT methods); 0 marks a phase that does not occur.
     public struct SolarEclipse: Hashable, Sendable {
         public let type: EclipseType
         public let maximum, gamma, magnitude, latitude, longitude: Double
-        public let saros: Int
+        public let saros, sarosMember: Int
         public let partialBegin, partialEnd, centralBegin, centralEnd: Double
         public let centerLineBegin, centerLineEnd: Double
+        public let coreDiameterKm: Double
     }
 
     public struct LocalSolarEclipse: Hashable, Sendable {
         public let type: EclipseType
         public let maximum, firstContact, secondContact, thirdContact, fourthContact: Double
         public let magnitude, obscuration: Double
-        /// Of the Sun at maximum; below 0: not visible.
-        public let altitude: Double
-        public let saros: Int
+        /// True Sun altitude and azimuth at maximum, degrees.
+        public let altitude, azimuth: Double
+        public let saros, sarosMember: Int
+        public let sunrise, sunset: Double
+        public let partialVisible, maxVisible: Bool
     }
 
     public struct LocalEclipseState: Hashable, Sendable {
         /// Empty: no eclipse here and now.
         public let type: EclipseType
-        public let magnitude, obscuration, altitude: Double
+        public let magnitude, obscuration, altitude, azimuth: Double
     }
 
     public struct LunarEclipse: Hashable, Sendable {
         public let type: EclipseType
         public let maximum, gamma, umbralMagnitude, penumbralMagnitude: Double
-        public let saros: Int
+        public let saros, sarosMember: Int
         public let penumbralBegin, penumbralEnd, partialBegin, partialEnd: Double
         public let totalBegin, totalEnd: Double
     }
 
     public struct GeoPoint: Hashable, Sendable {
         public let latitude, longitude: Double
+        public let coreDiameterKm: Double
     }
 
     public struct MinorPlanet: Hashable, Sendable {
@@ -356,6 +382,9 @@ extension Ephemera {
     /// Mean obliquity of the ecliptic (IAU 2006), degrees.
     public static func meanObliquity(_ jdTT: Double) -> Double { eph_mean_obliquity(jdTT) * deg }
 
+    /// True obliquity of the ecliptic (mean + nutation), degrees.
+    public static func trueObliquity(_ jdTT: Double) -> Double { eph_true_obliquity(jdTT) * deg }
+
     /// Nutation in longitude and obliquity (IAU 2000B), degrees.
     public static func nutation(_ jdTT: Double) -> (longitude: Double, obliquity: Double) {
         var dpsi = 0.0, deps = 0.0
@@ -368,6 +397,88 @@ extension Ephemera {
         var ra = 0.0, dec = 0.0
         eph_ecliptic_to_equatorial(longitude * rad, latitude * rad, jdTT, &ra, &dec)
         return Equatorial(rightAscension: ra * deg, declination: dec * deg)
+    }
+
+    /// Apparent ecliptic + daily speeds to equatorial RA/Dec + daily speeds (deg, deg/day).
+    public static func eclipticToEquatorialSpeed(longitude: Double, latitude: Double,
+                                                 longitudeSpeed: Double, latitudeSpeed: Double,
+                                                 jdTT: Double) -> EquatorialSpeed {
+        var ra = 0.0, dec = 0.0, raS = 0.0, decS = 0.0
+        eph_ecliptic_to_equatorial_speed(longitude * rad, latitude * rad,
+                                         longitudeSpeed * rad, latitudeSpeed * rad,
+                                         jdTT, &ra, &dec, &raS, &decS)
+        return EquatorialSpeed(rightAscension: ra * deg, declination: dec * deg,
+                               rightAscensionSpeed: raS * deg, declinationSpeed: decS * deg)
+    }
+
+    /// Atmospheric refraction (degrees) to add to true altitude (Saemundsson 1986).
+    public static func refraction(trueAltitude: Double, pressureHpa: Double = 1013.25,
+                                  tempC: Double = 10) -> Double {
+        eph_refraction(trueAltitude * rad, pressureHpa, tempC) * deg
+    }
+
+    /// Equatorial RA/Dec to horizontal (azimuth clockwise from N, true altitude), degrees.
+    public static func equatorialToHorizontal(rightAscension: Double, declination: Double,
+                                              jdUT: Double, longitude: Double,
+                                              latitude: Double) -> (azimuth: Double, altitude: Double) {
+        var obs = observer(longitude, latitude)
+        var az = 0.0, alt = 0.0
+        eph_equatorial_to_horizontal(rightAscension * rad, declination * rad, jdUT, &obs, &az, &alt)
+        return (az * deg, alt * deg)
+    }
+
+    /// Topocentric horizontal coordinates with refraction; nil without data.
+    public static func horizontal(_ b: Body, jdUT: Double, longitude: Double, latitude: Double,
+                                  elevation: Double = 0, pressureHpa: Double = 1013.25,
+                                  tempC: Double = 10, year: Double? = nil) -> Horizontal? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var out = eph_horizontal()
+        guard eph_horizontal_ut(body(b), jdUT, year ?? Self.yearOf(jdUT), &obs,
+                                pressureHpa, tempC, &out) == 0 else { return nil }
+        return Horizontal(azimuth: out.azimuth * deg, altitude: out.altitude * deg,
+                          apparentAltitude: out.apparent_altitude * deg)
+    }
+
+    /// Horizontal coordinates of a catalogue star with refraction; nil without data.
+    public static func starHorizontal(_ index: Int, jdUT: Double, longitude: Double, latitude: Double,
+                                      elevation: Double = 0, pressureHpa: Double = 1013.25,
+                                      tempC: Double = 10, year: Double? = nil) -> Horizontal? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var out = eph_horizontal()
+        guard eph_star_horizontal_ut(Int32(index), jdUT, year ?? Self.yearOf(jdUT), &obs,
+                                     pressureHpa, tempC, &out) == 0 else { return nil }
+        return Horizontal(azimuth: out.azimuth * deg, altitude: out.altitude * deg,
+                          apparentAltitude: out.apparent_altitude * deg)
+    }
+
+    /// Next rise, set, or transit after jdUT (UT in and out); nil if circumpolar or never rises.
+    public static func riseSet(_ b: Body, event: RiseEvent, jdUT: Double, longitude: Double,
+                               latitude: Double, elevation: Double = 0,
+                               flags: RiseFlag = .discUpper, horizonAlt: Double = 0,
+                               pressureHpa: Double = 1013.25, tempC: Double = 10) -> Double? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var out = 0.0
+        guard eph_rise_set_ut(body(b), eph_rise_event(rawValue: UInt32(event.rawValue)),
+                              jdUT, &obs, flags.rawValue, horizonAlt * rad,
+                              pressureHpa, tempC, &out) == 0 else { return nil }
+        return out
+    }
+
+    /// Next rise, set, or transit of a catalogue star after jdUT (UT in and out).
+    public static func starRiseSet(_ index: Int, event: RiseEvent, jdUT: Double, longitude: Double,
+                                   latitude: Double, elevation: Double = 0,
+                                   flags: RiseFlag = .discCenter, horizonAlt: Double = 0,
+                                   pressureHpa: Double = 1013.25, tempC: Double = 10) -> Double? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var out = 0.0
+        guard eph_star_rise_set_ut(Int32(index), eph_rise_event(rawValue: UInt32(event.rawValue)),
+                                   jdUT, &obs, flags.rawValue, horizonAlt * rad,
+                                   pressureHpa, tempC, &out) == 0 else { return nil }
+        return out
     }
 }
 
@@ -572,39 +683,90 @@ extension Ephemera {
 // MARK: - Eclipses
 
 extension Ephemera {
+    private static func makeSolarEclipse(_ e: eph_solar_eclipse) -> SolarEclipse {
+        SolarEclipse(type: EclipseType(rawValue: e.type), maximum: e.maximum, gamma: e.gamma,
+                     magnitude: e.magnitude, latitude: e.latitude * deg, longitude: e.longitude * deg,
+                     saros: Int(e.saros), sarosMember: Int(e.saros_member),
+                     partialBegin: e.partial_begin, partialEnd: e.partial_end,
+                     centralBegin: e.central_begin, centralEnd: e.central_end,
+                     centerLineBegin: e.center_line_begin, centerLineEnd: e.center_line_end,
+                     coreDiameterKm: e.core_diameter_km)
+    }
+
+    private static func makeLocalSolarEclipse(_ e: eph_local_solar_eclipse) -> LocalSolarEclipse {
+        LocalSolarEclipse(type: EclipseType(rawValue: e.type), maximum: e.maximum,
+                          firstContact: e.first_contact, secondContact: e.second_contact,
+                          thirdContact: e.third_contact, fourthContact: e.fourth_contact,
+                          magnitude: e.magnitude, obscuration: e.obscuration,
+                          altitude: e.altitude * deg, azimuth: e.azimuth * deg,
+                          saros: Int(e.saros), sarosMember: Int(e.saros_member),
+                          sunrise: e.sunrise, sunset: e.sunset,
+                          partialVisible: e.partial_visible != 0, maxVisible: e.max_visible != 0)
+    }
+
+    private static func makeLunarEclipse(_ e: eph_lunar_eclipse) -> LunarEclipse {
+        LunarEclipse(type: EclipseType(rawValue: e.type), maximum: e.maximum, gamma: e.gamma,
+                     umbralMagnitude: e.umbral_magnitude, penumbralMagnitude: e.penumbral_magnitude,
+                     saros: Int(e.saros), sarosMember: Int(e.saros_member),
+                     penumbralBegin: e.penumbral_begin, penumbralEnd: e.penumbral_end,
+                     partialBegin: e.partial_begin, partialEnd: e.partial_end,
+                     totalBegin: e.total_begin, totalEnd: e.total_end)
+    }
+
     /// The next (or previous, direction -1) solar eclipse anywhere; TT.
     public static func solarEclipse(jdTT: Double, direction: Int = 1) -> SolarEclipse? {
         ready()
         var e = eph_solar_eclipse()
         guard eph_solar_eclipse_next(jdTT, Int32(direction), &e) == 0 else { return nil }
-        return SolarEclipse(type: EclipseType(rawValue: e.type), maximum: e.maximum, gamma: e.gamma,
-                            magnitude: e.magnitude, latitude: e.latitude * deg, longitude: e.longitude * deg,
-                            saros: Int(e.saros), partialBegin: e.partial_begin, partialEnd: e.partial_end,
-                            centralBegin: e.central_begin, centralEnd: e.central_end,
-                            centerLineBegin: e.center_line_begin, centerLineEnd: e.center_line_end)
+        return makeSolarEclipse(e)
     }
 
-    /// The next solar eclipse seen from a place (check `altitude`: the Sun
-    /// may be below the horizon).
+    /// The next (or previous) solar eclipse anywhere; UT in and out.
+    public static func solarEclipseUT(jdUT: Double, direction: Int = 1) -> SolarEclipse? {
+        ready()
+        var e = eph_solar_eclipse()
+        guard eph_solar_eclipse_next_ut(jdUT, Int32(direction), &e) == 0 else { return nil }
+        return makeSolarEclipse(e)
+    }
+
+    /// The next solar eclipse seen from a place (skips wholly below-horizon eclipses by default).
     public static func solarEclipseLocal(jdTT: Double, longitude: Double, latitude: Double,
-                                         elevation: Double = 0, direction: Int = 1) -> LocalSolarEclipse? {
+                                         elevation: Double = 0, direction: Int = 1,
+                                         includeBelowHorizon: Bool = false) -> LocalSolarEclipse? {
         ready()
         var obs = observer(longitude, latitude, elevation)
         var e = eph_local_solar_eclipse()
-        guard eph_solar_eclipse_local(jdTT, &obs, Int32(direction), &e) == 0 else { return nil }
-        return LocalSolarEclipse(type: EclipseType(rawValue: e.type), maximum: e.maximum,
-                                 firstContact: e.first_contact, secondContact: e.second_contact,
-                                 thirdContact: e.third_contact, fourthContact: e.fourth_contact,
-                                 magnitude: e.magnitude, obscuration: e.obscuration,
-                                 altitude: e.altitude * deg, saros: Int(e.saros))
+        let flags: Int32 = includeBelowHorizon ? 1 : 0
+        guard eph_solar_eclipse_local_ex(jdTT, &obs, Int32(direction), flags, &e) == 0 else { return nil }
+        return makeLocalSolarEclipse(e)
+    }
+
+    /// The next solar eclipse seen from a place; UT in and out.
+    public static func solarEclipseLocalUT(jdUT: Double, longitude: Double, latitude: Double,
+                                           elevation: Double = 0, direction: Int = 1,
+                                           includeBelowHorizon: Bool = false) -> LocalSolarEclipse? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var e = eph_local_solar_eclipse()
+        let flags: Int32 = includeBelowHorizon ? 1 : 0
+        guard eph_solar_eclipse_local_ut(jdUT, &obs, Int32(direction), flags, &e) == 0 else { return nil }
+        return makeLocalSolarEclipse(e)
     }
 
     /// Where the shadow axis meets the Earth; nil if it misses.
     public static func solarEclipseWhere(jdTT: Double) -> GeoPoint? {
         ready()
-        var lat = 0.0, lon = 0.0
-        guard eph_solar_eclipse_where(jdTT, &lat, &lon) == 0 else { return nil }
-        return GeoPoint(latitude: lat * deg, longitude: lon * deg)
+        var lat = 0.0, lon = 0.0, wkm = 0.0
+        guard eph_solar_eclipse_where_ex(jdTT, &lat, &lon, &wkm) == 0 else { return nil }
+        return GeoPoint(latitude: lat * deg, longitude: lon * deg, coreDiameterKm: wkm)
+    }
+
+    /// Where the shadow axis meets the Earth at a UT instant; nil if it misses.
+    public static func solarEclipseWhereUT(jdUT: Double) -> GeoPoint? {
+        ready()
+        var lat = 0.0, lon = 0.0, wkm = 0.0
+        guard eph_solar_eclipse_where_ut(jdUT, &lat, &lon, &wkm) == 0 else { return nil }
+        return GeoPoint(latitude: lat * deg, longitude: lon * deg, coreDiameterKm: wkm)
     }
 
     /// The solar eclipse seen from a place at an instant (empty type: none).
@@ -615,7 +777,20 @@ extension Ephemera {
         var s = eph_local_eclipse_state()
         guard eph_solar_eclipse_how(jdTT, &obs, &s) == 0 else { return nil }
         return LocalEclipseState(type: EclipseType(rawValue: s.type), magnitude: s.magnitude,
-                                 obscuration: s.obscuration, altitude: s.altitude * deg)
+                                 obscuration: s.obscuration, altitude: s.altitude * deg,
+                                 azimuth: s.azimuth * deg)
+    }
+
+    /// The solar eclipse seen from a place at a UT instant (empty type: none).
+    public static func solarEclipseHowUT(jdUT: Double, longitude: Double, latitude: Double,
+                                         elevation: Double = 0) -> LocalEclipseState? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var s = eph_local_eclipse_state()
+        guard eph_solar_eclipse_how_ut(jdUT, &obs, &s) == 0 else { return nil }
+        return LocalEclipseState(type: EclipseType(rawValue: s.type), magnitude: s.magnitude,
+                                 obscuration: s.obscuration, altitude: s.altitude * deg,
+                                 azimuth: s.azimuth * deg)
     }
 
     /// The next (or previous) lunar eclipse, penumbral ones included; TT.
@@ -623,11 +798,15 @@ extension Ephemera {
         ready()
         var e = eph_lunar_eclipse()
         guard eph_lunar_eclipse_next(jdTT, Int32(direction), &e) == 0 else { return nil }
-        return LunarEclipse(type: EclipseType(rawValue: e.type), maximum: e.maximum, gamma: e.gamma,
-                            umbralMagnitude: e.umbral_magnitude, penumbralMagnitude: e.penumbral_magnitude,
-                            saros: Int(e.saros), penumbralBegin: e.penumbral_begin, penumbralEnd: e.penumbral_end,
-                            partialBegin: e.partial_begin, partialEnd: e.partial_end,
-                            totalBegin: e.total_begin, totalEnd: e.total_end)
+        return makeLunarEclipse(e)
+    }
+
+    /// The next (or previous) lunar eclipse; UT in and out.
+    public static func lunarEclipseUT(jdUT: Double, direction: Int = 1) -> LunarEclipse? {
+        ready()
+        var e = eph_lunar_eclipse()
+        guard eph_lunar_eclipse_next_ut(jdUT, Int32(direction), &e) == 0 else { return nil }
+        return makeLunarEclipse(e)
     }
 }
 

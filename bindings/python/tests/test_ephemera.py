@@ -62,10 +62,32 @@ def test_searches_and_eclipses():
     assert sidereal is not None
     assert eph.station(eph.Body.MERCURY, eph.ut_to_tt(JD)).turns in ("retrograde", "direct")
     eclipse = eph.solar_eclipse(2460400.0)
-    assert eclipse.saros == 139 and eclipse.type & eph.EclipseType.TOTAL
-    assert eph.lunar_eclipse(2460400.0) is not None
+    assert eclipse.saros == 139 and eclipse.saros_member == 30 and eclipse.type & eph.EclipseType.TOTAL
+    assert 180 < eclipse.core_diameter_km < 195
+    where = eph.solar_eclipse_where(eclipse.maximum)
+    assert where is not None and abs(where.core_diameter_km - eclipse.core_diameter_km) < 1e-6
+    loc = eph.solar_eclipse_local_ut(eph.julian_date(2026, 8, 1.0), -3.7038, 40.4168)
+    assert loc is not None and loc.saros == 126 and loc.saros_member == 48
+    assert loc.partial_visible and loc.max_visible and loc.sunset > 0 and 260 < loc.azimuth < 310
+    le = eph.lunar_eclipse_ut(eph.julian_date(2026, 3, 1.0))
+    assert le is not None and le.saros == 133 and le.saros_member == 27
     orbit = eph.orbit(eph.Body.MARS, eph.ut_to_tt(JD))
     assert orbit.semi_major_axis == pytest.approx(1.5237, abs=1e-3)
+
+
+def test_horizon_and_rise_set():
+    assert eph.true_obliquity(2451545.0) == pytest.approx(
+        eph.mean_obliquity(2451545.0) + eph.nutation(2451545.0).obliquity, abs=1e-12)
+    m = eph.position_tt(eph.Body.MOON, 2461041.5)
+    eq = eph.ecliptic_to_equatorial_speed(m.longitude, m.latitude, m.longitude_speed, m.latitude_speed, 2461041.5)
+    assert abs(eq.right_ascension_speed) > 5
+    assert 0.45 < eph.refraction(0.0) < 0.52
+    jd_sol = eph.julian_date(2026, 6, 21.0)
+    hz = eph.horizontal(eph.Body.SUN, jd_sol + 0.5, 0.0, 51.4769)
+    assert hz is not None and hz.altitude > 60 and hz.apparent_altitude > hz.altitude and 175 < hz.azimuth < 185
+    rise = eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, jd_sol, 0.0, 51.4769)
+    assert rise is not None and 3.5 < (rise - jd_sol) * 24 < 4.0
+    assert eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, jd_sol, 18.9553, 69.6492) is None
 
 
 def test_package_data():

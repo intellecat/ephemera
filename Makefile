@@ -11,7 +11,7 @@ CORE_SRC = src/time.cpp src/frames.cpp src/vsop87.cpp src/moon.cpp \
            src/compressed.cpp src/houses.cpp src/asteroids.cpp src/data.cpp \
            src/util.cpp src/ayanamsa.cpp src/search.cpp src/phenomena.cpp \
            src/stars.cpp src/eclipses.cpp src/orbits.cpp src/uranian.cpp src/minor.cpp \
-           data/delta_t_data.cpp
+           src/horizon.cpp data/delta_t_data.cpp
 LIB_SRC = $(CORE_SRC)
 
 # make NO_ECLIPSES=1 and/or NO_STARS=1 leave those features out (their
@@ -30,7 +30,7 @@ endif
 LIB_OBJ = $(patsubst %.cpp,$(BUILD)/%.o,$(patsubst $(BUILD)/%,%,$(LIB_SRC)))
 LIB     = $(BUILD)/libephemeris.a
 
-.PHONY: all test tools data wasm wasm-test npm npm-test python python-test kotlin-test swift-test clean
+.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test python python-test kotlin-test swift-test clean
 
 # The DE440 tables covering the test reference (1850-2140).
 DE440_1800_2200 = $(foreach y,1800 1900 2000 2100,data/de440/de440-$(y).bin)
@@ -40,7 +40,7 @@ TESTS = $(BUILD)/test_ephemeris $(BUILD)/test_compressed $(BUILD)/test_topocentr
         $(BUILD)/test_lunar_points $(BUILD)/test_time $(BUILD)/test_search \
         $(BUILD)/test_phenomena $(if $(NO_STARS),,$(BUILD)/test_stars) \
         $(if $(NO_ECLIPSES),,$(BUILD)/test_eclipses) $(BUILD)/test_orbits \
-        $(BUILD)/test_uranian $(BUILD)/test_minor
+        $(BUILD)/test_uranian $(BUILD)/test_minor $(BUILD)/test_horizon
 
 all: $(LIB) $(BUILD)/ephcliapp $(TESTS)
 
@@ -82,6 +82,7 @@ test: $(TESTS)
 	$(BUILD)/test_orbits data/eph-full.bin $(wildcard data/de440/de440-*.bin)
 	$(BUILD)/test_uranian data/eph-full.bin
 	$(BUILD)/test_minor data/eph-full.bin data/eph-minor.bin
+	$(BUILD)/test_horizon data/eph-full.bin data/eph-stars.bin
 
 $(BUILD)/test_compressed: tests/test_compressed.cpp $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
@@ -123,6 +124,9 @@ $(BUILD)/test_orbits: tests/test_orbits.cpp tests/orbit_ref.h $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
 
 $(BUILD)/test_eclipses: tests/test_eclipses.cpp tests/eclipse_ref.h tests/eclipse_nasa_ref.h $(LIB)
+	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
+
+$(BUILD)/test_horizon: tests/test_horizon.cpp $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
 
 # Development tools and the series data files (see README).
@@ -215,6 +219,20 @@ npm: wasm
 npm-test: npm
 	node tests/test_npm.mjs $(BUILD)/npm
 	cd $(BUILD)/npm && npm pack --dry-run 2>&1 | tail -n 6
+
+# The separate DE440 tables package @astrologer/ephemera-de440, staged in
+# build/npm-de440.
+npm-de440:
+	rm -rf $(BUILD)/npm-de440
+	mkdir -p $(BUILD)/npm-de440/data
+	cp bindings/js-de440/package.json bindings/js-de440/README.md \
+	   bindings/js-de440/index.mjs bindings/js-de440/index.d.ts \
+	   LICENSE $(BUILD)/npm-de440/
+	cp data/de440/de440-*.bin $(BUILD)/npm-de440/data/
+
+npm-de440-test: npm npm-de440
+	node tests/test_npm_de440.mjs $(BUILD)/npm $(BUILD)/npm-de440
+	cd $(BUILD)/npm-de440 && npm pack --dry-run 2>&1 | tail -n 6
 
 # The Python package pyephemera, staged in build/python with the C sources
 # it compiles (build a wheel with `pip wheel build/python`; release wheels

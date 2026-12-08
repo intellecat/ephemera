@@ -21,8 +21,17 @@ internal object Native {
     @JvmStatic external fun siderealTime(jd: Double): Double
     @JvmStatic external fun equationOfTime(jd: Double): Double
     @JvmStatic external fun meanObliquity(jd: Double): Double
+    @JvmStatic external fun trueObliquity(jd: Double): Double
     @JvmStatic external fun nutation(jd: Double): DoubleArray
     @JvmStatic external fun eclipticToEquatorial(lon: Double, lat: Double, jd: Double): DoubleArray
+    @JvmStatic external fun eclipticToEquatorialSpeed(lon: Double, lat: Double, lonSpeed: Double, latSpeed: Double, jd: Double): DoubleArray
+
+    @JvmStatic external fun refraction(trueAlt: Double, pressureHpa: Double, tempC: Double): Double
+    @JvmStatic external fun equatorialToHorizontal(ra: Double, dec: Double, jdUt: Double, lon: Double, lat: Double, pressureHpa: Double, tempC: Double): DoubleArray
+    @JvmStatic external fun horizontalUt(body: Int, jdUt: Double, year: Double, lon: Double, lat: Double, elevation: Double, pressureHpa: Double, tempC: Double): DoubleArray?
+    @JvmStatic external fun starHorizontalUt(index: Int, jdUt: Double, year: Double, lon: Double, lat: Double, elevation: Double, pressureHpa: Double, tempC: Double): DoubleArray?
+    @JvmStatic external fun riseSetUt(body: Int, event: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double, flags: Int, horizonAlt: Double, pressureHpa: Double, tempC: Double): Double
+    @JvmStatic external fun starRiseSetUt(index: Int, event: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double, flags: Int, horizonAlt: Double, pressureHpa: Double, tempC: Double): Double
 
     @JvmStatic external fun position(body: Int, jd: Double, year: Double, mode: Int): DoubleArray?
     @JvmStatic external fun heliocentric(body: Int, jd: Double): DoubleArray?
@@ -48,10 +57,15 @@ internal object Native {
     @JvmStatic external fun orbit(body: Int, jd: Double, method: Int): DoubleArray?
 
     @JvmStatic external fun solarEclipse(jd: Double, dir: Int): DoubleArray?
-    @JvmStatic external fun solarEclipseLocal(jd: Double, lon: Double, lat: Double, elevation: Double, dir: Int): DoubleArray?
+    @JvmStatic external fun solarEclipseUt(jd: Double, dir: Int): DoubleArray?
+    @JvmStatic external fun solarEclipseLocal(jd: Double, lon: Double, lat: Double, elevation: Double, dir: Int, flags: Int): DoubleArray?
+    @JvmStatic external fun solarEclipseLocalUt(jd: Double, lon: Double, lat: Double, elevation: Double, dir: Int, flags: Int): DoubleArray?
     @JvmStatic external fun solarEclipseWhere(jd: Double): DoubleArray?
+    @JvmStatic external fun solarEclipseWhereUt(jd: Double): DoubleArray?
     @JvmStatic external fun solarEclipseHow(jd: Double, lon: Double, lat: Double, elevation: Double): DoubleArray?
+    @JvmStatic external fun solarEclipseHowUt(jd: Double, lon: Double, lat: Double, elevation: Double): DoubleArray?
     @JvmStatic external fun lunarEclipse(jd: Double, dir: Int): DoubleArray?
+    @JvmStatic external fun lunarEclipseUt(jd: Double, dir: Int): DoubleArray?
 
     @JvmStatic external fun minorCount(): Int
     @JvmStatic external fun minorFind(name: String): Int

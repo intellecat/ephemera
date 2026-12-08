@@ -1,15 +1,16 @@
-# The npm package @astrologer/ephemera: WebAssembly modules built with Zig,
-# tested against the native reference and as a staged package, and on an
-# npm-v* tag, published to npm (trusted publishing + provenance, no token).
+# The npm packages @astrologer/ephemera and @astrologer/ephemera-de440:
+# WebAssembly modules built with Zig, tested against the native reference and
+# as staged packages, and published to npm on npm-v* / npm-de440-v* tags
+# (trusted publishing + provenance, no token).
 name: npm
 
 on:
   push:
     branches: [main]
-    tags: ["npm-v*"]
-    paths: ["src/**", "include/**", "data/**", "bindings/js/**", "tests/test_wasm*", "tests/test_npm.mjs", "tools/embed.cmake", "Makefile", ".github/workflows/npm.yml"]
+    tags: ["npm-v*", "npm-de440-v*"]
+    paths: ["src/**", "include/**", "data/**", "bindings/js/**", "bindings/js-de440/**", "tests/test_wasm*", "tests/test_npm*.mjs", "tools/embed.cmake", "Makefile", ".github/workflows/npm.yml"]
   pull_request:
-    paths: ["src/**", "include/**", "data/**", "bindings/js/**", "tests/test_wasm*", "tests/test_npm.mjs", "tools/embed.cmake", "Makefile", ".github/workflows/npm.yml"]
+    paths: ["src/**", "include/**", "data/**", "bindings/js/**", "bindings/js-de440/**", "tests/test_wasm*", "tests/test_npm*.mjs", "tools/embed.cmake", "Makefile", ".github/workflows/npm.yml"]
   workflow_dispatch:
 
 jobs:
@@ -25,10 +26,15 @@ jobs:
           node-version: "24"
       - run: make wasm-test
       - run: make npm-test
+      - run: make npm-de440-test
       - uses: actions/upload-artifact@v4
         with:
           name: npm-package
           path: build/npm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-de440-package
+          path: build/npm-de440
 
   publish:
     if: startsWith(github.ref, 'refs/tags/npm-v')
@@ -49,6 +55,34 @@ jobs:
       - name: Verify tag matches package.json version
         run: |
           tag_ver="${GITHUB_REF_NAME#npm-v}"
+          pkg_ver="$(node -p "require('./pkg/package.json').version")"
+          if [ "$tag_ver" != "$pkg_ver" ]; then
+            echo "Tag version ($tag_ver) does not match package.json ($pkg_ver)"
+            exit 1
+          fi
+      - name: Publish to npm
+        working-directory: pkg
+        run: npm publish --provenance --access public
+
+  publish-de440:
+    if: startsWith(github.ref, 'refs/tags/npm-de440-v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-de440-package
+          path: pkg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify tag matches package.json version
+        run: |
+          tag_ver="${GITHUB_REF_NAME#npm-de440-v}"
           pkg_ver="$(node -p "require('./pkg/package.json').version")"
           if [ "$tag_ver" != "$pkg_ver" ]; then
             echo "Tag version ($tag_ver) does not match package.json ($pkg_ver)"

@@ -1,5 +1,7 @@
 #include "internal.h"
 
+#include <cstdint>
+
 #include "../include/ephemeris/ephemeris.h"
 
 /*
@@ -125,6 +127,8 @@ struct Bessel {
     double l1, l2;       /* penumbral, umbral radius on the plane     */
     double tan1, tan2;   /* cone half-angle tangents                  */
     double rho1, d1;     /* flattening: y1 = y / rho1, auxiliary decl. */
+    double gl;           /* |Sun - Moon| in Earth radii               */
+    double sun_sd;       /* Sun angular semidiameter (radians)        */
 };
 
 bool bessel(const Track* tr, double jd_tt, Bessel& b) {
@@ -144,6 +148,8 @@ bool bessel(const Track* tr, double jd_tt, Bessel& b) {
     const double jd_ut = eph_tt_to_ut(jd_tt, year_of(jd_tt));
     b.mu = eph::normalize(eph_sidereal_time(jd_ut) - a);
     const double rs = kSunRadiusKm / kEarthRadiusKm;
+    b.gl = gl;
+    b.sun_sd = rs / (gl + b.z);
     const double sin1 = (rs + kMoonK) / gl, sin2 = (rs - kMoonK2) / gl;
     b.tan1 = sin1 / std::sqrt(1.0 - sin1 * sin1);
     b.tan2 = sin2 / std::sqrt(1.0 - sin2 * sin2);
@@ -185,14 +191,17 @@ double touch_radius(double r, double tanf) { return r + std::sqrt(1.0 + tanf * t
 /* The observer in the fundamental frame: xi, eta, zeta (Earth radii). */
 void observer_frame(const Bessel& b, const eph_observer& o, double& xi, double& eta,
                     double& zeta) {
-    const double phi = o.latitude, h = o.elevation / 1000.0 / kEarthRadiusKm;
-    const double u = std::atan(std::sqrt(1.0 - kE2) * std::tan(phi));
-    const double rs = std::sqrt(1.0 - kE2) * std::sin(u) + h * std::sin(phi);
-    const double rc = std::cos(u) + h * std::cos(phi);
+    const double sp = std::sin(o.latitude), cp = std::cos(o.latitude);
+    const double h = o.elevation / 1000.0 / kEarthRadiusKm;
+    const double C = 1.0 / std::sqrt(1.0 - kE2 * sp * sp);
+    const double rs = (C * (1.0 - kE2) + h) * sp;
+    const double rc = (C + h) * cp;
     const double H = b.mu + o.longitude;
-    xi = rc * std::sin(H);
-    eta = rs * std::cos(b.d) - rc * std::cos(H) * std::sin(b.d);
-    zeta = rs * std::sin(b.d) + rc * std::cos(H) * std::cos(b.d);
+    const double sd = std::sin(b.d), cd = std::cos(b.d);
+    const double sH = std::sin(H), cH = std::cos(H);
+    xi = rc * sH;
+    eta = rs * cd - rc * cH * sd;
+    zeta = rs * sd + rc * cH * cd;
 }
 
 /* ---- root finding and minimisation -------------------------------------- */
@@ -328,6 +337,50 @@ int saros(double k, bool lunar) {
     return (int)s;
 }
 
+/* Starting lunation quotient floor(n0 / 223) for Saros series 0..180 from
+ * NASA's Five Millennium Catalog (Espenak & Meeus; public domain).  Since
+ * every eclipse in a series shares the same n mod 223, member number is
+ * floor(n / 223) - q0[s] + 1 across -2955..+3000+. */
+static const int16_t kSolarSarosQ0[181] = {
+    -275, -271, -270, -267, -263, -262, -260, -255, -254, -254, -248, -250, -259, -252, -253,
+    -253, -248, -246, -245, -241, -238, -238, -232, -230, -230, -224, -223, -222, -217, -216,
+    -225, -212, -220, -221, -218, -215, -215, -211, -207, -207, -203, -199, -199, -195, -192,
+    -191, -187, -184, -185, -181, -178, -189, -188, -182, -183, -181, -176, -176, -173, -169,
+    -168, -165, -161, -160, -158, -153, -153, -151, -146, -152, -157, -149, -152, -150, -146,
+    -145, -143, -138, -137, -135, -130, -129, -128, -123, -121, -121, -115, -116, -125, -110,
+    -119, -120, -116, -113, -112, -109, -106, -105, -101,  -98,  -97,  -93,  -91,  -90,  -85,
+     -84,  -86,  -81,  -81,  -88,  -86,  -82,  -81,  -79,  -75,  -75,  -71,  -67,  -67,  -64,
+     -60,  -59,  -56,  -52,  -53,  -53,  -46,  -56,  -57,  -50,  -51,  -49,  -44,  -44,  -42,
+     -38,  -36,  -34,  -30,  -28,  -28,  -22,  -21,  -22,  -15,  -21,  -26,  -21,  -20,  -19,
+     -15,  -13,  -11,   -8,   -5,   -4,    0,    3,    3,    7,   10,    9,   14,   15,    5,
+       8,   12,   11,   13,   18,   19,   21,   26,   26,   29,   33,   33,   36,   40,   40,
+      42,
+};
+
+static const int16_t kLunarSarosQ0[181] = {
+       0, -254, -251, -254, -258, -248, -257, -255, -250, -250, -248, -243, -242, -240, -235,
+    -234, -232, -227, -227, -224, -219, -220, -218, -213, -224, -224, -218, -218, -217, -212,
+    -211, -210, -204, -204, -201, -196, -196, -194, -189, -188, -187, -182, -182, -193, -178,
+    -186, -187, -182, -180, -179, -174, -173, -171, -166, -164, -163, -159, -157, -156, -151,
+    -150, -155, -146, -151, -155, -152, -149, -148, -144, -141, -140, -138, -133, -132, -130,
+    -126, -126, -122, -118, -119, -117, -113, -123, -122, -117, -117, -116, -110, -109, -108,
+    -103, -101, -100,  -95,  -94,  -92,  -87,  -87,  -87,  -81,  -87,  -91,  -86,  -85,  -85,
+     -80,  -78,  -78,  -73,  -71,  -70,  -65,  -64,  -62,  -58,  -56,  -56,  -51,  -50,  -60,
+     -56,  -53,  -55,  -51,  -47,  -47,  -43,  -41,  -39,  -36,  -33,  -32,  -29,  -25,  -25,
+     -22,  -18,  -25,  -27,  -19,  -23,  -22,  -17,  -16,  -14,  -10,   -9,   -7,   -2,   -1,
+       0,    5,    5,    7,   13,   11,    3,   16,    8,    8,   13,   14,   16,   20,   22,
+      22,   27,   30,   30,   35,   36,   37,   42,   43,   35,   43,   41,   39,   42,   45,
+      45,
+};
+
+int saros_member(double k, int s, bool lunar) {
+    if (s < (lunar ? 1 : 0) || s > 180) return 0;
+    const long n = (long)std::floor(k);
+    const long q = n >= 0 ? n / 223 : -((-n + 222) / 223);
+    const int m = (int)(q - (lunar ? kLunarSarosQ0[s] : kSolarSarosQ0[s]) + 1);
+    return m > 0 ? m : 0;
+}
+
 /* Overlap of two discs (radii r1 = Sun, r2 = Moon, centre distance c) as
  * a fraction of the first disc's area. */
 double obscuration(double r1, double r2, double c) {
@@ -356,9 +409,9 @@ bool axis_point(const Bessel& b, double& lat, double& lon) {
 
 /* Local circumstances of a solar eclipse at time t: the distance of the
  * observer from the axis and the shadow radii there (Earth radii), and
- * the Sun's altitude. */
+ * the Sun's true altitude, azimuth, and apparent semidiameter (radians). */
 struct LocalState {
-    double delta, L1, L2, altitude;
+    double delta, L1, L2, altitude, azimuth, sun_sd;
 };
 
 /* Fraction of the Sun's diameter covered; inside the umbra or antumbra
@@ -371,16 +424,54 @@ double local_magnitude(const LocalState& s) {
 bool local_state(const Track* tr, double t, const eph_observer& o, LocalState& s) {
     Bessel b;
     if (!bessel(tr, t, b)) return false;
-    double xi, eta, zeta;
-    observer_frame(b, o, xi, eta, zeta);
-    s.delta = std::hypot(b.x - xi, b.y - eta);
+    const double sp = std::sin(o.latitude), cp = std::cos(o.latitude);
+    const double h = o.elevation / 1000.0 / kEarthRadiusKm;
+    const double C = 1.0 / std::sqrt(1.0 - kE2 * sp * sp);
+    const double rs = (C * (1.0 - kE2) + h) * sp;
+    const double rc = (C + h) * cp;
+    const double H = b.mu + o.longitude;
+    const double sd = std::sin(b.d), cd = std::cos(b.d);
+    const double sH = std::sin(H), cH = std::cos(H);
+    const double xi = rc * sH;
+    const double eta = rs * cd - rc * cH * sd;
+    const double zeta = rs * sd + rc * cH * cd;
+    const double dx = b.x - xi, dy = b.y - eta;
+    s.delta = std::hypot(dx, dy);
     s.L1 = b.l1 - zeta * b.tan1;
     s.L2 = b.l2 - zeta * b.tan2;
-    /* Altitude of the Sun (geocentric, near enough for visibility). */
-    const double H = b.mu + o.longitude; /* hour angle of the axis ~ Sun */
-    s.altitude = std::asin(std::sin(o.latitude) * std::sin(b.d) +
-                           std::cos(o.latitude) * std::cos(b.d) * std::cos(H));
+    /* Topocentric altitude & azimuth of the Sun: in the (i, j, u) basis the
+     * observer-to-Sun vector is (b.x - xi, b.y - eta, b.gl + b.z - zeta). */
+    const double inv_sz = 1.0 / (b.gl + b.z - zeta);
+    const double zx = cp * sH;
+    const double zy = sp * cd - cp * cH * sd;
+    const double zu = sp * sd + cp * cH * cd;
+    const double sin_alt = zu + (zx * dx + zy * dy) * inv_sz;
+    s.altitude = std::asin(std::fmax(-1.0, std::fmin(1.0, sin_alt)));
+    const double east = -cd * sH + (cH * dx + sd * sH * dy) * inv_sz;
+    const double north = sd * cp - cd * sp * cH +
+                         (-sp * sH * dx + (cp * cd + sp * sd * cH) * dy) * inv_sz;
+    double az = std::atan2(east, north);
+    if (az < 0.0) az += eph::TWO_PI;
+    s.azimuth = az;
+    s.sun_sd = b.sun_sd;
     return true;
+}
+
+/* Unified horizon visibility margin (radians): >= 0 when the Sun's refracted
+ * upper limb is above the horizon (refraction evaluated at the limb altitude,
+ * matching standard upper-limb sunrise/sunset). */
+double horizon_margin(const LocalState& s) {
+    const double limb = s.altitude + s.sun_sd;
+    return limb + eph_refraction(limb, 0.0, 10.0);
+}
+
+/* Core shadow diameter (km) at the point where the shadow axis meets Earth. */
+double core_width_km(const Bessel& b, double lat, double lon) {
+    const eph_observer o = {lon, lat, 0.0};
+    double xi, eta, zeta;
+    observer_frame(b, o, xi, eta, zeta);
+    const double L2 = b.l2 - zeta * b.tan2;
+    return 2.0 * std::fabs(L2) * kEarthRadiusKm;
 }
 
 /* ---- lunar ------------------------------------------------------------- */
@@ -448,6 +539,7 @@ bool solar_next(double jd_tt, int direction, eph_solar_eclipse* out, Track& tr) 
         out->maximum = tmax;
         out->gamma = (b.y >= 0 ? 1.0 : -1.0) * std::hypot(b.x, b.y);
         out->saros = saros(k, false);
+        out->saros_member = saros_member(k, out->saros, false);
         /* Contacts: the penumbra (partial), the umbra or antumbra
          * (central) and the axis (center line) touch the Earth. */
         auto contact = [&](int which) {
@@ -513,6 +605,8 @@ bool solar_next(double jd_tt, int direction, eph_solar_eclipse* out, Track& tr) 
          * the diameter covered even inside the umbra or antumbra. */
         out->magnitude = central ? local_magnitude(ls)
                                  : (ls.L1 - ls.delta) / (ls.L1 + ls.L2);
+        out->core_diameter_km = central ? (2.0 * std::fabs(ls.L2) * kEarthRadiusKm)
+                                        : 0.0;
         return true;
     }
     return false;
@@ -524,10 +618,15 @@ void local_eclipse_state(const LocalState& s, eph_local_eclipse_state* out) {
     const double rs = (s.L1 + s.L2) / 2, rm = (s.L1 - s.L2) / 2;
     out->obscuration = obscuration(rs, rm, s.delta);
     out->altitude = s.altitude;
+    out->azimuth = s.azimuth;
     out->type = s.delta >= s.L1 ? 0
                 : s.delta < std::fabs(s.L2)
                     ? (s.L2 < 0 ? EPH_ECLIPSE_TOTAL : EPH_ECLIPSE_ANNULAR)
                     : EPH_ECLIPSE_PARTIAL;
+}
+
+double tt_to_ut_if(double t) {
+    return t > 0.0 ? eph_tt_to_ut(t, year_of(t)) : 0.0;
 }
 
 }  // namespace
@@ -540,14 +639,20 @@ int eph_solar_eclipse_next(double jd_tt, int direction, eph_solar_eclipse* out) 
     return solar_next(jd_tt, direction, out, tr) ? 0 : -1;
 }
 
-int eph_solar_eclipse_where(double jd_tt, double* latitude, double* longitude) {
+int eph_solar_eclipse_where_ex(double jd_tt, double* latitude, double* longitude,
+                               double* width_km) {
     Bessel b;
     if (!bessel(nullptr, jd_tt, b)) return -1;
     double lat, lon;
     if (!axis_point(b, lat, lon)) return 1; /* the axis misses the Earth */
     if (latitude) *latitude = lat;
     if (longitude) *longitude = lon;
+    if (width_km) *width_km = core_width_km(b, lat, lon);
     return 0;
+}
+
+int eph_solar_eclipse_where(double jd_tt, double* latitude, double* longitude) {
+    return eph_solar_eclipse_where_ex(jd_tt, latitude, longitude, nullptr);
 }
 
 int eph_solar_eclipse_how(double jd_tt, const eph_observer* observer,
@@ -559,13 +664,15 @@ int eph_solar_eclipse_how(double jd_tt, const eph_observer* observer,
     return 0;
 }
 
-int eph_solar_eclipse_local(double jd_tt, const eph_observer* observer,
-                            int direction, eph_local_solar_eclipse* out) {
+int eph_solar_eclipse_local_ex(double jd_tt, const eph_observer* observer,
+                               int direction, int flags,
+                               eph_local_solar_eclipse* out) {
     if (!observer || !out || (direction != 1 && direction != -1)) return -1;
+    const bool include_below = (flags & EPH_ECLIPSE_INCLUDE_BELOW_HORIZON) != 0;
     double t = jd_tt;
     Track tr;
     const Track* trp = &tr;
-    for (int n = 0; n < 100; ++n) { /* global eclipses: ~40 years */
+    for (int n = 0; n < 200; ++n) { /* global eclipses: ~85 years */
         eph_solar_eclipse g;
         if (!solar_next(t, direction, &g, tr)) return -1;
         t = g.maximum;
@@ -581,31 +688,96 @@ int eph_solar_eclipse_local(double jd_tt, const eph_observer* observer,
         if (vmin >= 0.0) continue; /* not seen from here */
         LocalState s;
         local_state(trp, tmax, o, s);
-        out->maximum = tmax;
+        const double max_hm = horizon_margin(s);
+
         double c;
-        out->first_contact = root(dist, tmax - 0.25, tmax, c) ? c : 0.0;
-        out->fourth_contact = root(dist, tmax, tmax + 0.25, c) ? c : 0.0;
+        const double c1 = root(dist, tmax - 0.25, tmax, c) ? c : 0.0;
+        const double c4 = root(dist, tmax, tmax + 0.25, c) ? c : 0.0;
+
+        /* Scan [c1, c4] for sunrise / sunset using the unified horizon rule. */
+        double sunrise = 0.0, sunset = 0.0;
+        bool any_vis = (max_hm >= 0.0);
+        if (c1 > 0.0 && c4 > c1) {
+            auto hm_fn = [&](double x, double& v) {
+                LocalState z;
+                if (!local_state(trp, x, o, z)) return false;
+                v = horizon_margin(z);
+                return true;
+            };
+            const int nsteps = 24;
+            double ta = c1, ha = 0.0;
+            if (!hm_fn(ta, ha)) return -1;
+            if (ha >= 0.0) any_vis = true;
+            for (int i = 1; i <= nsteps; ++i) {
+                const double tb = c1 + (c4 - c1) * ((double)i / nsteps);
+                double hb = 0.0;
+                if (!hm_fn(tb, hb)) return -1;
+                if (hb >= 0.0) any_vis = true;
+                if (ha < 0.0 && hb >= 0.0 && sunrise == 0.0) {
+                    if (root(hm_fn, ta, tb, c)) sunrise = c;
+                    any_vis = true;
+                } else if (ha >= 0.0 && hb < 0.0 && sunset == 0.0) {
+                    if (root(hm_fn, ta, tb, c)) sunset = c;
+                    any_vis = true;
+                }
+                ta = tb;
+                ha = hb;
+            }
+        }
+
+        if (!include_below && !any_vis) continue;
+
         auto inner = [&](double x, double& v) {
             LocalState z;
             if (!local_state(trp, x, o, z)) return false;
             v = z.delta - std::fabs(z.L2);
             return true;
         };
-        out->second_contact = out->third_contact = 0.0;
+        double c2 = 0.0, c3 = 0.0;
         if (s.delta < std::fabs(s.L2)) {
-            out->second_contact = root(inner, tmax - 0.05, tmax, c) ? c : 0.0;
-            out->third_contact = root(inner, tmax, tmax + 0.05, c) ? c : 0.0;
+            c2 = root(inner, tmax - 0.05, tmax, c) ? c : 0.0;
+            c3 = root(inner, tmax, tmax + 0.05, c) ? c : 0.0;
         }
         eph_local_eclipse_state st;
         local_eclipse_state(s, &st);
-        out->type = st.type;
+        int type = st.type;
+        /* If central phase occurs wholly below the horizon (while partial is
+         * visible), do not report a visible totality/annularity duration. */
+        if (c2 > 0.0 && c3 > 0.0 && !include_below) {
+            LocalState s2, s3;
+            local_state(trp, c2, o, s2);
+            local_state(trp, c3, o, s3);
+            if (max_hm < 0.0 && horizon_margin(s2) < 0.0 &&
+                horizon_margin(s3) < 0.0) {
+                c2 = c3 = 0.0;
+                type = EPH_ECLIPSE_PARTIAL;
+            }
+        }
+        out->type = type;
+        out->maximum = tmax;
+        out->first_contact = c1;
+        out->second_contact = c2;
+        out->third_contact = c3;
+        out->fourth_contact = c4;
         out->magnitude = st.magnitude;
         out->obscuration = st.obscuration;
         out->altitude = st.altitude;
+        out->azimuth = st.azimuth;
         out->saros = g.saros;
+        out->saros_member = g.saros_member;
+        out->sunrise = sunrise;
+        out->sunset = sunset;
+        out->partial_visible = any_vis ? 1 : 0;
+        out->max_visible = (max_hm >= 0.0) ? 1 : 0;
         return 0;
     }
     return -1;
+}
+
+int eph_solar_eclipse_local(double jd_tt, const eph_observer* observer,
+                            int direction, eph_local_solar_eclipse* out) {
+    return eph_solar_eclipse_local_ex(jd_tt, observer, direction,
+                                      EPH_ECLIPSE_VISIBLE_ONLY, out);
 }
 
 int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out) {
@@ -634,6 +806,7 @@ int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out) 
 
         out->maximum = tmax;
         out->saros = saros(k, true);
+        out->saros_member = saros_member(k, out->saros, true);
         out->gamma = s.north * dmin / s.parallax;
         out->umbral_magnitude = (s.umbra + s.moon - dmin) / (2 * s.moon);
         out->penumbral_magnitude = (s.penumbra + s.moon - dmin) / (2 * s.moon);
@@ -663,6 +836,59 @@ int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out) 
     return -1;
 }
 
+int eph_solar_eclipse_next_ut(double jd_ut, int direction, eph_solar_eclipse* out) {
+    if (eph_solar_eclipse_next(eph_ut_to_tt(jd_ut, year_of(jd_ut)), direction, out) != 0)
+        return -1;
+    out->maximum = tt_to_ut_if(out->maximum);
+    out->partial_begin = tt_to_ut_if(out->partial_begin);
+    out->partial_end = tt_to_ut_if(out->partial_end);
+    out->central_begin = tt_to_ut_if(out->central_begin);
+    out->central_end = tt_to_ut_if(out->central_end);
+    out->center_line_begin = tt_to_ut_if(out->center_line_begin);
+    out->center_line_end = tt_to_ut_if(out->center_line_end);
+    return 0;
+}
+
+int eph_solar_eclipse_where_ut(double jd_ut, double* latitude, double* longitude,
+                               double* width_km) {
+    return eph_solar_eclipse_where_ex(eph_ut_to_tt(jd_ut, year_of(jd_ut)),
+                                      latitude, longitude, width_km);
+}
+
+int eph_solar_eclipse_how_ut(double jd_ut, const eph_observer* observer,
+                             eph_local_eclipse_state* out) {
+    return eph_solar_eclipse_how(eph_ut_to_tt(jd_ut, year_of(jd_ut)), observer, out);
+}
+
+int eph_solar_eclipse_local_ut(double jd_ut, const eph_observer* observer,
+                               int direction, int flags,
+                               eph_local_solar_eclipse* out) {
+    if (eph_solar_eclipse_local_ex(eph_ut_to_tt(jd_ut, year_of(jd_ut)),
+                                   observer, direction, flags, out) != 0)
+        return -1;
+    out->maximum = tt_to_ut_if(out->maximum);
+    out->first_contact = tt_to_ut_if(out->first_contact);
+    out->second_contact = tt_to_ut_if(out->second_contact);
+    out->third_contact = tt_to_ut_if(out->third_contact);
+    out->fourth_contact = tt_to_ut_if(out->fourth_contact);
+    out->sunrise = tt_to_ut_if(out->sunrise);
+    out->sunset = tt_to_ut_if(out->sunset);
+    return 0;
+}
+
+int eph_lunar_eclipse_next_ut(double jd_ut, int direction, eph_lunar_eclipse* out) {
+    if (eph_lunar_eclipse_next(eph_ut_to_tt(jd_ut, year_of(jd_ut)), direction, out) != 0)
+        return -1;
+    out->maximum = tt_to_ut_if(out->maximum);
+    out->penumbral_begin = tt_to_ut_if(out->penumbral_begin);
+    out->penumbral_end = tt_to_ut_if(out->penumbral_end);
+    out->partial_begin = tt_to_ut_if(out->partial_begin);
+    out->partial_end = tt_to_ut_if(out->partial_end);
+    out->total_begin = tt_to_ut_if(out->total_begin);
+    out->total_end = tt_to_ut_if(out->total_end);
+    return 0;
+}
+
 }  // extern "C"
 
 #else /* EPHEMERIS_NO_ECLIPSES */
@@ -671,13 +897,28 @@ extern "C" {
 
 int eph_solar_eclipse_next(double, int, eph_solar_eclipse*) { return -1; }
 int eph_solar_eclipse_where(double, double*, double*) { return -1; }
+int eph_solar_eclipse_where_ex(double, double*, double*, double*) { return -1; }
 int eph_solar_eclipse_how(double, const eph_observer*, eph_local_eclipse_state*) {
     return -1;
 }
 int eph_solar_eclipse_local(double, const eph_observer*, int, eph_local_solar_eclipse*) {
     return -1;
 }
+int eph_solar_eclipse_local_ex(double, const eph_observer*, int, int,
+                               eph_local_solar_eclipse*) {
+    return -1;
+}
 int eph_lunar_eclipse_next(double, int, eph_lunar_eclipse*) { return -1; }
+int eph_solar_eclipse_next_ut(double, int, eph_solar_eclipse*) { return -1; }
+int eph_solar_eclipse_where_ut(double, double*, double*, double*) { return -1; }
+int eph_solar_eclipse_how_ut(double, const eph_observer*, eph_local_eclipse_state*) {
+    return -1;
+}
+int eph_solar_eclipse_local_ut(double, const eph_observer*, int, int,
+                               eph_local_solar_eclipse*) {
+    return -1;
+}
+int eph_lunar_eclipse_next_ut(double, int, eph_lunar_eclipse*) { return -1; }
 
 }  // extern "C"
 

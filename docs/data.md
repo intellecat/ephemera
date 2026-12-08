@@ -13,7 +13,7 @@
 | `data/eph-chiron.bin`        | 26 KB  | 25 KB  | Chiron alone, to add to any series file       |
 | `data/eph-asteroids.bin`     | 254 KB | 254 KB | Ceres, Pallas, Juno, Vesta, Chiron, 1600–2500 |
 | `data/eph-stars.bin`         | 21 KB  | 16 KB  | 410 named stars and the Galactic Center       |
-| `data/de440/de440-YEAR.bin`  | ~330 KB each | ~310 KB | DE440 table for YEAR..YEAR+100, ~0.002″ |
+| `data/de440/de440-YEAR.bin`  | ~488 KB each | ~473 KB | pure-Chebyshev DE440 for YEAR..YEAR+100, ~0.002″ |
 
 Chiron comes three ways with the same data: inside a series file
 (`eph-1as-chiron.bin`), as its own file next to one (`eph-chiron.bin`),
@@ -32,18 +32,16 @@ typed sections used in place after loading, with a CRC-32, so a damaged
 or mismatched file is rejected rather than giving wrong positions.
 
 **DE440 tables.**  `data/de440/` holds one file per century (1550–1600,
-1600–1700, …, 2600–2650; 3.7 MB in all): load the ones you need, side by
-side.  Each stores **DE440 minus the library's own series**: the residual is small and smooth, so it packs into fixed-length
-Chebyshev segments with one absolute quantization step per body and a
-fixed bit width per coefficient.  The series under the Moon and the inner
-planets are truncated to terms above 1e-7 rad (~0.02") and stored in the
-same file (41 KB), so a table needs no other file, and the table records
-a checksum of that base, so tables built against different series are
-rejected; the outer planets and
-the Earth-Moon barycentre are stored without a base series.  Each body is
-fitted to 0.002" (seen from the Earth at its closest) and its speed to
-0.01"/day; the Earth comes from the barycentre and the Moon.  For dates
-no loaded table covers, a series file is used if one is loaded.
+1600–1700, …, 2600–2650; 5.3 MB in all, also published on npm as
+`@astrologer/ephemera-de440`): load the ones you need, side by side.
+Each stores **pure Chebyshev polynomials** fitted directly to JPL DE440 in
+fixed-length segments with one absolute quantization step per body and a fixed
+bit width per coefficient — zero VSOP87D or ELP2000-82B terms are evaluated when
+a DE440 table covers the requested date, making DE440 evaluation 6–10× faster
+than the analytical series.  Each body is fitted to 0.002″ (seen from the Earth
+at its closest) and its speed to 0.01″/day; the Earth comes from the barycentre
+and the Moon.  For dates no loaded table covers, a series file is used if one is
+loaded.
 Regenerate with `python3 tools/pack_ephemeris.py` (needs numpy + skyfield
 + pyerfa, the DE440 kernel, and `make && make tools`; `--target` sets the
 accuracy, `--chunk` the years per file).

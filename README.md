@@ -6,13 +6,13 @@
 </p>
 
 **A pocket-sized, MIT-licensed ephemeris for astrology and astronomy.**
-JPL-grade planetary positions, houses, ayanamsas, eclipses, fixed stars and
-1,000+ asteroids, in a dependency-free C library and a 48 KB WebAssembly core.
+JPL-grade planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and
+1,000+ asteroids, in a dependency-free C library and a 50 KB WebAssembly core.
 
 [![npm](https://img.shields.io/npm/v/@astrologer/ephemera)](https://www.npmjs.com/package/@astrologer/ephemera)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
-![wasm core: 48 KB](https://img.shields.io/badge/wasm%20core-48%20KB%20brotli-informational)
+![wasm core: 50 KB](https://img.shields.io/badge/wasm%20core-50%20KB%20brotli-informational)
 
 ```js
 import { createEphemera, Body } from '@astrologer/ephemera';
@@ -24,7 +24,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 
 ## Why Ephemera
 
-- **Tiny.** A 48 KB WebAssembly core, plus 83 KB of data for all the
+- **Tiny.** A 50 KB WebAssembly core, plus 83 KB of data for all the
   planets to ~0.5″. Swiss Ephemeris needs about 2 MB of data files for full
   precision over 600 years.
 - **Accurate.** Within 0.03″ of NASA JPL's DE440 over 1550–2650 with the
@@ -46,9 +46,9 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 |  | Ephemera | Swiss Ephemeris |
 |---|---|---|
 | Licence | **MIT** | AGPL or paid commercial licence |
-| WebAssembly core | **116 KB (48 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
+| WebAssembly core | **126 KB (50 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
 | Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | Moshier mode needs no files, but is up to 3.2″ off for the Moon and 2.5″ for Pluto (1850–2140) |
-| High-precision data | 0.03″ max, 0.002″ median: 3.7 MB for 1550–2650 | about 2 MB per 600 years (1800–2400) |
+| High-precision data | 0.03″ max, 0.002″ median: 5.3 MB for 1550–2650 (~488 KB/century, `@astrologer/ephemera-de440`) | about 2 MB per 600 years (1800–2400) |
 | Date range at full accuracy | 1550–2650 | **13,000 BC – AD 17,000** |
 | House systems | 14 | **~25** |
 | Asteroids | 1,083 pre-built (1900–2100) | **any numbered asteroid** from its own files |
@@ -109,12 +109,12 @@ eph_position_apparent_ut(EPH_MOON, jd, 2026.0, &moon); /* radians, AU, per day *
 
 | Positions | Astrology | Astronomy | Time |
 |---|---|---|---|
-| ✅ Sun, Moon, planets, Pluto | ✅ 14 house systems | ✅ Solar eclipses, global and local | ✅ UTC with leap seconds, ΔT |
-| ✅ Geocentric, topocentric, heliocentric | ✅ Vertex, co-ascendants, polar ascendant | ✅ Lunar eclipses with saros | ✅ Sidereal time (IAU 2006) |
-| ✅ Ceres, Pallas, Juno, Vesta, Chiron | ✅ 42 ayanamsas and custom ones | ✅ Phase, elongation, magnitude | ✅ Equation of time |
-| ✅ 1,083 more asteroids, centaurs, TNOs | ✅ Mean and true node, Lilith | ✅ 411 named fixed stars | ✅ Nutation, obliquity |
-| ✅ Speeds, retrograde motion | ✅ Uranian points (Hamburg School) | ✅ Planetary nodes and apsides | ✅ Ecliptic ↔ equatorial |
-| ✅ Apparent places (light-time, aberration) | ✅ Returns, ingresses, stations, sidereal returns | ✅ Planetary orbits, mean and osculating | ✅ Midpoints, sign/degree split |
+| ✅ Sun, Moon, planets, Pluto | ✅ 14 house systems | ✅ Solar eclipses (global, local, path width, horizon) | ✅ UTC with leap seconds, ΔT |
+| ✅ Geocentric, topocentric, heliocentric | ✅ Vertex, co-ascendants, polar ascendant | ✅ Lunar eclipses with saros & member | ✅ Sidereal time (IAU 2006) |
+| ✅ Ceres, Pallas, Juno, Vesta, Chiron | ✅ 42 ayanamsas and custom ones | ✅ Rise, set, transit & refraction | ✅ Equation of time |
+| ✅ 1,083 more asteroids, centaurs, TNOs | ✅ Mean and true node, Lilith | ✅ Azimuth & altitude (bodies & stars) | ✅ Nutation, mean & true obliquity |
+| ✅ Speeds, retrograde motion | ✅ Uranian points (Hamburg School) | ✅ Phase, elongation, magnitude, 411 stars | ✅ Ecliptic ↔ equatorial (+ speeds) |
+| ✅ Apparent places (light-time, aberration) | ✅ Returns, ingresses, stations, sidereal returns | ✅ Planetary orbits, nodes & apsides | ✅ Midpoints, sign/degree split |
 
 All features are covered in the [guide](docs/guide.md).
 
@@ -127,7 +127,7 @@ Load one planetary file; everything else is optional.
 | `eph-1as.bin` (built into the npm default) | 83 KB | ~0.5″ | planets, Sun, Moon, Pluto, 1550–2650 |
 | `eph-01as.bin` | 160 KB | ~0.2″ | the same |
 | `eph-full.bin` | 323 KB | ~0.15″ | the same |
-| `de440/de440-YEAR.bin` | ~330 KB per century | 0.03″ (0.002″ median) | the same, per century |
+| `de440/de440-YEAR.bin` (`@astrologer/ephemera-de440`) | ~488 KB per century | 0.03″ (0.002″ median) | pure-Chebyshev DE440, per century |
 | `eph-chiron.bin`, `eph-asteroids.bin` | 26 KB, 254 KB | 0.02″ | Chiron; Ceres to Vesta and Chiron, 1600–2500 |
 | `eph-stars.bin` | 21 KB | 0.015″ | 411 named stars |
 | `eph-minor.bin`, `eph-minor-1000.bin` | 5.7 MB, 17 MB | 0.25″ | 180 popular minor planets; numbered 1–1000, 1900–2100 |

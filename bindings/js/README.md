@@ -3,11 +3,11 @@
 # @astrologer/ephemera
 
 **A pocket-sized, MIT-licensed ephemeris for astrology and astronomy.**
-JPL-grade planetary positions, houses, ayanamsas, eclipses, fixed stars and
-1,000+ asteroids, in a 48 KB WebAssembly core with no dependencies. It
+JPL-grade planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and
+1,000+ asteroids, in a 50 KB WebAssembly core with no dependencies. It
 works in Node 18+, browsers and bundlers.
 
-- **Tiny:** 48 KB core plus 83 KB of planetary data, built in by default.
+- **Tiny:** 50 KB core plus 83 KB of planetary data, built in by default.
 - **Accurate:** within 0.6″ of NASA JPL's DE440 over 1550–2650, or 0.03″
   with the high-precision tables.
 - **MIT licensed:** use it in closed-source and commercial apps.
@@ -31,32 +31,57 @@ const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd, 2026));
 Angles are in degrees and times are Julian days, UT or TT as each method's
 name says.  Besides positions, houses (`housesInfo` also reports the polar
 fallback to Porphyry), ayanamsas, searches, eclipses and stars (`starCount`,
-`starName`, ...), there are the time and frame helpers: `utcToJd`,
-`calendarDate`, `ttToUt`, `siderealTime`, `equationOfTime`, `nutation`,
-`eclipticToEquatorial` (declination for parallels), `heliocentric`,
-`midpoint` and `splitLongitude`.  For sidereal returns and ingresses pass
-`{ ayanamsa: Ayanamsa.Lahiri }` (or a custom `{ jdT0, valueAtT0 }`) to
-`longitudeCrossing` or `heliocentricCrossing`.  `index.d.ts` documents them all.
+`starName`, ...), there are:
+
+- **Horizon, refraction and rise/set:** `refraction`, `equatorialToHorizontal`,
+  `horizontal`, `starHorizontal`, `riseSet` and `starRiseSet` with `RiseEvent`
+  (`Rise`, `Set`, `UpperTransit`, `LowerTransit`) and `RiseFlag` (`DiscUpper`,
+  `DiscCenter`, `DiscLower`, `NoRefraction`, plus `horizonAlt` for twilight).
+- **Eclipses (TT and UT):** `solarEclipse`/`solarEclipseUT`,
+  `solarEclipseLocal`/`solarEclipseLocalUT` (skips wholly below-horizon eclipses
+  by default; pass `includeBelowHorizon: true` to include them; returns
+  `sarosMember`, `azimuth`, `sunrise`, `sunset`, `partialVisible`, `maxVisible`),
+  `solarEclipseWhere`/`solarEclipseWhereUT` (includes `coreDiameterKm`),
+  `solarEclipseHow`/`solarEclipseHowUT`, and `lunarEclipse`/`lunarEclipseUT`.
+  When `maxVisible` is `false` and `partialVisible` is `true`, `maximum` and
+  `magnitude`/`obscuration` still describe the geometric maximum; call
+  `solarEclipseHow` (or `solarEclipseHowUT`) at `sunrise` or `sunset` for the
+  maximum visible phase.
+- **Time and frame helpers:** `utcToJd`, `calendarDate`, `ttToUt`,
+  `siderealTime`, `equationOfTime`, `nutation`, `trueObliquity`,
+  `eclipticToEquatorial`, `eclipticToEquatorialSpeed`, `heliocentric`,
+  `midpoint` and `splitLongitude`.
+- **Synchronous startup:** `createEphemeraSync({ module, data })` (Node/Deno)
+  and `fromWasmSync(bytes)`.
+
+For sidereal returns and ingresses pass `{ ayanamsa: Ayanamsa.Lahiri }` (or a
+custom `{ jdT0, valueAtT0 }`) to `longitudeCrossing` or `heliocentricCrossing`.
+`index.d.ts` documents them all.
 
 ## Modules and data
 
-`createEphemera({ module, data })` picks a WebAssembly module and adds data files
-from the package:
+`createEphemera({ module, data })` (or `createEphemeraSync({ module, data })`)
+picks a WebAssembly module and adds data files from the package:
 
 | `module` | Size (brotli) | Data built in |
 |---|---|---|
-| `'1as'` (default) | 116 KB | 1" series, 1550–2650 |
+| `'1as'` (default) | 117 KB | 1" series, 1550–2650 |
 | `'1as-chiron'` | 142 KB | the same plus Chiron |
-| `'core'` | 48 KB | none: pass `data` |
-| `'lite'` | 41 KB | none; no eclipses or fixed stars |
+| `'core'` | 50 KB | none: pass `data` |
+| `'lite'` | 42 KB | none; no eclipses or fixed stars |
 
 The `data` names are `'1as'`, `'01as'` (~0.2"), `'chiron'`,
 `'1as-chiron'`, `'01as-chiron'`, `'asteroids'` (Ceres–Vesta and Chiron)
-and `'stars'`.  Raw bytes work too, e.g. a DE440 table (~0.002") from the
+and `'stars'`.  Raw bytes work too, e.g. the pure-Chebyshev DE440 tables
+(~0.002", ~488 KB per century) from **`@astrologer/ephemera-de440`** or the
 repository's `data/de440/`:
 
 ```js
-const eph = await createEphemera({ module: 'core', data: ['01as', 'stars', tableBytes] });
+import { createEphemeraSync } from '@astrologer/ephemera';
+import { loadDe440Sync } from '@astrologer/ephemera-de440';
+
+const eph = createEphemeraSync({ module: 'core' });
+loadDe440Sync(eph, { from: 1900, to: 2100 });
 ```
 
 ### Minor planets

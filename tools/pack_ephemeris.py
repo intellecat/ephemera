@@ -52,11 +52,11 @@ ARCSEC = np.pi / 648000.0
 # The Earth's entry is the Earth-Moon barycentre (smooth, unlike the Earth);
 # its error shows in every body, so it is held to Venus' closest distance.
 BODIES = [
-    (10, "moon", "earth", 0.00236, 0.25, 1e-7),
+    (10, "moon", "earth", 0.00236, 0.25, None),
     (2, "earth barycenter", "sun", 0.264, 0.5, None),
-    (0, "mercury barycenter", "sun", 0.549, 0.25, 1e-7),
-    (1, "venus barycenter", "sun", 0.264, 0.5, 1e-7),
-    (3, "mars barycenter", "sun", 0.372, 0.5, 1e-7),
+    (0, "mercury barycenter", "sun", 0.549, 0.25, None),
+    (1, "venus barycenter", "sun", 0.264, 0.5, None),
+    (3, "mars barycenter", "sun", 0.372, 0.5, None),
     (4, "jupiter barycenter", "sun", 3.9, 4.0, None),
     (5, "saturn barycenter", "sun", 7.9, 4.0, None),
     (6, "uranus barycenter", "sun", 17.2, 8.0, None),
@@ -220,10 +220,14 @@ def pack_range(args, year0, year1, exe, base_file, base_sections):
         index += b.tobytes()
         offset += len(blob)
     table = header + index + b"".join(blobs)
-    info = ("DE440 residual table %d-%d, %g\" (base: %s)"
-            % (year0, year1, args.target,
-               next(p for t, _, p in base_sections if t == 7).decode())).encode()
-    sections = [(7, 0, info)] + [s for s in base_sections if s[0] != 7]
+    if base_sections:
+        info = ("DE440 residual table %d-%d, %g\" (base: %s)"
+                % (year0, year1, args.target,
+                   next(p for t, _, p in base_sections if t == 7).decode())).encode()
+        sections = [(7, 0, info)] + [s for s in base_sections if s[0] != 7]
+    else:
+        info = ("DE440 table %d-%d, %g\"" % (year0, year1, args.target)).encode()
+        sections = [(7, 0, info)]
     sections.append((6, 0, table))
     return write_sections(sections), "\n".join(log)
 
@@ -255,17 +259,21 @@ def main():
     ranges = list(zip(bounds[:-1], bounds[1:]))
     with tempfile.TemporaryDirectory() as tmp:
         exe = build_helper(tmp)
-        # The base series: Mercury..Neptune thresholds (-1: none), ELP.
+        # The base series (empty when all bodies are pure Chebyshev).
         thresholds = {b: t for b, _, _, _, _, t in BODIES}
-        vsop = ",".join(repr(thresholds[p] if thresholds[p] is not None and
-                             p != 2 else -1.0) for p in range(8))
-        base_file = os.path.join(tmp, "base.bin")
-        subprocess.run([os.path.join(ROOT, "build", "pack_series"), "base",
-                        base_file, vsop,
-                        repr(thresholds[10] if thresholds[10] is not None
-                             else -1.0)], check=True)
-        with open(base_file, "rb") as f:
-            base_sections = read_sections(f.read())
+        if any(t is not None for t in thresholds.values()):
+            vsop = ",".join(repr(thresholds[p] if thresholds[p] is not None and
+                                 p != 2 else -1.0) for p in range(8))
+            base_file = os.path.join(tmp, "base.bin")
+            subprocess.run([os.path.join(ROOT, "build", "pack_series"), "base",
+                            base_file, vsop,
+                            repr(thresholds[10] if thresholds[10] is not None
+                                 else -1.0)], check=True)
+            with open(base_file, "rb") as f:
+                base_sections = read_sections(f.read())
+        else:
+            base_file = None
+            base_sections = []
         if args.chunk:
             os.makedirs(args.out, exist_ok=True)
         jobs = [(args, y0, y1, exe, base_file, base_sections) for y0, y1 in ranges]

@@ -73,8 +73,12 @@ series alone and degrade gradually (Pluto has no data there).
   ~1 mas of IAU 2000A near J2000, ~3 mas at 1850/2140 and ~30 mas at
   1550/2650 (IAU 1980 was off by up to 18 mas over 1850–2140).
 * **Apparent place.**  Iterated light-time, relativistic light deflection
-  by the Sun (finite-distance form: up to ~1.7" for a body behind the Sun,
-  ~0 for one in front of it), first-order annual aberration and nutation.
+  by the Sun (finite-distance form: up to ~1.7" at the solar limb for a body
+  behind the Sun, ~0 for one in front of it; inside the unobservable solar disc
+  deflection is smoothly faded to zero at the centre, keeping positions
+  continuous while differing from Swiss Ephemeris by up to ~4" inside the disc
+  with a small ~10"/day speed step at the limb), first-order annual aberration
+  and nutation.
   The Moon uses light-time without the annual-aberration term (the two
   cancel to first order for a body moving with the Earth).
   `eph_tdb_minus_tt()` is provided for callers that want the TDB timescale
@@ -82,11 +86,12 @@ series alone and degrade gradually (Pluto has no data there).
 
 ## Performance
 
-Each position evaluates the body's series in a single pass with analytical
-first and second derivatives (position, velocity and acceleration
-together); light-time uses that expansion instead of re-evaluating, speeds
-come from the same velocities, and the Earth, Moon, frame rotations and
-nutation are cached per date and thread.  A full chart (14 bodies with
-speeds, Asc/MC, houses) takes, on one core of a modern desktop/laptop CPU,
-~0.20 ms with the full series, ~0.10 ms with the 0.1″ file, ~0.05 ms with
-the 1″ file and ~0.04 ms with the DE440 tables.
+With the pure-Chebyshev DE440 tables, each body evaluates a compact Chebyshev
+polynomial directly (no VSOP87/ELP trigonometric series), and the Earth, Moon,
+frame rotations and nutation are cached per date and thread.  With the analytical
+series files, each body's series is evaluated in a single pass with analytical
+first and second derivatives (position, velocity and acceleration together).
+A full chart (14 bodies with speeds, Asc/MC, houses) takes, on one core of a
+modern desktop/laptop CPU, ~0.025 ms with the DE440 tables (~0.42 s for 200,000
+Moon positions in Node WebAssembly), ~0.05 ms with the 1″ file, ~0.10 ms with
+the 0.1″ file, and ~0.20 ms with the full series.
