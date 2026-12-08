@@ -29,7 +29,7 @@ from typing import List, NamedTuple, Optional, Union
 from . import _native as _n
 from ._native import lib as _lib
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 DEG = 180.0 / math.pi
 _RAD = math.pi / 180.0
