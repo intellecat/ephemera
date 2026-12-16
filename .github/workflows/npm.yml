@@ -62,7 +62,13 @@ jobs:
           fi
       - name: Publish to npm
         working-directory: pkg
-        run: npm publish --provenance --access public
+        # A prerelease (1.0.0-rc.1) goes to the "next" dist-tag, never "latest".
+        run: |
+          ver="$(node -p "require('./package.json').version")"
+          case "$ver" in
+            *-*) npm publish --provenance --access public --tag next ;;
+            *)   npm publish --provenance --access public ;;
+          esac
 
   publish-de440:
     if: startsWith(github.ref, 'refs/tags/npm-de440-v')
@@ -90,4 +96,10 @@ jobs:
           fi
       - name: Publish to npm
         working-directory: pkg
-        run: npm publish --provenance --access public
+        # A prerelease (1.0.0-rc.1) goes to the "next" dist-tag, never "latest".
+        run: |
+          ver="$(node -p "require('./package.json').version")"
+          case "$ver" in
+            *-*) npm publish --provenance --access public --tag next ;;
+            *)   npm publish --provenance --access public ;;
+          esac

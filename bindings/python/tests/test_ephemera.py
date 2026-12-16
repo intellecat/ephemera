@@ -116,9 +116,14 @@ def test_nan_input_does_not_crash():
     """A NaN date used to segfault the interpreter (0.6.1 and earlier)."""
     nan = float("nan")
     assert math.isnan(eph.delta_t(nan))
-    assert math.isnan(eph.ut_to_tt(JD, year=nan))
+    assert math.isnan(eph.ut_to_tt(nan))
     eph.position(eph.Body.SUN, nan)  # NaN in, NaN out: must not crash
     y, m, d = eph.calendar_date(nan)
     assert (y, m) == (0, 0) and math.isnan(d)
     assert eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, JD, 0.0, nan) is None
     assert eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, nan, 0.0, 51.5) is None
+
+
+def test_version():
+    assert eph.native_version().startswith("1.0.0")
+    assert eph.__version__.startswith("1.0.0")

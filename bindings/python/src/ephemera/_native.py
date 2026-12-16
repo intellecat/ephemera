@@ -38,16 +38,16 @@ class Observer(Structure):
 class Angles(Structure):
     _fields_ = [(n, c_double) for n in ("ascendant", "mc", "armc", "vertex", "equatorial_ascendant",
                                          "co_ascendant_koch", "co_ascendant_munkasey",
-                                         "polar_ascendant")]
+                                         "polar_ascendant")] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 class Phenomena(Structure):
-    _fields_ = [(n, c_double) for n in ("phase_angle", "phase", "elongation", "diameter", "magnitude")]
+    _fields_ = [(n, c_double) for n in ("phase_angle", "phase", "elongation", "diameter", "magnitude")] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 class Horizontal(Structure):
     _fields_ = [("azimuth", c_double), ("altitude", c_double),
-                ("apparent_altitude", c_double)]
+                ("apparent_altitude", c_double)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 class SolarEclipse(Structure):
@@ -57,12 +57,12 @@ class SolarEclipse(Structure):
                 ("partial_begin", c_double), ("partial_end", c_double),
                 ("central_begin", c_double), ("central_end", c_double),
                 ("center_line_begin", c_double), ("center_line_end", c_double),
-                ("core_diameter_km", c_double)]
+                ("core_diameter_km", c_double)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 class LocalEclipseState(Structure):
     _fields_ = [("type", c_int), ("magnitude", c_double), ("obscuration", c_double),
-                ("altitude", c_double), ("azimuth", c_double)]
+                ("altitude", c_double), ("azimuth", c_double)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 class LocalSolarEclipse(Structure):
@@ -72,7 +72,7 @@ class LocalSolarEclipse(Structure):
                 ("magnitude", c_double), ("obscuration", c_double), ("altitude", c_double),
                 ("saros", c_int), ("saros_member", c_int),
                 ("azimuth", c_double), ("sunrise", c_double), ("sunset", c_double),
-                ("partial_visible", c_int), ("max_visible", c_int)]
+                ("partial_visible", c_int), ("max_visible", c_int)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 class LunarEclipse(Structure):
@@ -81,13 +81,13 @@ class LunarEclipse(Structure):
                 ("saros", c_int), ("saros_member", c_int),
                 ("penumbral_begin", c_double), ("penumbral_end", c_double),
                 ("partial_begin", c_double), ("partial_end", c_double),
-                ("total_begin", c_double), ("total_end", c_double)]
+                ("total_begin", c_double), ("total_end", c_double)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 class Orbit(Structure):
     _fields_ = [("semi_major_axis", c_double), ("eccentricity", c_double), ("inclination", c_double),
                 ("node", c_double), ("perihelion", c_double),
-                ("heliocentric", Position * 4), ("geocentric", Position * 4)]
+                ("heliocentric", Position * 4), ("geocentric", Position * 4)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
 D = c_double
@@ -98,13 +98,16 @@ PPOS = POINTER(Position)
 POBS = POINTER(Observer)
 
 _SIGNATURES = {
+    # version
+    "eph_version": (c_char_p, []),
+    "eph_version_number": (I, []),
     # time
     "eph_julian_date": (D, [I, I, D]),
     "eph_calendar_date": (None, [D, PI, PI, PD]),
     "eph_delta_t": (D, [D]),
     "eph_tdb_minus_tt": (D, [D]),
-    "eph_ut_to_tt": (D, [D, D]),
-    "eph_tt_to_ut": (D, [D, D]),
+    "eph_ut_to_tt": (D, [D]),
+    "eph_tt_to_ut": (D, [D]),
     "eph_utc_to_jd": (I, [I, I, I, I, I, D, PD, PD]),
     "eph_sidereal_time": (D, [D]),
     "eph_equation_of_time": (I, [D, PD]),
@@ -117,18 +120,18 @@ _SIGNATURES = {
     # horizontal, refraction, rise/set
     "eph_refraction": (D, [D, D, D]),
     "eph_equatorial_to_horizontal": (None, [D, D, D, POBS, PD, PD]),
-    "eph_horizontal_ut": (I, [I, D, D, POBS, D, D, POINTER(Horizontal)]),
+    "eph_horizontal_ut": (I, [I, D, POBS, D, D, POINTER(Horizontal)]),
     "eph_horizontal_tt": (I, [I, D, D, POBS, D, D, POINTER(Horizontal)]),
-    "eph_star_horizontal_ut": (I, [I, D, D, POBS, D, D, POINTER(Horizontal)]),
+    "eph_star_horizontal_ut": (I, [I, D, POBS, D, D, POINTER(Horizontal)]),
     "eph_rise_set_ut": (I, [I, I, D, POBS, I, D, D, D, PD]),
     "eph_star_rise_set_ut": (I, [I, I, D, POBS, I, D, D, D, PD]),
     # positions
     "eph_position_tt": (I, [I, D, PPOS]),
     "eph_position_apparent_tt": (I, [I, D, PPOS]),
-    "eph_position_ut": (I, [I, D, D, PPOS]),
-    "eph_position_apparent_ut": (I, [I, D, D, PPOS]),
+    "eph_position_ut": (I, [I, D, PPOS]),
+    "eph_position_apparent_ut": (I, [I, D, PPOS]),
     "eph_heliocentric_tt": (I, [I, D, PD, PD, PD]),
-    "eph_position_topocentric_ut": (I, [I, D, D, POBS, PPOS]),
+    "eph_position_topocentric_ut": (I, [I, D, POBS, PPOS]),
     "eph_body_name": (c_char_p, [I]),
     # sidereal zodiac and houses
     "eph_ayanamsa": (D, [I, D]),
@@ -142,11 +145,9 @@ _SIGNATURES = {
     # phenomena, eclipses
     "eph_phenomena_tt": (I, [I, D, POINTER(Phenomena)]),
     "eph_solar_eclipse_next": (I, [D, I, POINTER(SolarEclipse)]),
-    "eph_solar_eclipse_where": (I, [D, PD, PD]),
-    "eph_solar_eclipse_where_ex": (I, [D, PD, PD, PD]),
+    "eph_solar_eclipse_where": (I, [D, PD, PD, PD]),
     "eph_solar_eclipse_how": (I, [D, POBS, POINTER(LocalEclipseState)]),
-    "eph_solar_eclipse_local": (I, [D, POBS, I, POINTER(LocalSolarEclipse)]),
-    "eph_solar_eclipse_local_ex": (I, [D, POBS, I, I, POINTER(LocalSolarEclipse)]),
+    "eph_solar_eclipse_local": (I, [D, POBS, I, I, POINTER(LocalSolarEclipse)]),
     "eph_lunar_eclipse_next": (I, [D, I, POINTER(LunarEclipse)]),
     "eph_solar_eclipse_next_ut": (I, [D, I, POINTER(SolarEclipse)]),
     "eph_solar_eclipse_where_ut": (I, [D, PD, PD, PD]),
@@ -178,7 +179,7 @@ _SIGNATURES = {
     "eph_star_name": (c_char_p, [I]),
     "eph_star_designation": (c_char_p, [I]),
     "eph_star_magnitude": (D, [I]),
-    "eph_star_position_apparent_ut": (I, [I, D, D, PPOS]),
+    "eph_star_position_apparent_ut": (I, [I, D, PPOS]),
     # data files
     "eph_load_data": (I, [c_void_p, c_size_t]),
     "eph_load_file": (I, [c_char_p]),

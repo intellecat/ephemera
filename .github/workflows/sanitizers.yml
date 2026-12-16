@@ -1,0 +1,32 @@
+# The C library under sanitizers: the test suite, the hostile-input sweep and
+# a fuzz run of the data loader under AddressSanitizer + UBSan, and the
+# multi-threaded test under ThreadSanitizer (SECURITY.md, STABILITY.md).
+name: Sanitizers
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "include/**", "data/**", "tests/**", "Makefile", ".github/workflows/sanitizers.yml"]
+  pull_request:
+    paths: ["src/**", "include/**", "data/**", "tests/**", "Makefile", ".github/workflows/sanitizers.yml"]
+  schedule:
+    - cron: "17 3 * * 1" # weekly, with a longer fuzz run
+  workflow_dispatch:
+
+jobs:
+  asan-ubsan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test suite, hostile inputs and fuzzing under ASan + UBSan
+        run: make -j4 sanitize FUZZ_RUNS=${{ github.event_name == 'schedule' && 20000 || 400 }}
+
+  tsan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ThreadSanitizer needs less address-space randomisation than the
+      # runner's default (28 bits instead of 32).
+      - run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: Thread test under ThreadSanitizer
+        run: make tsan

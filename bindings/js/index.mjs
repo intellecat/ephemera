@@ -66,6 +66,3 @@ export function createEphemeraSync({ module = '1as', data = [] } = {}) {
   }
   return eph;
 }
-
-/** @deprecated Renamed createEphemera (0.4.0). */
-export const load = createEphemera;

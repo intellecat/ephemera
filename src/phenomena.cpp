@@ -22,7 +22,7 @@ double angle(const eph::Vec3& a, const eph::Vec3& b) {
 /* Mean radii (km): IAU 2015 (Sun: nominal), Moon IAU; the minor bodies
  * from the JPL Small-Body Database (diameter / 2; checked by
  * tools/audit_constants.py). */
-double radius_km(eph_body body) {
+double radius_km(int body) {
     double h, g, radius, q;
     if (eph::is_minor(body) && eph::minor_info(body, h, g, radius, q)) return radius;
     switch (body) {
@@ -61,7 +61,7 @@ double hg_magnitude(double h, double g, double r, double delta, double i) {
  * latitudes over Saturn's ring plane (saturnicentric) or Uranus' equator
  * (planetographic), radians); the Moon after Allen; H, G values from the
  * JPL small-body database. */
-double magnitude(eph_body body, double r, double delta, double i, double lat_sun,
+double magnitude(int body, double r, double delta, double i, double lat_sun,
                  double lat_earth, double year) {
     const double d = 5 * std::log10(r * delta);
     double h, g, radius, q;
@@ -164,10 +164,11 @@ double sub_latitude(double jd_tt, const eph::Vec3& planet, double ra_deg,
 
 extern "C" {
 
-int eph_phenomena_tt(eph_body body, double jd_tt, eph_phenomena* out) {
+int eph_phenomena_tt(int body, double jd_tt, eph_phenomena* out) {
     if (!out || body < 0 || (body >= EPH_MEAN_NODE && !eph::is_minor(body)) ||
         body == EPH_EARTH)
         return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     /* Apparent positions (geometric ones would change the
      * phase angle by ~20-150", the magnitude by <0.001). */
     eph_position b, s;
@@ -204,8 +205,8 @@ int eph_phenomena_tt(eph_body body, double jd_tt, eph_phenomena* out) {
     return 0;
 }
 
-int eph_phenomena_ut(eph_body body, double jd_ut, double year, eph_phenomena* out) {
-    return eph_phenomena_tt(body, eph_ut_to_tt(jd_ut, year), out);
+int eph_phenomena_ut(int body, double jd_ut, eph_phenomena* out) {
+    return eph_phenomena_tt(body, eph_ut_to_tt(jd_ut), out);
 }
 
 }  // extern "C"

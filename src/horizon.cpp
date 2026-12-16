@@ -14,8 +14,6 @@ namespace {
 constexpr double kSunRadiusKm = 695700.0;
 constexpr double kMoonRadiusKm = 1737.4;
 
-double year_of(double jd) { return 2000.0 + (jd - eph::J2000) / 365.25; }
-
 /* Wrap angle to [-pi, +pi). */
 double wrap_pm_pi(double x) {
     return eph::normalize(x + eph::PI) - eph::PI;
@@ -32,7 +30,7 @@ double saemundsson_arcmin(double h_deg, double pressure_hpa, double temp_c) {
     return r > 0.0 ? r : 0.0;
 }
 
-double body_semidiameter(eph_body body, double dist_au) {
+double body_semidiameter(int body, double dist_au) {
     if (dist_au <= 0.0) return 0.0;
     double r_km = 0.0;
     if (body == EPH_SUN) r_km = kSunRadiusKm;
@@ -76,7 +74,7 @@ bool refine_root(F&& f, double a, double fa, double b, double fb, double& out) {
 /* Scan forward from jd_ut for a rise/set/transit event using callback
  * eval_eq(t_ut, ra, dec, dist_au, semidiam). */
 template <typename EvalEq>
-int solve_rise_set(EvalEq&& eval_eq, eph_rise_event event, double jd_ut,
+int solve_rise_set(EvalEq&& eval_eq, int event, double jd_ut,
                    const eph_observer* observer, int flags, double horizon_alt,
                    double pressure_hpa, double temp_c, double span_days,
                    double* jd_out) {
@@ -191,10 +189,11 @@ void eph_equatorial_to_horizontal(double ra, double dec, double jd_ut,
     }
 }
 
-int eph_horizontal_tt(eph_body body, double jd_tt, double jd_ut,
+int eph_horizontal_tt(int body, double jd_tt, double jd_ut,
                       const eph_observer* observer, double pressure_hpa,
                       double temp_c, eph_horizontal* out) {
     if (!observer || !out) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     double ra, dec, dist;
     if (!eph::topocentric_equatorial_nospeed(body, jd_tt, jd_ut,
                                              observer->longitude,
@@ -209,18 +208,19 @@ int eph_horizontal_tt(eph_body body, double jd_tt, double jd_ut,
     return 0;
 }
 
-int eph_horizontal_ut(eph_body body, double jd_ut, double year,
+int eph_horizontal_ut(int body, double jd_ut,
                       const eph_observer* observer, double pressure_hpa,
                       double temp_c, eph_horizontal* out) {
-    return eph_horizontal_tt(body, eph_ut_to_tt(jd_ut, year), jd_ut, observer,
+    return eph_horizontal_tt(body, eph_ut_to_tt(jd_ut), jd_ut, observer,
                              pressure_hpa, temp_c, out);
 }
 
-int eph_star_horizontal_ut(int star_index, double jd_ut, double year,
+int eph_star_horizontal_ut(int star_index, double jd_ut,
                            const eph_observer* observer, double pressure_hpa,
                            double temp_c, eph_horizontal* out) {
     if (!observer || !out) return -1;
-    const double jd_tt = eph_ut_to_tt(jd_ut, year);
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
+    const double jd_tt = eph_ut_to_tt(jd_ut);
     eph_position pos;
     if (eph_star_position_apparent_tt(star_index, jd_tt, &pos) != 0) return -1;
     double ra, dec;
@@ -232,13 +232,13 @@ int eph_star_horizontal_ut(int star_index, double jd_ut, double year,
     return 0;
 }
 
-int eph_rise_set_ut(eph_body body, eph_rise_event event, double jd_ut,
+int eph_rise_set_ut(int body, int event, double jd_ut,
                     const eph_observer* observer, int flags,
                     double horizon_alt, double pressure_hpa, double temp_c,
                     double* jd_out) {
     auto eval = [&](double t_ut, double& ra, double& dec, double& dist,
                     double& sd) -> bool {
-        const double t_tt = eph_ut_to_tt(t_ut, year_of(t_ut));
+        const double t_tt = eph_ut_to_tt(t_ut);
         if (!eph::topocentric_equatorial_nospeed(body, t_tt, t_ut,
                                                  observer->longitude,
                                                  observer->latitude,
@@ -253,13 +253,13 @@ int eph_rise_set_ut(eph_body body, eph_rise_event event, double jd_ut,
                           pressure_hpa, temp_c, span, jd_out);
 }
 
-int eph_star_rise_set_ut(int star_index, eph_rise_event event, double jd_ut,
+int eph_star_rise_set_ut(int star_index, int event, double jd_ut,
                          const eph_observer* observer, int flags,
                          double horizon_alt, double pressure_hpa, double temp_c,
                          double* jd_out) {
     /* A star's apparent RA/Dec changes by < 0.05" over a day: compute once at
      * the midpoint of the search window. */
-    const double jd_tt = eph_ut_to_tt(jd_ut + 0.5, year_of(jd_ut + 0.5));
+    const double jd_tt = eph_ut_to_tt(jd_ut + 0.5);
     eph_position pos;
     if (eph_star_position_apparent_tt(star_index, jd_tt, &pos) != 0) return -1;
     double s_ra, s_dec;

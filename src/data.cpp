@@ -520,16 +520,21 @@ extern "C" void eph_unload_data(void) {
     rebuild();
 }
 
-extern "C" int eph_load_compressed(const char* path) {
-    return eph_load_file(path);
-}
+namespace eph {
+bool tables_loaded() { return g_data.ntables > 0; }
+}  // namespace eph
 
-extern "C" void eph_unload_compressed(void) {
-    for (int i = g_nfiles - 1; i >= 0; --i)
-        if (g_files[i].has_table) remove_file(i);
-    rebuild();
-}
-
-extern "C" int eph_compressed_available(void) {
-    return g_data.ntables > 0 ? 1 : 0;
-}
+/* The result structs' reserved tails must end them exactly, so that fields
+ * added in 1.x fit without changing the sizes. */
+#include <cstddef>
+#define EPH_RESERVED_ENDS(T) \
+    static_assert(offsetof(T, reserved) + sizeof(((T*)nullptr)->reserved) == sizeof(T), \
+                  #T " must end with its reserved tail")
+EPH_RESERVED_ENDS(eph_horizontal);
+EPH_RESERVED_ENDS(eph_angles);
+EPH_RESERVED_ENDS(eph_phenomena);
+EPH_RESERVED_ENDS(eph_solar_eclipse);
+EPH_RESERVED_ENDS(eph_local_eclipse_state);
+EPH_RESERVED_ENDS(eph_local_solar_eclipse);
+EPH_RESERVED_ENDS(eph_lunar_eclipse);
+EPH_RESERVED_ENDS(eph_orbit);

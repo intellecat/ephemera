@@ -381,9 +381,9 @@ int eph_star_position_apparent_tt(int index, double jd_tt, eph_position* out) {
     return (get_star(index, sr) && eval_star(sr, jd_tt, true, true, true, out)) ? 0 : -1;
 }
 
-int eph_star_position_apparent_ut(int index, double jd_ut, double year,
+int eph_star_position_apparent_ut(int index, double jd_ut,
                                   eph_position* out) {
-    return eph_star_position_apparent_tt(index, eph_ut_to_tt(jd_ut, year), out);
+    return eph_star_position_apparent_tt(index, eph_ut_to_tt(jd_ut), out);
 }
 
 }  // extern "C"
@@ -403,7 +403,7 @@ const char* eph_star_designation(int) { return nullptr; }
 double eph_star_magnitude(int) { return std::nan(""); }
 int eph_star_position_tt(int, double, eph_position*) { return -1; }
 int eph_star_position_apparent_tt(int, double, eph_position*) { return -1; }
-int eph_star_position_apparent_ut(int, double, double, eph_position*) { return -1; }
+int eph_star_position_apparent_ut(int, double, eph_position*) { return -1; }
 
 }  // extern "C"
 

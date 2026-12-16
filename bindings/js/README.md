@@ -5,7 +5,7 @@
 **A pocket-sized, MIT-licensed ephemeris for astrology and astronomy.**
 JPL-grade planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and
 1,000+ asteroids, in a 50 KB WebAssembly core with no dependencies. It
-works in Node 18+, browsers and bundlers.
+works in Node 20.16+, browsers and bundlers.
 
 - **Tiny:** 50 KB core plus 83 KB of planetary data, built in by default.
 - **Accurate:** within 0.6″ of NASA JPL's DE440 over 1550–2650, or 0.03″
@@ -25,7 +25,7 @@ const eph = await createEphemera();                 // 1" data built in
 const jd = eph.julianDate(2026, 1, 1.5);           // UT
 const moon = eph.position(Body.Moon, jd);          // degrees, AU, per day
 const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus);
-const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd, 2026));
+const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));
 ```
 
 Angles are in degrees and times are Julian days, UT or TT as each method's

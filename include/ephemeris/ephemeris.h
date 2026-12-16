@@ -17,6 +17,8 @@
  *   - Time arguments are Julian dates.  Functions suffixed _tt take
  *     Terrestrial Time; functions suffixed _ut take Universal Time and
  *     apply the Delta-T correction internally.
+ *   - Result structs end in `reserved`, zero-filled: later 1.x releases may
+ *     add fields there, so offsets and sizes never change within 1.x.
  *   - All time in this library is astronomical (no calendars), so the
  *     Julian date you pass for a calendar instant should be the JD of the
  *     UT or TT instant you mean.
@@ -25,6 +27,16 @@
 #define EPHEMERIS_H
 
 #include <stddef.h>
+
+/* Library version (semantic versioning).  eph_version() and
+ * eph_version_number() give the version of the library actually linked, to
+ * compare with these, the version of this header. */
+#define EPH_VERSION_MAJOR 1
+#define EPH_VERSION_MINOR 0
+#define EPH_VERSION_PATCH 0
+#define EPH_VERSION_STRING "1.0.0-rc.1"
+#define EPH_VERSION_NUMBER \
+    (EPH_VERSION_MAJOR * 10000 + EPH_VERSION_MINOR * 100 + EPH_VERSION_PATCH)
 
 #ifdef __cplusplus
 extern "C" {
@@ -78,6 +90,11 @@ typedef struct {
     double distance_speed; /* d(distance)/dt, AU/day                          */
 } eph_position;
 
+/* The linked library's version: "1.0.0-rc.1", and 10000 * major + 100 *
+ * minor + patch. */
+const char* eph_version(void);
+int eph_version_number(void);
+
 /* ---- time ---------------------------------------------------------- */
 
 /* Julian date from a Gregorian (or Julian before 1582-10-15) calendar date.
@@ -97,10 +114,10 @@ double eph_delta_t(double year);
  * Dynamical theories such as VSOP87/ELP2000 are functions of TDB. */
 double eph_tdb_minus_tt(double jd_tt);
 
-/* Convert between Universal Time and Terrestrial Time.  The argument is a
- * calendar year with fraction (used only to evaluate Delta-T). */
-double eph_ut_to_tt(double jd_ut, double year);
-double eph_tt_to_ut(double jd_tt, double year);
+/* Convert between Universal Time and Terrestrial Time (Delta-T taken at the
+ * date itself).  Every _ut function in this header converts the same way. */
+double eph_ut_to_tt(double jd_ut);
+double eph_tt_to_ut(double jd_tt);
 
 /* Civil UTC to TT and UT1 Julian dates.  From 1972 TT is exact (leap
  * second table; TT = TAI + 32.184 s) and UT1 comes from Delta-T (within
@@ -146,18 +163,18 @@ void eph_ecliptic_to_equatorial_speed(double lon, double lat,
 
 /* Geometric geocentric position (no light-time, aberration or nutation),
  * mean ecliptic and equinox of date. */
-int eph_position_tt(eph_body body, double jd_tt, eph_position* out);
+int eph_position_tt(int body, double jd_tt, eph_position* out);
 
 /* Apparent geocentric position: light-time + annual aberration + nutation. */
-int eph_position_apparent_tt(eph_body body, double jd_tt, eph_position* out);
+int eph_position_apparent_tt(int body, double jd_tt, eph_position* out);
 
-/* UT wrappers.  `year` is the (fractional) calendar year for Delta-T. */
-int eph_position_ut(eph_body body, double jd_ut, double year, eph_position* out);
-int eph_position_apparent_ut(eph_body body, double jd_ut, double year,
+/* UT wrappers. */
+int eph_position_ut(int body, double jd_ut, eph_position* out);
+int eph_position_apparent_ut(int body, double jd_ut,
                              eph_position* out);
 
 /* Heliocentric ecliptic-of-date position.  Fails for Sun and Moon. */
-int eph_heliocentric_tt(eph_body body, double jd_tt,
+int eph_heliocentric_tt(int body, double jd_tt,
                         double* lon, double* lat, double* distance);
 
 /* ---- topocentric (observer) positions ------------------------------- */
@@ -169,15 +186,14 @@ typedef struct {
 } eph_observer;
 
 /* Apparent topocentric position (geocentric apparent place with diurnal
- * parallax applied).  The UT is needed for the sidereal time; `year` is
- * the fractional calendar year for Delta-T.  Atmospheric refraction is not
+ * parallax applied).  The UT is needed for the sidereal time.  Atmospheric refraction is not
  * applied (it affects altitude, not the ecliptic longitude used in charts). */
-int eph_position_topocentric_ut(eph_body body, double jd_ut, double year,
+int eph_position_topocentric_ut(int body, double jd_ut,
                                 const eph_observer* observer,
                                 eph_position* out);
 
 /* As above with an explicit TT for the ephemeris and UT for sidereal time. */
-int eph_position_topocentric_tt(eph_body body, double jd_tt, double jd_ut,
+int eph_position_topocentric_tt(int body, double jd_tt, double jd_ut,
                                 const eph_observer* observer,
                                 eph_position* out);
 
@@ -199,19 +215,20 @@ typedef struct {
     double azimuth;           /* radians, clockwise from north [0, 2pi) */
     double altitude;          /* true (airless) topocentric altitude, rad */
     double apparent_altitude; /* refracted altitude, radians             */
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_horizontal;
 
 /* Horizontal coordinates of a body (with diurnal parallax and refraction).
  * pressure_hpa <= 0 uses 1013.25 hPa.  Returns 0, or -1 without data. */
-int eph_horizontal_ut(eph_body body, double jd_ut, double year,
+int eph_horizontal_ut(int body, double jd_ut,
                       const eph_observer* observer,
                       double pressure_hpa, double temp_c,
                       eph_horizontal* out);
-int eph_horizontal_tt(eph_body body, double jd_tt, double jd_ut,
+int eph_horizontal_tt(int body, double jd_tt, double jd_ut,
                       const eph_observer* observer,
                       double pressure_hpa, double temp_c,
                       eph_horizontal* out);
-int eph_star_horizontal_ut(int star_index, double jd_ut, double year,
+int eph_star_horizontal_ut(int star_index, double jd_ut,
                            const eph_observer* observer,
                            double pressure_hpa, double temp_c,
                            eph_horizontal* out);
@@ -239,11 +256,11 @@ enum {
  * Returns 0 on success (writing UT Julian day to *jd_out), 1 if the event
  * does not occur in the search window (e.g. circumpolar or never rises),
  * or -1 on bad arguments (including a NaN date or observer) or missing data. */
-int eph_rise_set_ut(eph_body body, eph_rise_event event, double jd_ut,
+int eph_rise_set_ut(int body, int event, double jd_ut,
                     const eph_observer* observer, int flags,
                     double horizon_alt, double pressure_hpa, double temp_c,
                     double* jd_out);
-int eph_star_rise_set_ut(int star_index, eph_rise_event event, double jd_ut,
+int eph_star_rise_set_ut(int star_index, int event, double jd_ut,
                          const eph_observer* observer, int flags,
                          double horizon_alt, double pressure_hpa,
                          double temp_c, double* jd_out);
@@ -302,10 +319,10 @@ typedef enum {
  * defining value carried by the IAU-2006 general precession.  The star-based
  * systems put a star at a fixed sidereal longitude (its apparent position
  * without nutation); they return NaN without the star and Earth data. */
-double eph_ayanamsa(eph_ayanamsa_system system, double jd_tt);
+double eph_ayanamsa(int system, double jd_tt);
 
 /* Display name of a system ("Lahiri", ...), or NULL. */
-const char* eph_ayanamsa_name(eph_ayanamsa_system system);
+const char* eph_ayanamsa_name(int system);
 
 /* A user-defined ayanamsa: value_t0 (radians) at jd_t0, carried by the
  * general precession to jd_tt. */
@@ -341,7 +358,7 @@ typedef enum {
  * Koch and Alcabitius near the poles, when a needed point never rises or
  * sets): the cusps are then Porphyry's.  Needs no data file. */
 int eph_houses(double jd_ut, const eph_observer* observer,
-               eph_house_system system, double cusps[12]);
+               int system, double cusps[12]);
 
 /* The chart's angles and sensitive points (ecliptic longitudes, radians,
  * except armc).  Needs no data file. */
@@ -354,6 +371,7 @@ typedef struct {
     double co_ascendant_koch;     /* W. Koch                                   */
     double co_ascendant_munkasey; /* M. Munkasey                               */
     double polar_ascendant;       /* M. Munkasey                               */
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_angles;
 
 int eph_house_angles(double jd_ut, const eph_observer* observer,
@@ -365,7 +383,7 @@ int eph_house_angles(double jd_ut, const eph_observer* observer,
  * some systems; this uses the longitude only.) */
 double eph_house_position(const double cusps[12], double longitude);
 
-const char* eph_body_name(eph_body body);
+const char* eph_body_name(int body);
 
 /* ---- phenomena ------------------------------------------------------- */
 
@@ -376,12 +394,13 @@ typedef struct {
     double diameter;    /* apparent diameter, radians (mean radius)           */
     double magnitude;   /* visual magnitude (Mallama & Hilton 2018 for the
                            planets, H-G system for the minor bodies)         */
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_phenomena;
 
 /* Apparent phenomena of the Sun, Moon, planets, Pluto and minor bodies
  * (not the lunar points).  Returns -1 without the needed data. */
-int eph_phenomena_tt(eph_body body, double jd_tt, eph_phenomena* out);
-int eph_phenomena_ut(eph_body body, double jd_ut, double year, eph_phenomena* out);
+int eph_phenomena_tt(int body, double jd_tt, eph_phenomena* out);
+int eph_phenomena_ut(int body, double jd_ut, eph_phenomena* out);
 
 /* ---- eclipses -------------------------------------------------------- *
  * From the apparent Sun and Moon (any data file with them).  Times are TT
@@ -415,6 +434,7 @@ typedef struct {
     double central_begin, central_end;          /* umbra/antumbra on Earth */
     double center_line_begin, center_line_end;  /* axis on the Earth       */
     double core_diameter_km;   /* core shadow diameter at max (km; 0 if non-central) */
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_solar_eclipse;
 
 typedef struct {
@@ -423,6 +443,7 @@ typedef struct {
     double obscuration; /* fraction of the Sun's disc area covered         */
     double altitude;    /* true Sun altitude, radians                      */
     double azimuth;     /* Sun azimuth clockwise from north, radians       */
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_local_eclipse_state;
 
 /* Local solar eclipse circumstances.  `maximum`, `magnitude`, `obscuration`,
@@ -442,6 +463,7 @@ typedef struct {
     double sunset;      /* sunset between C1 and C4, or 0                  */
     int partial_visible;/* 1 if any phase is above the horizon, else 0     */
     int max_visible;    /* 1 if maximum is above the horizon, else 0       */
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_local_solar_eclipse;
 
 typedef struct {
@@ -454,28 +476,25 @@ typedef struct {
     double penumbral_begin, penumbral_end;
     double partial_begin, partial_end;
     double total_begin, total_end;
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_lunar_eclipse;
 
 /* The next/previous solar eclipse anywhere on the Earth. */
 int eph_solar_eclipse_next(double jd_tt, int direction, eph_solar_eclipse* out);
-/* Where the shadow axis meets the Earth at jd_tt: 0, or 1 if it misses. */
-int eph_solar_eclipse_where(double jd_tt, double* latitude, double* longitude);
-/* As above, also writing core shadow diameter (km) at the axis point to
- * *width_km (if non-NULL). */
-int eph_solar_eclipse_where_ex(double jd_tt, double* latitude, double* longitude,
-                               double* width_km);
+/* Where the shadow axis meets the Earth at jd_tt: 0, or 1 if it misses.
+ * Also writes the core shadow's diameter (km) there to *width_km unless it
+ * is NULL. */
+int eph_solar_eclipse_where(double jd_tt, double* latitude, double* longitude,
+                            double* width_km);
 /* The eclipse as seen from a place at jd_tt. */
 int eph_solar_eclipse_how(double jd_tt, const eph_observer* observer,
                           eph_local_eclipse_state* out);
-/* The next/previous solar eclipse visible from a place (skips eclipses wholly
- * below the horizon by default; see eph_solar_eclipse_local_ex). */
+/* The next/previous solar eclipse seen from a place.  flags:
+ * EPH_ECLIPSE_VISIBLE_ONLY (0) skips eclipses wholly below the horizon;
+ * EPH_ECLIPSE_INCLUDE_BELOW_HORIZON returns them too. */
 int eph_solar_eclipse_local(double jd_tt, const eph_observer* observer,
-                            int direction, eph_local_solar_eclipse* out);
-/* Local solar eclipse search with flags (EPH_ECLIPSE_VISIBLE_ONLY or
- * EPH_ECLIPSE_INCLUDE_BELOW_HORIZON). */
-int eph_solar_eclipse_local_ex(double jd_tt, const eph_observer* observer,
-                               int direction, int flags,
-                               eph_local_solar_eclipse* out);
+                            int direction, int flags,
+                            eph_local_solar_eclipse* out);
 /* The next/previous lunar eclipse (penumbral ones included). */
 int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out);
 
@@ -500,13 +519,13 @@ int eph_lunar_eclipse_next_ut(double jd_ut, int direction, eph_lunar_eclipse* ou
  * (radians): returns (Sun: solar return), ingresses, transits to a point.
  * Returns 0.  Retrograde loops are followed (the first crossing is found);
  * a target the body only touches at a station is not a crossing. */
-int eph_longitude_crossing(eph_body body, double longitude, double jd_tt,
+int eph_longitude_crossing(int body, double longitude, double jd_tt,
                            int direction, double max_days, double* jd_out);
-int eph_longitude_crossing_ut(eph_body body, double longitude, double jd_ut,
+int eph_longitude_crossing_ut(int body, double longitude, double jd_ut,
                               int direction, double max_days, double* jd_out);
 
 /* The same for the heliocentric longitude (planets, Pluto, asteroids). */
-int eph_heliocentric_crossing(eph_body body, double longitude, double jd_tt,
+int eph_heliocentric_crossing(int body, double longitude, double jd_tt,
                               int direction, double max_days, double* jd_out);
 
 /* Sidereal versions: when the longitude minus the ayanamsa *at that moment*
@@ -514,16 +533,16 @@ int eph_heliocentric_crossing(eph_body body, double longitude, double jd_tt,
  * with the precession, ~50"/year).  `system` is an eph_ayanamsa_system;
  * the _custom forms take a user-defined ayanamsa as eph_ayanamsa_custom
  * (value_t0 at jd_t0).  Times are TT. */
-int eph_longitude_crossing_sidereal(eph_body body, double longitude,
-                                    eph_ayanamsa_system system, double jd_tt,
+int eph_longitude_crossing_sidereal(int body, double longitude,
+                                    int system, double jd_tt,
                                     int direction, double max_days, double* jd_out);
-int eph_longitude_crossing_sidereal_custom(eph_body body, double longitude,
+int eph_longitude_crossing_sidereal_custom(int body, double longitude,
                                            double jd_t0, double value_t0, double jd_tt,
                                            int direction, double max_days, double* jd_out);
-int eph_heliocentric_crossing_sidereal(eph_body body, double longitude,
-                                       eph_ayanamsa_system system, double jd_tt,
+int eph_heliocentric_crossing_sidereal(int body, double longitude,
+                                       int system, double jd_tt,
                                        int direction, double max_days, double* jd_out);
-int eph_heliocentric_crossing_sidereal_custom(eph_body body, double longitude,
+int eph_heliocentric_crossing_sidereal_custom(int body, double longitude,
                                               double jd_t0, double value_t0, double jd_tt,
                                               int direction, double max_days,
                                               double* jd_out);
@@ -531,12 +550,12 @@ int eph_heliocentric_crossing_sidereal_custom(eph_body body, double longitude,
 /* When the body crosses the ecliptic (latitude 0), e.g. the Moon at its
  * node.  Returns 1 at the ascending node, 2 at the descending node; the
  * longitude there is stored if `longitude` is not NULL. */
-int eph_node_crossing(eph_body body, double jd_tt, int direction,
+int eph_node_crossing(int body, double jd_tt, int direction,
                       double max_days, double* jd_out, double* longitude);
 
 /* When the body's longitude speed changes sign.  Returns 1 if it turns
  * retrograde, 2 if it turns direct. */
-int eph_station(eph_body body, double jd_tt, int direction, double max_days,
+int eph_station(int body, double jd_tt, int direction, double max_days,
                 double* jd_out);
 
 /* ---- minor planets ------------------------------------------------------ *
@@ -580,11 +599,12 @@ typedef struct {
     double perihelion;        /* longitude of perihelion (node + argument) */
     eph_position heliocentric[4]; /* indexed by EPH_ASCENDING_NODE ...   */
     eph_position geocentric[4];
+    double reserved[8];  /* zero; room for fields added in 1.x */
 } eph_orbit;
 
 /* Returns 0, or -1 for an unsupported body/method or without the data. */
-int eph_orbit_tt(eph_body body, double jd_tt, eph_orbit_method method, eph_orbit* out);
-int eph_orbit_ut(eph_body body, double jd_ut, double year, eph_orbit_method method,
+int eph_orbit_tt(int body, double jd_tt, int method, eph_orbit* out);
+int eph_orbit_ut(int body, double jd_ut, int method,
                  eph_orbit* out);
 
 /* ---- utilities -------------------------------------------------------- */
@@ -618,7 +638,7 @@ double eph_star_magnitude(int index);        /* V                        */
  * and nutation).  Distance in AU (0 without a parallax). */
 int eph_star_position_tt(int index, double jd_tt, eph_position* out);
 int eph_star_position_apparent_tt(int index, double jd_tt, eph_position* out);
-int eph_star_position_apparent_ut(int index, double jd_ut, double year,
+int eph_star_position_apparent_ut(int index, double jd_ut,
                                   eph_position* out);
 
 /* ---- data files ------------------------------------------------------ *
@@ -653,12 +673,6 @@ int eph_load_embedded(void);
 /* Unload all data files. */
 void eph_unload_data(void);
 
-/* Earlier names: eph_load_compressed loads any data file,
- * eph_unload_compressed unloads the files holding a residual table, and
- * eph_compressed_available tells whether a residual table is loaded. */
-int eph_load_compressed(const char* path);
-void eph_unload_compressed(void);
-int eph_compressed_available(void);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
     {
         double ut, tt;
         eph_longitude_crossing_ut(EPH_SUN, 0.0, 2460000.5, 1, 400, &ut);
-        eph_longitude_crossing(EPH_SUN, 0.0, eph_ut_to_tt(2460000.5, 2023.2), 1, 400, &tt);
+        eph_longitude_crossing(EPH_SUN, 0.0, eph_ut_to_tt(2460000.5), 1, 400, &tt);
         check(std::fabs((tt - ut) * 86400.0 - eph_delta_t(2024.2)) < 0.5, "UT crossing");
     }
 
@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
      * UT): at the result, the longitude minus the ayanamsa then equals the
      * natal sidereal longitude. */
     {
-        const double natal = eph_ut_to_tt(eph_julian_date(1990, 6, 15.0 + 18.5 / 24), 1990.45);
+        const double natal = eph_ut_to_tt(eph_julian_date(1990, 6, 15.0 + 18.5 / 24));
         double worst = 0.0;
         const struct {
             eph_body body;

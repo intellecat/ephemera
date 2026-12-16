@@ -13,7 +13,7 @@ bool planet_heliocentric(int planet, double jd, Vec3& out) {
     return true;
 }
 
-bool body_heliocentric(eph_body body, double jd, Vec3& out, double anchor) {
+bool body_heliocentric(int body, double jd, Vec3& out, double anchor) {
     if (body == EPH_PLUTO) {
         double l, b, r;
         if (!pluto_heliocentric_j2000(jd, anchor, l, b, r)) return false;
@@ -53,7 +53,7 @@ double angle_diff(double a, double b) { return normalize(a - b + PI) - PI; }
 
 /* Analytical state (position, velocity, acceleration) in IAU-1976 ecliptic
  * of date from the series/Chebyshev fits. */
-bool source_state(eph_body body, double jd, State& s) {
+bool source_state(int body, double jd, State& s) {
     if (body == EPH_SUN) {
         s = {{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}};
         return true;
@@ -82,7 +82,7 @@ bool source_state(eph_body body, double jd, State& s) {
 }
 
 /* Analytical state of the truncated base series under a DE440 table. */
-bool base_state(eph_body body, double jd, State& s) {
+bool base_state(int body, double jd, State& s) {
     if (body == EPH_MOON) {
         State j;
         if (!elp_base_j2000_state(jd, j)) return false;
@@ -95,7 +95,7 @@ bool base_state(eph_body body, double jd, State& s) {
 /* Moon/Earth mass ratio + 1 (DE440). */
 constexpr double kEarthMoonRatio1 = 82.3005682214972154;
 
-bool state(eph_body body, double jd, bool table, State& s);
+bool state(int body, double jd, bool table, State& s);
 
 /* The Earth and the Moon are needed for every body at the same instant;
  * keep the last ones (per thread, keyed on the loaded data). */
@@ -107,7 +107,7 @@ struct Cache {
 };
 thread_local Cache g_earth, g_moon;
 
-bool cached_state(eph_body body, double jd, bool table, State& s) {
+bool cached_state(int body, double jd, bool table, State& s) {
     Cache& c = (body == EPH_EARTH) ? g_earth : g_moon;
     const int gen = data_generation();
     if (c.jd == jd && c.generation == gen && c.table == table) {
@@ -122,7 +122,7 @@ bool cached_state(eph_body body, double jd, bool table, State& s) {
     return true;
 }
 
-bool state(eph_body body, double jd, bool table, State& s) {
+bool state(int body, double jd, bool table, State& s) {
     if (table && body != EPH_SUN) {
         bool has_base;
         Vec3 p, v, a;
@@ -158,7 +158,7 @@ constexpr double kPrecessionRate = 5029.0966 * ARCSEC / DAYS_PER_CENTURY;
 
 /* Geometric geocentric position and velocity, optionally retarded for
  * light-time.  The Moon's source is already geocentric. */
-void geocentric(eph_body body, const State& b, const State& e,
+void geocentric(int body, const State& b, const State& e,
                 bool light_time, Vec3& g, Vec3& gv) {
     const bool geo = (body == EPH_MOON);
     const Vec3 e0 = geo ? Vec3{0.0, 0.0, 0.0} : e.p;
@@ -190,7 +190,7 @@ void geocentric(eph_body body, const State& b, const State& e,
 enum class Kind { Geometric, Apparent };
 
 /* Unit apparent/geometric direction in the IAU-1976 ecliptic of date. */
-Vec3 reduce_vec(eph_body body, bool apparent, const Vec3& g, const Vec3& e,
+Vec3 reduce_vec(int body, bool apparent, const Vec3& g, const Vec3& e,
                 const Vec3& ev) {
     const double gm_dist = length(g);
     Vec3 u = (gm_dist > 0.0) ? scale(g, 1.0 / gm_dist) : g;
@@ -211,7 +211,7 @@ Vec3 reduce_vec(eph_body body, bool apparent, const Vec3& g, const Vec3& e,
 }
 
 /* Geocentric vector -> ecliptic longitude/latitude of date (IAU-2006). */
-void reduce(eph_body body, double jd, bool apparent, const Vec3& g,
+void reduce(int body, double jd, bool apparent, const Vec3& g,
             const Vec3& e, const Vec3& ev, double& lon, double& lat) {
     const Vec3 u = reduce_vec(body, apparent, g, e, ev);
     double r;
@@ -245,12 +245,12 @@ void direction(const Vec3& u, const Vec3& ud, eph_position* out) {
  * date; apparent positions add nutation.
  */
 bool moon_osculating_state(double jd, State& s) {
-    const bool table = eph_compressed_available() && compressed_covers(jd);
+    const bool table = tables_loaded() && compressed_covers(jd);
     if (cached_state(EPH_MOON, jd, table, s)) return true;
     return table && cached_state(EPH_MOON, jd, false, s);
 }
 
-bool lunar_point(eph_body body, double jd, bool apparent, bool need_speeds,
+bool lunar_point(int body, double jd, bool apparent, bool need_speeds,
                  eph_position* out) {
     const double T = (jd - J2000) / DAYS_PER_CENTURY;
     if (body == EPH_MEAN_NODE || body == EPH_MEAN_LILITH) {
@@ -325,7 +325,7 @@ bool lunar_point(eph_body body, double jd, bool apparent, bool need_speeds,
     return true;
 }
 
-bool compute(eph_body body, double jd_tt, Kind kind, bool need_speeds,
+bool compute(int body, double jd_tt, Kind kind, bool need_speeds,
              eph_position* out) {
     if (body < 0 || (body >= EPH_BODY_COUNT && !is_minor(body)) ||
         body == EPH_EARTH)
@@ -355,7 +355,7 @@ bool compute(eph_body body, double jd_tt, Kind kind, bool need_speeds,
     const bool apparent = (kind == Kind::Apparent);
     const bool light_time = apparent && body != EPH_SUN;
 
-    const bool table = eph_compressed_available() && compressed_covers(jd_tt);
+    const bool table = tables_loaded() && compressed_covers(jd_tt);
     State e, b;
     if (!cached_state(EPH_EARTH, jd_tt, table, e) &&
         !(table && cached_state(EPH_EARTH, jd_tt, false, e)))
@@ -455,7 +455,7 @@ void topocentric_from_geocentric(double glon, double glat, double gdist,
 }  // namespace
 
 bool earth_heliocentric_full_state(double jd_tt, State& e) {
-    const bool table = eph_compressed_available() && compressed_covers(jd_tt);
+    const bool table = tables_loaded() && compressed_covers(jd_tt);
     return cached_state(EPH_EARTH, jd_tt, table, e) ||
            (table && cached_state(EPH_EARTH, jd_tt, false, e));
 }
@@ -517,7 +517,7 @@ Vec3 ecliptic_j2000_to_date(double jd_tt, const Vec3& v) {
 bool position_apparent_nospeed_tt(int body, double jd_tt, double& lon,
                                   double& lat, double& dist) {
     eph_position p;
-    if (!compute(static_cast<eph_body>(body), jd_tt, Kind::Apparent, false, &p))
+    if (!compute(static_cast<int>(body), jd_tt, Kind::Apparent, false, &p))
         return false;
     lon = p.longitude;
     lat = p.latitude;
@@ -528,7 +528,7 @@ bool position_apparent_nospeed_tt(int body, double jd_tt, double& lon,
 bool position_geometric_nospeed_tt(int body, double jd_tt, double& lon,
                                    double& lat, double& dist) {
     eph_position p;
-    if (!compute(static_cast<eph_body>(body), jd_tt, Kind::Geometric, false, &p))
+    if (!compute(static_cast<int>(body), jd_tt, Kind::Geometric, false, &p))
         return false;
     lon = p.longitude;
     lat = p.latitude;
@@ -563,27 +563,27 @@ bool topocentric_equatorial_nospeed(int body, double jd_tt, double jd_ut,
 
 extern "C" {
 
-int eph_position_tt(eph_body body, double jd_tt, eph_position* out) {
+int eph_position_tt(int body, double jd_tt, eph_position* out) {
     if (!out) return -1;
     return compute(body, jd_tt, Kind::Geometric, true, out) ? 0 : -1;
 }
 
-int eph_position_apparent_tt(eph_body body, double jd_tt, eph_position* out) {
+int eph_position_apparent_tt(int body, double jd_tt, eph_position* out) {
     if (!out) return -1;
     return compute(body, jd_tt, Kind::Apparent, true, out) ? 0 : -1;
 }
 
-int eph_position_ut(eph_body body, double jd_ut, double year,
+int eph_position_ut(int body, double jd_ut,
                     eph_position* out) {
-    return eph_position_tt(body, eph_ut_to_tt(jd_ut, year), out);
+    return eph_position_tt(body, eph_ut_to_tt(jd_ut), out);
 }
 
-int eph_position_apparent_ut(eph_body body, double jd_ut, double year,
+int eph_position_apparent_ut(int body, double jd_ut,
                              eph_position* out) {
-    return eph_position_apparent_tt(body, eph_ut_to_tt(jd_ut, year), out);
+    return eph_position_apparent_tt(body, eph_ut_to_tt(jd_ut), out);
 }
 
-int eph_heliocentric_tt(eph_body body, double jd_tt, double* lon, double* lat,
+int eph_heliocentric_tt(int body, double jd_tt, double* lon, double* lat,
                         double* distance) {
     const bool planet = (body >= EPH_MERCURY && body <= EPH_PLUTO);
     const bool asteroid =
@@ -603,7 +603,7 @@ int eph_heliocentric_tt(eph_body body, double jd_tt, double* lon, double* lat,
     return 0;
 }
 
-int eph_position_topocentric_tt(eph_body body, double jd_tt, double jd_ut,
+int eph_position_topocentric_tt(int body, double jd_tt, double jd_ut,
                                 const eph_observer* observer,
                                 eph_position* out) {
     if (!observer || !out) return -1;
@@ -634,10 +634,10 @@ int eph_position_topocentric_tt(eph_body body, double jd_tt, double jd_ut,
     return 0;
 }
 
-int eph_position_topocentric_ut(eph_body body, double jd_ut, double year,
+int eph_position_topocentric_ut(int body, double jd_ut,
                                 const eph_observer* observer,
                                 eph_position* out) {
-    return eph_position_topocentric_tt(body, eph_ut_to_tt(jd_ut, year), jd_ut,
+    return eph_position_topocentric_tt(body, eph_ut_to_tt(jd_ut), jd_ut,
                                        observer, out);
 }
 

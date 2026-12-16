@@ -36,6 +36,8 @@ static jdoubleArray position(JNIEnv* env, int rc, const eph_position* p) {
     return doubles(env, v, 6);
 }
 
+FN(jstring, version)(ARGS) { (void)cls; return string(env, eph_version()); }
+
 /* ---- data files ---- */
 
 FN(jint, loadData)(ARGS, jbyteArray data) {
@@ -64,8 +66,8 @@ FN(void, unloadData)(ARGS) { (void)env; (void)cls; eph_unload_data(); }
 
 FN(jdouble, julianDate)(ARGS, jint y, jint m, jdouble d) { (void)env; (void)cls; return eph_julian_date(y, m, d); }
 FN(jdouble, deltaT)(ARGS, jdouble year) { (void)env; (void)cls; return eph_delta_t(year); }
-FN(jdouble, utToTt)(ARGS, jdouble jd, jdouble year) { (void)env; (void)cls; return eph_ut_to_tt(jd, year); }
-FN(jdouble, ttToUt)(ARGS, jdouble jd, jdouble year) { (void)env; (void)cls; return eph_tt_to_ut(jd, year); }
+FN(jdouble, utToTt)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_ut_to_tt(jd); }
+FN(jdouble, ttToUt)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_tt_to_ut(jd); }
 FN(jdouble, tdbMinusTt)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_tdb_minus_tt(jd); }
 FN(jdouble, siderealTime)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_sidereal_time(jd); }
 FN(jdouble, meanObliquity)(ARGS, jdouble jd) { (void)env; (void)cls; return eph_mean_obliquity(jd); }
@@ -133,22 +135,22 @@ FN(jdoubleArray, equatorialToHorizontal)(ARGS, jdouble ra, jdouble dec, jdouble 
     return doubles(env, v, 3);
 }
 
-FN(jdoubleArray, horizontalUt)(ARGS, jint body, jdouble jdUt, jdouble year, jdouble lon, jdouble lat,
+FN(jdoubleArray, horizontalUt)(ARGS, jint body, jdouble jdUt, jdouble lon, jdouble lat,
                                jdouble elevation, jdouble pressureHpa, jdouble tempC) {
     (void)cls;
     eph_observer o = observer(lon, lat, elevation);
     eph_horizontal h;
-    if (eph_horizontal_ut((eph_body)body, jdUt, year, &o, pressureHpa, tempC, &h) != 0) return NULL;
+    if (eph_horizontal_ut(body, jdUt, &o, pressureHpa, tempC, &h) != 0) return NULL;
     double v[3] = {h.azimuth, h.altitude, h.apparent_altitude};
     return doubles(env, v, 3);
 }
 
-FN(jdoubleArray, starHorizontalUt)(ARGS, jint index, jdouble jdUt, jdouble year, jdouble lon,
+FN(jdoubleArray, starHorizontalUt)(ARGS, jint index, jdouble jdUt, jdouble lon,
                                    jdouble lat, jdouble elevation, jdouble pressureHpa, jdouble tempC) {
     (void)cls;
     eph_observer o = observer(lon, lat, elevation);
     eph_horizontal h;
-    if (eph_star_horizontal_ut(index, jdUt, year, &o, pressureHpa, tempC, &h) != 0) return NULL;
+    if (eph_star_horizontal_ut(index, jdUt, &o, pressureHpa, tempC, &h) != 0) return NULL;
     double v[3] = {h.azimuth, h.altitude, h.apparent_altitude};
     return doubles(env, v, 3);
 }
@@ -159,7 +161,7 @@ FN(jdouble, riseSetUt)(ARGS, jint body, jint event, jdouble jdUt, jdouble lon, j
     (void)env; (void)cls;
     eph_observer o = observer(lon, lat, elevation);
     double out;
-    return eph_rise_set_ut((eph_body)body, (eph_rise_event)event, jdUt, &o, flags, horizonAlt,
+    return eph_rise_set_ut(body, event, jdUt, &o, flags, horizonAlt,
                            pressureHpa, tempC, &out) == 0 ? out : NAN;
 }
 
@@ -169,22 +171,22 @@ FN(jdouble, starRiseSetUt)(ARGS, jint index, jint event, jdouble jdUt, jdouble l
     (void)env; (void)cls;
     eph_observer o = observer(lon, lat, elevation);
     double out;
-    return eph_star_rise_set_ut(index, (eph_rise_event)event, jdUt, &o, flags, horizonAlt,
+    return eph_star_rise_set_ut(index, event, jdUt, &o, flags, horizonAlt,
                                 pressureHpa, tempC, &out) == 0 ? out : NAN;
 }
 
 /* ---- positions ---- */
 
 /* mode: 0 TT geometric, 1 TT apparent, 2 UT geometric, 3 UT apparent. */
-FN(jdoubleArray, position)(ARGS, jint body, jdouble jd, jdouble year, jint mode) {
+FN(jdoubleArray, position)(ARGS, jint body, jdouble jd, jint mode) {
     (void)cls;
     eph_position p;
     int rc;
     switch (mode) {
-    case 0: rc = eph_position_tt((eph_body)body, jd, &p); break;
-    case 1: rc = eph_position_apparent_tt((eph_body)body, jd, &p); break;
-    case 2: rc = eph_position_ut((eph_body)body, jd, year, &p); break;
-    default: rc = eph_position_apparent_ut((eph_body)body, jd, year, &p); break;
+    case 0: rc = eph_position_tt(body, jd, &p); break;
+    case 1: rc = eph_position_apparent_tt(body, jd, &p); break;
+    case 2: rc = eph_position_ut(body, jd, &p); break;
+    default: rc = eph_position_apparent_ut(body, jd, &p); break;
     }
     return position(env, rc, &p);
 }
@@ -192,18 +194,18 @@ FN(jdoubleArray, position)(ARGS, jint body, jdouble jd, jdouble year, jint mode)
 FN(jdoubleArray, heliocentric)(ARGS, jint body, jdouble jd) {
     (void)cls;
     double v[3];
-    if (eph_heliocentric_tt((eph_body)body, jd, &v[0], &v[1], &v[2]) != 0) return NULL;
+    if (eph_heliocentric_tt(body, jd, &v[0], &v[1], &v[2]) != 0) return NULL;
     return doubles(env, v, 3);
 }
 
-FN(jstring, bodyName)(ARGS, jint body) { (void)cls; return string(env, eph_body_name((eph_body)body)); }
+FN(jstring, bodyName)(ARGS, jint body) { (void)cls; return string(env, eph_body_name(body)); }
 
-FN(jdoubleArray, topocentric)(ARGS, jint body, jdouble jd, jdouble year, jdouble lon, jdouble lat,
+FN(jdoubleArray, topocentric)(ARGS, jint body, jdouble jd, jdouble lon, jdouble lat,
                               jdouble elevation) {
     (void)cls;
     eph_observer o = observer(lon, lat, elevation);
     eph_position p;
-    return position(env, eph_position_topocentric_ut((eph_body)body, jd, year, &o, &p), &p);
+    return position(env, eph_position_topocentric_ut(body, jd, &o, &p), &p);
 }
 
 /* ---- houses ---- */
@@ -221,7 +223,7 @@ FN(jdoubleArray, houses)(ARGS, jdouble jd, jdouble lon, jdouble lat, jint system
     (void)cls;
     eph_observer o = observer(lon, lat, 0);
     double v[13];
-    int rc = eph_houses(jd, &o, (eph_house_system)system, v);
+    int rc = eph_houses(jd, &o, system, v);
     if (rc < 0) return NULL;
     v[12] = rc;
     return doubles(env, v, 13);
@@ -249,7 +251,7 @@ FN(jdouble, housePosition)(ARGS, jdoubleArray cusps, jdouble lon) {
 FN(jdoubleArray, phenomena)(ARGS, jint body, jdouble jd) {
     (void)cls;
     eph_phenomena p;
-    if (eph_phenomena_tt((eph_body)body, jd, &p) != 0) return NULL;
+    if (eph_phenomena_tt(body, jd, &p) != 0) return NULL;
     double v[5] = {p.phase_angle, p.phase, p.elongation, p.diameter, p.magnitude};
     return doubles(env, v, 5);
 }
@@ -260,45 +262,45 @@ FN(jdoubleArray, phenomena)(ARGS, jint body, jdouble jd) {
 
 FN(jdouble, longitudeCrossingUt)(ARGS, jint body, jdouble lon, jdouble jd, jint dir, jdouble max) {
     (void)env; (void)cls;
-    RESULT(eph_longitude_crossing_ut((eph_body)body, lon, jd, dir, max, &out));
+    RESULT(eph_longitude_crossing_ut(body, lon, jd, dir, max, &out));
 }
 
 FN(jdouble, longitudeCrossingSidereal)(ARGS, jint body, jdouble lon, jint system, jdouble jd, jint dir,
                                        jdouble max) {
     (void)env; (void)cls;
-    RESULT(eph_longitude_crossing_sidereal((eph_body)body, lon, (eph_ayanamsa_system)system, jd, dir,
+    RESULT(eph_longitude_crossing_sidereal(body, lon, system, jd, dir,
                                            max, &out));
 }
 
 FN(jdouble, longitudeCrossingSiderealCustom)(ARGS, jint body, jdouble lon, jdouble jd0, jdouble value0,
                                              jdouble jd, jint dir, jdouble max) {
     (void)env; (void)cls;
-    RESULT(eph_longitude_crossing_sidereal_custom((eph_body)body, lon, jd0, value0, jd, dir, max, &out));
+    RESULT(eph_longitude_crossing_sidereal_custom(body, lon, jd0, value0, jd, dir, max, &out));
 }
 
 FN(jdouble, heliocentricCrossing)(ARGS, jint body, jdouble lon, jdouble jd, jint dir, jdouble max) {
     (void)env; (void)cls;
-    RESULT(eph_heliocentric_crossing((eph_body)body, lon, jd, dir, max, &out));
+    RESULT(eph_heliocentric_crossing(body, lon, jd, dir, max, &out));
 }
 
 FN(jdouble, heliocentricCrossingSidereal)(ARGS, jint body, jdouble lon, jint system, jdouble jd, jint dir,
                                           jdouble max) {
     (void)env; (void)cls;
-    RESULT(eph_heliocentric_crossing_sidereal((eph_body)body, lon, (eph_ayanamsa_system)system, jd, dir,
+    RESULT(eph_heliocentric_crossing_sidereal(body, lon, system, jd, dir,
                                               max, &out));
 }
 
 FN(jdouble, heliocentricCrossingSiderealCustom)(ARGS, jint body, jdouble lon, jdouble jd0,
                                                 jdouble value0, jdouble jd, jint dir, jdouble max) {
     (void)env; (void)cls;
-    RESULT(eph_heliocentric_crossing_sidereal_custom((eph_body)body, lon, jd0, value0, jd, dir, max, &out));
+    RESULT(eph_heliocentric_crossing_sidereal_custom(body, lon, jd0, value0, jd, dir, max, &out));
 }
 
 /* [jd, longitude, 1 ascending / 2 descending]; null if none. */
 FN(jdoubleArray, nodeCrossing)(ARGS, jint body, jdouble jd, jint dir, jdouble max) {
     (void)cls;
     double v[3];
-    int rc = eph_node_crossing((eph_body)body, jd, dir, max, &v[0], &v[1]);
+    int rc = eph_node_crossing(body, jd, dir, max, &v[0], &v[1]);
     if (rc < 1) return NULL;
     v[2] = rc;
     return doubles(env, v, 3);
@@ -308,7 +310,7 @@ FN(jdoubleArray, nodeCrossing)(ARGS, jint body, jdouble jd, jint dir, jdouble ma
 FN(jdoubleArray, station)(ARGS, jint body, jdouble jd, jint dir, jdouble max) {
     (void)cls;
     double v[2];
-    int rc = eph_station((eph_body)body, jd, dir, max, &v[0]);
+    int rc = eph_station(body, jd, dir, max, &v[0]);
     if (rc < 1) return NULL;
     v[1] = rc;
     return doubles(env, v, 2);
@@ -319,7 +321,7 @@ FN(jdoubleArray, station)(ARGS, jint body, jdouble jd, jint dir, jdouble max) {
 FN(jdoubleArray, orbit)(ARGS, jint body, jdouble jd, jint method) {
     (void)cls;
     eph_orbit o;
-    if (eph_orbit_tt((eph_body)body, jd, (eph_orbit_method)method, &o) != 0) return NULL;
+    if (eph_orbit_tt(body, jd, method, &o) != 0) return NULL;
     double v[53] = {o.semi_major_axis, o.eccentricity, o.inclination, o.node, o.perihelion};
     for (int i = 0; i < 8; i++) {
         const eph_position* p = i < 4 ? &o.heliocentric[i] : &o.geocentric[i - 4];
@@ -374,7 +376,7 @@ FN(jdoubleArray, solarEclipseLocal)(ARGS, jdouble jd, jdouble lon, jdouble lat, 
     (void)cls;
     eph_observer o = observer(lon, lat, elevation);
     eph_local_solar_eclipse e;
-    if (eph_solar_eclipse_local_ex(jd, &o, dir, flags, &e) != 0) return NULL;
+    if (eph_solar_eclipse_local(jd, &o, dir, flags, &e) != 0) return NULL;
     return pack_local_solar(env, &e);
 }
 
@@ -390,7 +392,7 @@ FN(jdoubleArray, solarEclipseLocalUt)(ARGS, jdouble jd, jdouble lon, jdouble lat
 FN(jdoubleArray, solarEclipseWhere)(ARGS, jdouble jd) {
     (void)cls;
     double v[3];
-    if (eph_solar_eclipse_where_ex(jd, &v[0], &v[1], &v[2]) != 0) return NULL;
+    if (eph_solar_eclipse_where(jd, &v[0], &v[1], &v[2]) != 0) return NULL;
     return doubles(env, v, 3);
 }
 
@@ -454,17 +456,17 @@ FN(jstring, starName)(ARGS, jint i) { (void)cls; return string(env, eph_star_nam
 FN(jstring, starDesignation)(ARGS, jint i) { (void)cls; return string(env, eph_star_designation(i)); }
 FN(jdouble, starMagnitude)(ARGS, jint i) { (void)env; (void)cls; return eph_star_magnitude(i); }
 
-FN(jdoubleArray, starPosition)(ARGS, jint i, jdouble jd, jdouble year) {
+FN(jdoubleArray, starPosition)(ARGS, jint i, jdouble jd) {
     (void)cls;
     eph_position p;
-    return position(env, eph_star_position_apparent_ut(i, jd, year, &p), &p);
+    return position(env, eph_star_position_apparent_ut(i, jd, &p), &p);
 }
 
 /* ---- ayanamsas and utilities ---- */
 
 FN(jdouble, ayanamsa)(ARGS, jint system, jdouble jd) {
     (void)env; (void)cls;
-    return eph_ayanamsa((eph_ayanamsa_system)system, jd);
+    return eph_ayanamsa(system, jd);
 }
 FN(jdouble, ayanamsaCustom)(ARGS, jdouble jd0, jdouble value0, jdouble jd) {
     (void)env; (void)cls;
@@ -472,7 +474,7 @@ FN(jdouble, ayanamsaCustom)(ARGS, jdouble jd0, jdouble value0, jdouble jd) {
 }
 FN(jstring, ayanamsaName)(ARGS, jint system) {
     (void)cls;
-    return string(env, eph_ayanamsa_name((eph_ayanamsa_system)system));
+    return string(env, eph_ayanamsa_name(system));
 }
 
 FN(jdouble, midpoint)(ARGS, jdouble a, jdouble b) { (void)env; (void)cls; return eph_midpoint(a, b); }

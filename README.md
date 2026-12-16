@@ -59,7 +59,7 @@ Ephemera covers what modern astrology apps need, at a fraction of the size.
 
 ## Quick start
 
-**JavaScript or TypeScript** (Node 18+, browsers, bundlers):
+**JavaScript or TypeScript** (Node 20.16+, browsers, bundlers):
 
 ```sh
 npm install @astrologer/ephemera
@@ -72,8 +72,8 @@ const eph = await createEphemera();
 const jd = eph.julianDate(2026, 1, 1.5);                              // UT
 const sun = eph.position(Body.Sun, jd);                               // degrees, AU, per day
 const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus); // London
-const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd, 2026));  // sidereal = tropical − ayanamsa
-const eclipse = eph.solarEclipse(eph.utToTt(jd, 2026));               // the next solar eclipse
+const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));        // sidereal = tropical − ayanamsa
+const eclipse = eph.solarEclipse(eph.utToTt(jd));                     // the next solar eclipse
 ```
 
 **Python** (3.9+; wheels for Linux, macOS and Windows):
@@ -102,7 +102,7 @@ and **Kotlin/Java** (Android): see [bindings/swift](bindings/swift) and
 eph_load_file("data/eph-1as.bin");                    /* once, at start-up */
 double jd = eph_julian_date(2026, 1, 1.5);            /* UT */
 eph_position moon;
-eph_position_apparent_ut(EPH_MOON, jd, 2026.0, &moon); /* radians, AU, per day */
+eph_position_apparent_ut(EPH_MOON, jd, &moon);         /* radians, AU, per day */
 ```
 
 ## Features
@@ -140,6 +140,7 @@ Details are in [data files](docs/data.md).
 make -j && make test            # or: cmake -S . -B build && cmake --build build && ctest --test-dir build
 make wasm && make npm           # WebAssembly modules and the npm package (needs zig and node)
 make python-test                # the Python package: builds a wheel and tests it
+make sanitize                   # the tests, hostile inputs and fuzzing under ASan + UBSan
 ```
 
 ## Documentation
@@ -149,6 +150,10 @@ make python-test                # the Python package: builds a wheel and tests i
   the full error tables.
 - [Data files](docs/data.md): contents, formats and how to regenerate them.
 - [Methods](docs/methods.md): theories, references and data sources.
+- [Stability](STABILITY.md): what 1.x keeps stable (API, ABI, data files,
+  results, threads) and what a release may change.
+- [Security](SECURITY.md): how to report a problem privately.
+- [Changelog](CHANGELOG.md), with a migration table from 0.6.
 
 ## License
 

@@ -2,7 +2,7 @@
 // Usage: node tests/test_wasm.mjs <build dir> <data dir>
 import { readFileSync } from 'fs';
 import { execFileSync } from 'child_process';
-import { fromWasm, createEphemeris, Body, EclipseType, HouseSystem, OrbitMethod } from '../bindings/js/ephemeris.mjs';
+import { fromWasm, Body, EclipseType, HouseSystem, OrbitMethod } from '../bindings/js/ephemeris.mjs';
 
 const [build, data] = process.argv.slice(2);
 let fails = 0;
@@ -26,7 +26,6 @@ const compare = (eph, label) => {
 // Core: nothing without data, then load the 1" file from bytes.
 const core = await fromWasm(readFileSync(`${build}/wasm/ephemeris.wasm`));
 check(core.positionTT(Body.Sun, 2451545.0) === null, 'core without data');
-check(createEphemeris === fromWasm, 'deprecated createEphemeris alias');
 check(Math.abs(core.julianDate(2000, 1, 1.5) - 2451545.0) < 1e-9, 'julian date');
 check(core.houses(2451545.0, 10, 50) !== null, 'houses without data');
 {
@@ -49,7 +48,7 @@ check(builtIn.positionTT(Body.Moon, 2451545.0) !== null, 'after reload');
 
 // Built-in 1" data with and without Chiron.
 check(builtIn.positionTT(Body.Chiron, 2451545.0) === null, 'ephemeris-1as.wasm has no Chiron');
-const withChiron = await createEphemeris(readFileSync(`${build}/wasm/ephemeris-1as-chiron.wasm`));
+const withChiron = await fromWasm(readFileSync(`${build}/wasm/ephemeris-1as-chiron.wasm`));
 check(withChiron.positionTT(Body.Chiron, 2451545.0) !== null, 'ephemeris-1as-chiron.wasm: Chiron');
 compare(withChiron, 'ephemeris-1as-chiron.wasm');
 
@@ -89,7 +88,7 @@ compare(withChiron, 'ephemeris-1as-chiron.wasm');
 // The utility and listing wrappers, against known values.
 {
   const near = (a, b, tol) => Math.abs(a - b) <= tol;
-  check(near(core.ttToUt(core.utToTt(2460000.5, 2023), 2023), 2460000.5, 1e-9), 'ttToUt');
+  check(near(core.ttToUt(core.utToTt(2460000.5)), 2460000.5, 1e-9), 'ttToUt');
   const cd = core.calendarDate(2451545.25);
   check(cd.year === 2000 && cd.month === 1 && near(cd.day, 1.75, 1e-9), `calendarDate ${JSON.stringify(cd)}`);
   const u = core.utcToJd(2000, 1, 1, 12, 0, 0);
@@ -126,11 +125,11 @@ compare(withChiron, 'ephemeris-1as-chiron.wasm');
   check(core.heliocentricCrossing(Body.Mars, 0, 2451545.0) > 2451545.0, 'heliocentricCrossing');
   // Sidereal solar return (Lahiri), UT in and out.
   const natalUt = core.julianDate(1990, 6, 15 + 18.5 / 24);
-  const natalTt = core.utToTt(natalUt, 1990.45);
+  const natalTt = core.utToTt(natalUt);
   const sidSun = core.positionTT(Body.Sun, natalTt).longitude - core.ayanamsa(0, natalTt);
   const ret = core.longitudeCrossing(Body.Sun, ((sidSun % 360) + 360) % 360, natalUt + 300, 1, 400,
                                      { ayanamsa: 0 });
-  const retTt = core.utToTt(ret, 1991.45);
+  const retTt = core.utToTt(ret);
   const sidRet = core.positionTT(Body.Sun, retTt).longitude - core.ayanamsa(0, retTt);
   check(ret !== null && Math.abs(((sidRet - sidSun + 540) % 360) - 180) * 3600 < 0.01,
         `sidereal return ${ret}`);

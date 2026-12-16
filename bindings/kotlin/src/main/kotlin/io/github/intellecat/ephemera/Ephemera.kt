@@ -25,7 +25,6 @@ object Ephemera {
     private const val DEG = 180.0 / PI
     private const val RAD = PI / 180.0
 
-    private fun year(jd: Double) = 2000.0 + (jd - 2451545.0) / 365.25
 
     private fun toPosition(v: DoubleArray?, offset: Int = 0): Position? = v?.let {
         Position(it[offset] * DEG, it[offset + 1] * DEG, it[offset + 2],
@@ -33,6 +32,9 @@ object Ephemera {
     }
 
     private fun Double.orNull(): Double? = if (isNaN()) null else this
+
+    /** The linked library's version, e.g. "1.0.0-rc.1". */
+    @JvmStatic fun version(): String = Native.version()
 
     // ---- data files ----
 
@@ -59,8 +61,9 @@ object Ephemera {
     /** TT - UT, seconds. */
     @JvmStatic fun deltaT(year: Double): Double = Native.deltaT(year)
 
-    @JvmStatic @JvmOverloads fun utToTt(jdUt: Double, year: Double = year(jdUt)): Double = Native.utToTt(jdUt, year)
-    @JvmStatic @JvmOverloads fun ttToUt(jdTt: Double, year: Double = year(jdTt)): Double = Native.ttToUt(jdTt, year)
+    /** UT to TT and back, Delta-T taken at the date. */
+    @JvmStatic fun utToTt(jdUt: Double): Double = Native.utToTt(jdUt)
+    @JvmStatic fun ttToUt(jdTt: Double): Double = Native.ttToUt(jdTt)
 
     /** Civil UTC (leap seconds from 1972) to TT and UT Julian days; null for an invalid date. */
     @JvmStatic @JvmOverloads
@@ -127,16 +130,16 @@ object Ephemera {
     /** Local horizontal coordinates of a body at a UT Julian day; null without data. */
     @JvmStatic @JvmOverloads
     fun horizontal(body: Body, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
-                   pressureHpa: Double = 0.0, tempC: Double = 10.0, year: Double = year(jdUt)): Horizontal? =
-        Native.horizontalUt(body.id, jdUt, year, lon * RAD, lat * RAD, elevation, pressureHpa, tempC)?.let {
+                   pressureHpa: Double = 0.0, tempC: Double = 10.0): Horizontal? =
+        Native.horizontalUt(body.id, jdUt, lon * RAD, lat * RAD, elevation, pressureHpa, tempC)?.let {
             Horizontal(it[0] * DEG, it[1] * DEG, it[2] * DEG)
         }
 
     /** Local horizontal coordinates of a fixed star at a UT Julian day; null if unavailable. */
     @JvmStatic @JvmOverloads
     fun starHorizontal(index: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
-                       pressureHpa: Double = 0.0, tempC: Double = 10.0, year: Double = year(jdUt)): Horizontal? =
-        Native.starHorizontalUt(index, jdUt, year, lon * RAD, lat * RAD, elevation, pressureHpa, tempC)?.let {
+                       pressureHpa: Double = 0.0, tempC: Double = 10.0): Horizontal? =
+        Native.starHorizontalUt(index, jdUt, lon * RAD, lat * RAD, elevation, pressureHpa, tempC)?.let {
             Horizontal(it[0] * DEG, it[1] * DEG, it[2] * DEG)
         }
 
@@ -163,12 +166,12 @@ object Ephemera {
 
     /** Geocentric ecliptic position of date for a UT Julian day, apparent by default; null without data. */
     @JvmStatic @JvmOverloads
-    fun position(body: Body, jdUt: Double, apparent: Boolean = true, year: Double = year(jdUt)): Position? =
-        toPosition(Native.position(body.id, jdUt, year, if (apparent) 3 else 2))
+    fun position(body: Body, jdUt: Double, apparent: Boolean = true): Position? =
+        toPosition(Native.position(body.id, jdUt, if (apparent) 3 else 2))
 
     @JvmStatic @JvmOverloads
     fun positionTt(body: Body, jdTt: Double, apparent: Boolean = true): Position? =
-        toPosition(Native.position(body.id, jdTt, 0.0, if (apparent) 1 else 0))
+        toPosition(Native.position(body.id, jdTt, if (apparent) 1 else 0))
 
     /** Heliocentric ecliptic of date; null for the Sun, the Moon or without data. */
     @JvmStatic fun heliocentric(body: Body, jdTt: Double): Heliocentric? =
@@ -180,9 +183,8 @@ object Ephemera {
 
     /** Apparent position seen from a place (east longitude, latitude in degrees, elevation in metres). */
     @JvmStatic @JvmOverloads
-    fun topocentric(body: Body, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
-                    year: Double = year(jdUt)): Position? =
-        toPosition(Native.topocentric(body.id, jdUt, year, lon * RAD, lat * RAD, elevation))
+    fun topocentric(body: Body, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0): Position? =
+        toPosition(Native.topocentric(body.id, jdUt, lon * RAD, lat * RAD, elevation))
 
     // ---- houses ----
 
@@ -370,8 +372,8 @@ object Ephemera {
     @JvmStatic fun starMagnitude(index: Int): Double = Native.starMagnitude(index)
 
     @JvmStatic @JvmOverloads
-    fun starPosition(index: Int, jdUt: Double, year: Double = year(jdUt)): Position? =
-        toPosition(Native.starPosition(index, jdUt, year))
+    fun starPosition(index: Int, jdUt: Double): Position? =
+        toPosition(Native.starPosition(index, jdUt))
 
     // ---- ayanamsas ----
 

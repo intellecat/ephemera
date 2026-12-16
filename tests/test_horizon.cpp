@@ -129,9 +129,9 @@ int main(int argc, char** argv) {
 
         /* Check Sun altitude & azimuth at rise, transit, set. */
         eph_horizontal h_rise, h_up, h_set;
-        check(eph_horizontal_ut(EPH_SUN, t_rise, 2026.47, &greenwich, 0, 10, &h_rise) == 0 &&
-                  eph_horizontal_ut(EPH_SUN, t_up, 2026.47, &greenwich, 0, 10, &h_up) == 0 &&
-                  eph_horizontal_ut(EPH_SUN, t_set, 2026.47, &greenwich, 0, 10, &h_set) == 0,
+        check(eph_horizontal_ut(EPH_SUN, t_rise, &greenwich, 0, 10, &h_rise) == 0 &&
+                  eph_horizontal_ut(EPH_SUN, t_up, &greenwich, 0, 10, &h_up) == 0 &&
+                  eph_horizontal_ut(EPH_SUN, t_set, &greenwich, 0, 10, &h_set) == 0,
               "eph_horizontal_ut succeeds");
         /* At upper-limb sunrise, refraction is evaluated at the limb altitude
          * (alt + sd) + R(alt + sd) == 0, so Sun center true altitude is ~-0.836 deg
@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
         if (sirius >= 0) {
             eph_horizontal hs;
             double sr = 0;
-            check(eph_star_horizontal_ut(sirius, jd0, 2026.47, &greenwich, 0, 10, &hs) == 0 &&
+            check(eph_star_horizontal_ut(sirius, jd0, &greenwich, 0, 10, &hs) == 0 &&
                       eph_star_rise_set_ut(sirius, EPH_RISE, jd0, &greenwich,
                                            EPH_RISE_DISC_CENTER, 0.0, 0.0, 10.0, &sr) == 0,
                   "Sirius horizontal & rise found");

@@ -2,6 +2,49 @@
 
 All notable changes to Ephemera are documented here.
 
+## 1.0.0-rc.1
+
+The first release candidate for 1.0.  From 1.0 the C API and ABI, the
+binding APIs and the data-file format are stable for all of 1.x (see
+STABILITY.md).  This release makes the breaking changes that 1.0 needs.
+
+### Migrating from 0.6
+
+| 0.6 | 1.0 |
+| --- | --- |
+| `eph_ut_to_tt(jd_ut, year)`, `eph_tt_to_ut(jd_tt, year)` | `eph_ut_to_tt(jd_ut)`, `eph_tt_to_ut(jd_tt)`: Delta-T at the date |
+| `eph_position_ut`, `eph_position_apparent_ut`, `eph_position_topocentric_ut`, `eph_horizontal_ut`, `eph_star_horizontal_ut`, `eph_phenomena_ut`, `eph_orbit_ut`, `eph_star_position_apparent_ut` with `double year` | the same without `year` |
+| `eph_solar_eclipse_where(jd, &lat, &lon)` / `eph_solar_eclipse_where_ex(jd, &lat, &lon, &km)` | `eph_solar_eclipse_where(jd, &lat, &lon, &km)` (`km` may be `NULL`) |
+| `eph_solar_eclipse_local(jd, &obs, dir, &out)` / `eph_solar_eclipse_local_ex(jd, &obs, dir, flags, &out)` | `eph_solar_eclipse_local(jd, &obs, dir, flags, &out)` (`EPH_ECLIPSE_VISIBLE_ONLY` = 0 keeps the default) |
+| `eph_load_compressed(path)` | `eph_load_file(path)` |
+| `eph_unload_compressed()` | `eph_unload_data()` |
+| `eph_compressed_available()` | removed |
+| JS `utToTt(jd, year)`, `ttToUt(jd, year)` and the `year` option of `position`, `topocentric`, `horizontal`, `starHorizontal`, `starPosition` | the same without `year` (likewise in Python, Swift and Kotlin) |
+| JS `load()`, `createEphemeris()` | `createEphemera()`, `fromWasm()` |
+
+### Changed
+
+- **Integer parameters.** Body, house system, ayanamsa, orbit method and
+  rise-event parameters are `int` (the enums remain as named constants).
+  Minor-planet ids from 1000 up were undefined behaviour as `eph_body`
+  values; C++ callers no longer need a cast for `EPH_MINOR_BASE + i`.  Same
+  calling convention: no ABI change for these.
+- **Result structs end in `double reserved[8]`**, zero-filled, so 1.x can add
+  fields without new functions: `eph_horizontal`, `eph_angles`,
+  `eph_phenomena`, `eph_solar_eclipse`, `eph_local_eclipse_state`,
+  `eph_local_solar_eclipse`, `eph_lunar_eclipse`, `eph_orbit`.  C callers
+  must recompile.
+- npm packages need Node 20.16 or later (Node 18 is past its end of life;
+  the synchronous loaders need 20.16).  `@astrologer/ephemera-de440` is
+  1.0.0-rc.1 too.
+
+### Added
+
+- `eph_version()`, `eph_version_number()` and the `EPH_VERSION_MAJOR`,
+  `_MINOR`, `_PATCH`, `_STRING` and `_NUMBER` macros; `VERSION` and
+  `eph.version()` in JS, `native_version()` in Python, `Ephemera.version` in
+  Swift and `Ephemera.version()` in Kotlin.
+
 ## 0.6.2
 
 ### Fixed

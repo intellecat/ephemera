@@ -1,6 +1,9 @@
 // Types for @astrologer/ephemera.  Angles in degrees, distances in AU,
 // times as Julian days (UT or TT as named).
 
+/** This wrapper's version, e.g. "1.0.0-rc.1" (eph.version() gives the WebAssembly module's). */
+export declare const VERSION: string;
+
 export declare const Body: {
   readonly Mercury: 0;
   readonly Venus: 1;
@@ -287,8 +290,9 @@ export interface Ephemeris {
 
   julianDate(year: number, month: number, day: number): number;
   deltaT(year: number): number;
-  utToTt(jdUt: number, year: number): number;
-  ttToUt(jdTt: number, year: number): number;
+  /** UT to TT and back, Delta-T taken at the date. */
+  utToTt(jdUt: number): number;
+  ttToUt(jdTt: number): number;
   /** Inverse of julianDate; `day` carries the fraction of the day. */
   calendarDate(jd: number): { year: number; month: number; day: number };
   /** Civil UTC (leap seconds from 1972) to TT and UT; null for an invalid date. */
@@ -324,9 +328,9 @@ export interface Ephemeris {
     { azimuth: number; altitude: number };
   /** Topocentric horizontal coordinates with refraction; null without data. */
   horizontal(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number,
-             options?: { pressureHpa?: number; tempC?: number; year?: number }): Horizontal | null;
+             options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
   starHorizontal(index: number, jdUt: number, lon: number, lat: number, elevationM?: number,
-                 options?: { pressureHpa?: number; tempC?: number; year?: number }): Horizontal | null;
+                 options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
   /** Next rise, set, or transit after jdUt (UT in and out); null if circumpolar or never rises. */
   riseSet(body: Body, event: RiseEvent, jdUt: number, lon: number, lat: number,
           elevationM?: number, options?: RiseSetOptions): number | null;
@@ -334,15 +338,14 @@ export interface Ephemeris {
               elevationM?: number, options?: RiseSetOptions): number | null;
 
   /** Geocentric position, apparent by default; null without data. */
-  position(body: Body, jdUt: number, options?: { apparent?: boolean; year?: number }): Position | null;
+  position(body: Body, jdUt: number, options?: { apparent?: boolean }): Position | null;
   positionTT(body: Body, jdTt: number, options?: { apparent?: boolean }): Position | null;
   /** Heliocentric ecliptic of date; null for the Sun, the Moon or without data. */
   heliocentric(body: Body, jdTt: number):
     { longitude: number; latitude: number; distance: number } | null;
   /** "Sun", "Moon", ... */
   bodyName(body: Body): string;
-  topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number,
-              options?: { year?: number }): Position | null;
+  topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number): Position | null;
 
   ascMc(jdUt: number, lon: number, lat: number): { asc: number; mc: number };
   /** Twelve cusps; null on error. */
@@ -409,13 +412,15 @@ export interface Ephemeris {
   starDesignation(index: number): string;
   /** V magnitude. */
   starMagnitude(index: number): number;
-  starPosition(index: number, jdUt: number, options?: { year?: number }): Position | null;
+  starPosition(index: number, jdUt: number): Position | null;
 
   ayanamsa(system: Ayanamsa, jdTt: number): number;
   ayanamsaCustom(jdT0: number, valueAtT0: number, jdTt: number): number;
   ayanamsaLahiri(jdTt: number): number;
   /** "Lahiri", "Fagan/Bradley", ... */
   ayanamsaName(system: Ayanamsa): string;
+  /** The linked library's version, e.g. "1.0.0-rc.1". */
+  version(): string;
 
   /** Midpoint of the shorter arc between two longitudes, degrees. */
   midpoint(a: number, b: number): number;
@@ -450,8 +455,3 @@ export type ModuleName = '1as' | '1as-chiron' | 'core' | 'lite';
 /** Packaged data files (data/eph-<name>.bin). */
 export type DataName =
   | '1as' | '1as-chiron' | '01as' | '01as-chiron' | 'chiron' | 'asteroids' | 'stars';
-
-/** @deprecated Renamed createEphemera (0.4.0). */
-export declare const load: typeof createEphemera;
-/** @deprecated Renamed fromWasm (0.4.0). */
-export declare const createEphemeris: typeof fromWasm;

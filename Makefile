@@ -30,7 +30,7 @@ endif
 LIB_OBJ = $(patsubst %.cpp,$(BUILD)/%.o,$(patsubst $(BUILD)/%,%,$(LIB_SRC)))
 LIB     = $(BUILD)/libephemeris.a
 
-.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test python python-test kotlin-test swift-test clean
+.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test python python-test kotlin-test swift-test sanitize tsan clean
 
 # The DE440 tables covering the test reference (1850-2140).
 DE440_1800_2200 = $(foreach y,1800 1900 2000 2100,data/de440/de440-$(y).bin)
@@ -40,7 +40,8 @@ TESTS = $(BUILD)/test_ephemeris $(BUILD)/test_compressed $(BUILD)/test_topocentr
         $(BUILD)/test_lunar_points $(BUILD)/test_time $(BUILD)/test_search \
         $(BUILD)/test_phenomena $(if $(NO_STARS),,$(BUILD)/test_stars) \
         $(if $(NO_ECLIPSES),,$(BUILD)/test_eclipses) $(BUILD)/test_orbits \
-        $(BUILD)/test_uranian $(BUILD)/test_minor $(BUILD)/test_horizon
+        $(BUILD)/test_uranian $(BUILD)/test_minor $(BUILD)/test_horizon \
+        $(BUILD)/test_threads $(BUILD)/test_hostile
 
 all: $(LIB) $(BUILD)/ephcliapp $(TESTS)
 
@@ -83,6 +84,8 @@ test: $(TESTS)
 	$(BUILD)/test_uranian data/eph-full.bin
 	$(BUILD)/test_minor data/eph-full.bin data/eph-minor.bin
 	$(BUILD)/test_horizon data/eph-full.bin data/eph-stars.bin
+	$(BUILD)/test_threads data/eph-1as.bin data/eph-asteroids.bin $(if $(NO_STARS),,data/eph-stars.bin) data/eph-minor.bin data/de440/de440-2000.bin
+	$(BUILD)/test_hostile data/eph-1as-chiron.bin $(if $(NO_STARS),,data/eph-stars.bin)
 
 $(BUILD)/test_compressed: tests/test_compressed.cpp $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
@@ -128,6 +131,34 @@ $(BUILD)/test_eclipses: tests/test_eclipses.cpp tests/eclipse_ref.h tests/eclips
 
 $(BUILD)/test_horizon: tests/test_horizon.cpp $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
+
+$(BUILD)/test_threads: tests/test_threads.cpp $(LIB)
+	$(CXX) $(CXXFLAGS) -Iinclude $< $(LIB) -lm -pthread -o $@
+
+$(BUILD)/test_hostile: tests/test_hostile.cpp $(LIB)
+	$(CXX) $(CXXFLAGS) -Iinclude $< $(LIB) -lm -o $@
+
+# The test suite, the hostile-input sweep and a short fuzz run of the data
+# loader under AddressSanitizer + UBSan (build-asan), and the thread test
+# under ThreadSanitizer (build-tsan).  CI: .github/workflows/sanitizers.yml.
+SANFLAGS = -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined
+FUZZ_RUNS ?= 400
+
+sanitize:
+	ASAN_OPTIONS=detect_leaks=0 $(MAKE) BUILD=build-asan CXXFLAGS="$(SANFLAGS) -std=c++17" \
+	    CFLAGS="$(SANFLAGS) -std=c99" test
+	$(CXX) $(SANFLAGS) -std=c++17 -Iinclude tests/fuzz_data.cpp build-asan/libephemeris.a -lm \
+	    -o build-asan/fuzz_data
+	ASAN_OPTIONS=detect_leaks=0 build-asan/fuzz_data $(FUZZ_RUNS) 1 data/eph-1as-chiron.bin data/eph-asteroids.bin
+	ASAN_OPTIONS=detect_leaks=0 build-asan/fuzz_data $(FUZZ_RUNS) 2 data/de440/de440-2000.bin data/eph-stars.bin
+	ASAN_OPTIONS=detect_leaks=0 build-asan/fuzz_data $(FUZZ_RUNS) 3 data/eph-01as.bin data/eph-chiron.bin data/eph-stars.bin
+
+tsan:
+	mkdir -p build-tsan
+	$(CXX) -O1 -g -fsanitize=thread -std=c++17 $(INCLUDES) tests/test_threads.cpp $(CORE_SRC) \
+	    src/embedded_none.cpp -pthread -o build-tsan/test_threads
+	TSAN_OPTIONS=halt_on_error=1 build-tsan/test_threads data/eph-1as.bin data/eph-asteroids.bin \
+	    data/eph-stars.bin data/eph-minor.bin data/de440/de440-2000.bin
 
 # Development tools and the series data files (see README).
 SERIES_SRC = data/vsop87d_data.cpp data/elp_data.cpp data/pluto_data.cpp \

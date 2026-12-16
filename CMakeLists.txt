@@ -161,4 +161,14 @@ if(EPHEMERIS_BUILD_TESTS)
     add_executable(test_horizon tests/test_horizon.cpp)
     target_link_libraries(test_horizon PRIVATE ephemeris)
     add_test(NAME horizon COMMAND test_horizon ${DATA}/eph-full.bin ${DATA}/eph-stars.bin)
+
+    find_package(Threads REQUIRED)
+    add_executable(test_threads tests/test_threads.cpp)
+    target_link_libraries(test_threads PRIVATE ephemeris Threads::Threads)
+    add_test(NAME threads COMMAND test_threads ${DATA}/eph-1as.bin ${DATA}/eph-asteroids.bin
+             ${DATA}/eph-stars.bin ${DATA}/eph-minor.bin ${DATA}/de440/de440-2000.bin)
+
+    add_executable(test_hostile tests/test_hostile.cpp)
+    target_link_libraries(test_hostile PRIVATE ephemeris)
+    add_test(NAME hostile COMMAND test_hostile ${DATA}/eph-1as-chiron.bin ${DATA}/eph-stars.bin)
 endif()

@@ -114,6 +114,10 @@ final class EphemeraTests: XCTestCase {
         XCTAssertNil(Ephemera.riseSet(.sun, event: .rise, jdUT: .nan, longitude: 0, latitude: 51.5))
     }
 
+    func testVersion() {
+        XCTAssertTrue(Ephemera.version.hasPrefix("1.0.0"))
+    }
+
     func testUtilities() {
         let s = Ephemera.splitLongitude(123.5)
         XCTAssertEqual([s.sign, s.degrees, s.minutes], [4, 3, 30])

@@ -85,6 +85,9 @@ export const RiseFlag = Object.freeze({
   DiscUpper: 0, DiscCenter: 1, DiscLower: 2, NoRefraction: 4,
 });
 
+/** This wrapper's version (the WebAssembly module reports its own: eph.version()). */
+export const VERSION = '1.0.0-rc.1';
+
 const DEG = 180 / Math.PI;
 const MINOR_BASE = 1000; // EPH_MINOR_BASE
 
@@ -92,8 +95,11 @@ function wrapInstance(instance) {
   const e = instance.exports;
   if (e._initialize) e._initialize(); // runs constructors: loads built-in data
 
-  const scratch = e.malloc(448); // [0..423] structs (eph_orbit = 424 B), [424..447] eph_observer (24 B)
-  const obsPtr = scratch + 424;
+  // [0..487] result structs (the largest, eph_orbit, is 488 B with its
+  // reserved tail), [488..511] eph_observer (24 B).
+  const OBS = 488;
+  const scratch = e.malloc(OBS + 24);
+  const obsPtr = scratch + OBS;
   const f64 = (ptr, n) => new Float64Array(e.memory.buffer, ptr, n);
   const i32 = (ptr, n) => new Int32Array(e.memory.buffer, ptr, n);
   const encoder = new TextEncoder();
@@ -118,7 +124,7 @@ function wrapInstance(instance) {
 
   const withCString = (str, fn) => {
     const bytes = encoder.encode(str + '\0');
-    if (bytes.length <= 424) {
+    if (bytes.length <= OBS) {
       new Uint8Array(e.memory.buffer, scratch, bytes.length).set(bytes);
       return fn(scratch);
     }
@@ -195,8 +201,9 @@ function wrapInstance(instance) {
 
     julianDate: (year, month, day) => e.eph_julian_date(year, month, day),
     deltaT: (year) => e.eph_delta_t(year),
-    utToTt: (jdUt, year) => e.eph_ut_to_tt(jdUt, year),
-    ttToUt: (jdTt, year) => e.eph_tt_to_ut(jdTt, year),
+    // UT <-> TT, Delta-T taken at the date.
+    utToTt: (jdUt) => e.eph_ut_to_tt(jdUt),
+    ttToUt: (jdTt) => e.eph_tt_to_ut(jdTt),
     // { year, month, day } with the fraction of the day in day.
     calendarDate(jd) {
       e.eph_calendar_date(jd, scratch, scratch + 4, scratch + 8);
@@ -257,19 +264,17 @@ function wrapInstance(instance) {
     },
     // Topocentric horizontal coordinates { azimuth, altitude, apparentAltitude } (degrees).
     horizontal(body, jdUt, lonDeg, latDeg, elevationM = 0,
-               { pressureHpa = 1013.25, tempC = 10, year } = {}) {
-      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+               { pressureHpa = 1013.25, tempC = 10 } = {}) {
       const obs = writeObserver(lonDeg, latDeg, elevationM);
-      if (e.eph_horizontal_ut(body, jdUt, y, obs, pressureHpa, tempC, scratch) !== 0) return null;
+      if (e.eph_horizontal_ut(body, jdUt, obs, pressureHpa, tempC, scratch) !== 0) return null;
       const [azimuth, altitude, apparentAltitude] = f64(scratch, 3);
       return { azimuth: azimuth * DEG, altitude: altitude * DEG,
                apparentAltitude: apparentAltitude * DEG };
     },
     starHorizontal(index, jdUt, lonDeg, latDeg, elevationM = 0,
-                   { pressureHpa = 1013.25, tempC = 10, year } = {}) {
-      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+                   { pressureHpa = 1013.25, tempC = 10 } = {}) {
       const obs = writeObserver(lonDeg, latDeg, elevationM);
-      if (e.eph_star_horizontal_ut(index, jdUt, y, obs, pressureHpa, tempC, scratch) !== 0)
+      if (e.eph_star_horizontal_ut(index, jdUt, obs, pressureHpa, tempC, scratch) !== 0)
         return null;
       const [azimuth, altitude, apparentAltitude] = f64(scratch, 3);
       return { azimuth: azimuth * DEG, altitude: altitude * DEG,
@@ -292,11 +297,9 @@ function wrapInstance(instance) {
     },
 
     // Apparent geocentric position for a UT Julian date (null if no data).
-    // year (fractional) selects Delta-T; derived from jdUt if omitted.
-    position(body, jdUt, { apparent = true, year } = {}) {
-      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+    position(body, jdUt, { apparent = true } = {}) {
       const fn = apparent ? e.eph_position_apparent_ut : e.eph_position_ut;
-      return readPosition(fn(body, jdUt, y, scratch));
+      return readPosition(fn(body, jdUt, scratch));
     },
     positionTT(body, jdTt, { apparent = true } = {}) {
       const fn = apparent ? e.eph_position_apparent_tt : e.eph_position_tt;
@@ -310,10 +313,9 @@ function wrapInstance(instance) {
       return { longitude: lon * DEG, latitude: lat * DEG, distance };
     },
     bodyName: (body) => cString(e.eph_body_name(body)),
-    topocentric(body, jdUt, lonDeg, latDeg, elevationM = 0, { year } = {}) {
-      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
+    topocentric(body, jdUt, lonDeg, latDeg, elevationM = 0) {
       const obs = writeObserver(lonDeg, latDeg, elevationM);
-      return readPosition(e.eph_position_topocentric_ut(body, jdUt, y, obs, scratch));
+      return readPosition(e.eph_position_topocentric_ut(body, jdUt, obs, scratch));
     },
 
     ascMc(jdUt, lonDeg, latDeg) {
@@ -368,15 +370,14 @@ function wrapInstance(instance) {
       if (ayanamsa === undefined)
         return e.eph_longitude_crossing_ut(body, lonDeg / DEG, jdUt, direction, maxDays, out) === 0
           ? f64(out, 1)[0] : null;
-      const year = (jd) => 2000 + (jd - 2451545.0) / 365.25;
-      const jdTt = e.eph_ut_to_tt(jdUt, year(jdUt));
+      const jdTt = e.eph_ut_to_tt(jdUt);
       const rc = typeof ayanamsa === 'number'
         ? e.eph_longitude_crossing_sidereal(body, lonDeg / DEG, ayanamsa, jdTt, direction, maxDays, out)
         : e.eph_longitude_crossing_sidereal_custom(body, lonDeg / DEG, ayanamsa.jdT0,
             ayanamsa.valueAtT0 / DEG, jdTt, direction, maxDays, out);
       if (rc !== 0) return null;
       const tt = f64(out, 1)[0];
-      return e.eph_tt_to_ut(tt, year(tt));
+      return e.eph_tt_to_ut(tt);
     },
     // Planetary nodes and apsides: the orbit's elements (degrees, AU) and its
     // ascending/descending nodes, perihelion and aphelion as points, each
@@ -437,7 +438,7 @@ function wrapInstance(instance) {
                       { includeBelowHorizon = false } = {}) {
       const obs = writeObserver(lonDeg, latDeg, elevationM);
       const flags = includeBelowHorizon ? 1 : 0;
-      return readLocalSolarEclipse(e.eph_solar_eclipse_local_ex(jdTt, obs, direction, flags, scratch));
+      return readLocalSolarEclipse(e.eph_solar_eclipse_local(jdTt, obs, direction, flags, scratch));
     },
     solarEclipseLocalUT(jdUt, lonDeg, latDeg, elevationM = 0, direction = 1,
                         { includeBelowHorizon = false } = {}) {
@@ -448,7 +449,7 @@ function wrapInstance(instance) {
     // Where the shadow axis meets the Earth at jdTt: { latitude, longitude,
     // coreDiameterKm }, or null if it misses.
     solarEclipseWhere(jdTt) {
-      if (e.eph_solar_eclipse_where_ex(jdTt, scratch, scratch + 8, scratch + 16) !== 0)
+      if (e.eph_solar_eclipse_where(jdTt, scratch, scratch + 8, scratch + 16) !== 0)
         return null;
       const [lat, lon, coreDiameterKm] = f64(scratch, 3);
       return { latitude: lat * DEG, longitude: lon * DEG, coreDiameterKm };
@@ -506,15 +507,16 @@ function wrapInstance(instance) {
     starName: (index) => cString(e.eph_star_name(index)),               // "Regulus"
     starDesignation: (index) => cString(e.eph_star_designation(index)), // "alf Leo" or ""
     starMagnitude: (index) => e.eph_star_magnitude(index),              // V
-    starPosition(index, jdUt, { year } = {}) {
-      const y = year ?? 2000 + (jdUt - 2451545.0) / 365.25;
-      return readPosition(e.eph_star_position_apparent_ut(index, jdUt, y, scratch));
+    starPosition(index, jdUt) {
+      return readPosition(e.eph_star_position_apparent_ut(index, jdUt, scratch));
     },
     ayanamsa: (system, jdTt) => e.eph_ayanamsa(system, jdTt) * DEG,
     ayanamsaCustom: (jdT0, valueDegT0, jdTt) =>
       e.eph_ayanamsa_custom(jdT0, valueDegT0 / DEG, jdTt) * DEG,
     ayanamsaLahiri: (jdTt) => e.eph_ayanamsa_lahiri(jdTt) * DEG,
     ayanamsaName: (system) => cString(e.eph_ayanamsa_name(system)),
+    // The linked library's version, e.g. "1.0.0-rc.1".
+    version: () => cString(e.eph_version()),
 
     // Utilities (degrees).
     midpoint: (aDeg, bDeg) => e.eph_midpoint(aDeg / DEG, bDeg / DEG) * DEG,
@@ -542,6 +544,3 @@ export function fromWasmSync(source) {
     ? source : new WebAssembly.Module(source);
   return wrapInstance(new WebAssembly.Instance(mod, {}));
 }
-
-/** @deprecated Renamed fromWasm (0.4.0). */
-export const createEphemeris = fromWasm;

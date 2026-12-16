@@ -44,11 +44,9 @@ constexpr double kMoonK = 0.272488;
 constexpr double kMoonK2 = 0.2722810;
 constexpr double kSynodicMonth = 29.530588861;
 
-double year_of(double jd) { return 2000.0 + (jd - eph::J2000) / 365.25; }
-
 /* Apparent geocentric equatorial vector (true equator of date), in Earth
  * equatorial radii. */
-bool equatorial(eph_body body, double jd_tt, eph::Vec3& v) {
+bool equatorial(int body, double jd_tt, eph::Vec3& v) {
     double lon, lat, dist;
     if (!eph::position_apparent_nospeed_tt(body, jd_tt, lon, lat, dist))
         return false;
@@ -145,7 +143,7 @@ bool bessel(const Track* tr, double jd_tt, Bessel& b) {
     b.x = dot(m, i);
     b.y = dot(m, j);
     b.z = dot(m, u);
-    const double jd_ut = eph_tt_to_ut(jd_tt, year_of(jd_tt));
+    const double jd_ut = eph_tt_to_ut(jd_tt);
     b.mu = eph::normalize(eph_sidereal_time(jd_ut) - a);
     const double rs = kSunRadiusKm / kEarthRadiusKm;
     b.gl = gl;
@@ -626,7 +624,7 @@ void local_eclipse_state(const LocalState& s, eph_local_eclipse_state* out) {
 }
 
 double tt_to_ut_if(double t) {
-    return t > 0.0 ? eph_tt_to_ut(t, year_of(t)) : 0.0;
+    return t > 0.0 ? eph_tt_to_ut(t) : 0.0;
 }
 
 }  // namespace
@@ -635,11 +633,12 @@ extern "C" {
 
 int eph_solar_eclipse_next(double jd_tt, int direction, eph_solar_eclipse* out) {
     if (!out || (direction != 1 && direction != -1)) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     Track tr;
     return solar_next(jd_tt, direction, out, tr) ? 0 : -1;
 }
 
-int eph_solar_eclipse_where_ex(double jd_tt, double* latitude, double* longitude,
+int eph_solar_eclipse_where(double jd_tt, double* latitude, double* longitude,
                                double* width_km) {
     Bessel b;
     if (!bessel(nullptr, jd_tt, b)) return -1;
@@ -651,23 +650,21 @@ int eph_solar_eclipse_where_ex(double jd_tt, double* latitude, double* longitude
     return 0;
 }
 
-int eph_solar_eclipse_where(double jd_tt, double* latitude, double* longitude) {
-    return eph_solar_eclipse_where_ex(jd_tt, latitude, longitude, nullptr);
-}
-
 int eph_solar_eclipse_how(double jd_tt, const eph_observer* observer,
                           eph_local_eclipse_state* out) {
     if (!observer || !out) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     LocalState s;
     if (!local_state(nullptr, jd_tt, *observer, s)) return -1;
     local_eclipse_state(s, out);
     return 0;
 }
 
-int eph_solar_eclipse_local_ex(double jd_tt, const eph_observer* observer,
+int eph_solar_eclipse_local(double jd_tt, const eph_observer* observer,
                                int direction, int flags,
                                eph_local_solar_eclipse* out) {
     if (!observer || !out || (direction != 1 && direction != -1)) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     const bool include_below = (flags & EPH_ECLIPSE_INCLUDE_BELOW_HORIZON) != 0;
     double t = jd_tt;
     Track tr;
@@ -774,14 +771,9 @@ int eph_solar_eclipse_local_ex(double jd_tt, const eph_observer* observer,
     return -1;
 }
 
-int eph_solar_eclipse_local(double jd_tt, const eph_observer* observer,
-                            int direction, eph_local_solar_eclipse* out) {
-    return eph_solar_eclipse_local_ex(jd_tt, observer, direction,
-                                      EPH_ECLIPSE_VISIBLE_ONLY, out);
-}
-
 int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out) {
     if (!out || (direction != 1 && direction != -1)) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     double k = first_lunation(jd_tt, direction, true);
     Track tr;
     const Track* t = &tr;
@@ -837,7 +829,7 @@ int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out) 
 }
 
 int eph_solar_eclipse_next_ut(double jd_ut, int direction, eph_solar_eclipse* out) {
-    if (eph_solar_eclipse_next(eph_ut_to_tt(jd_ut, year_of(jd_ut)), direction, out) != 0)
+    if (eph_solar_eclipse_next(eph_ut_to_tt(jd_ut), direction, out) != 0)
         return -1;
     out->maximum = tt_to_ut_if(out->maximum);
     out->partial_begin = tt_to_ut_if(out->partial_begin);
@@ -851,19 +843,19 @@ int eph_solar_eclipse_next_ut(double jd_ut, int direction, eph_solar_eclipse* ou
 
 int eph_solar_eclipse_where_ut(double jd_ut, double* latitude, double* longitude,
                                double* width_km) {
-    return eph_solar_eclipse_where_ex(eph_ut_to_tt(jd_ut, year_of(jd_ut)),
+    return eph_solar_eclipse_where(eph_ut_to_tt(jd_ut),
                                       latitude, longitude, width_km);
 }
 
 int eph_solar_eclipse_how_ut(double jd_ut, const eph_observer* observer,
                              eph_local_eclipse_state* out) {
-    return eph_solar_eclipse_how(eph_ut_to_tt(jd_ut, year_of(jd_ut)), observer, out);
+    return eph_solar_eclipse_how(eph_ut_to_tt(jd_ut), observer, out);
 }
 
 int eph_solar_eclipse_local_ut(double jd_ut, const eph_observer* observer,
                                int direction, int flags,
                                eph_local_solar_eclipse* out) {
-    if (eph_solar_eclipse_local_ex(eph_ut_to_tt(jd_ut, year_of(jd_ut)),
+    if (eph_solar_eclipse_local(eph_ut_to_tt(jd_ut),
                                    observer, direction, flags, out) != 0)
         return -1;
     out->maximum = tt_to_ut_if(out->maximum);
@@ -877,7 +869,7 @@ int eph_solar_eclipse_local_ut(double jd_ut, const eph_observer* observer,
 }
 
 int eph_lunar_eclipse_next_ut(double jd_ut, int direction, eph_lunar_eclipse* out) {
-    if (eph_lunar_eclipse_next(eph_ut_to_tt(jd_ut, year_of(jd_ut)), direction, out) != 0)
+    if (eph_lunar_eclipse_next(eph_ut_to_tt(jd_ut), direction, out) != 0)
         return -1;
     out->maximum = tt_to_ut_if(out->maximum);
     out->penumbral_begin = tt_to_ut_if(out->penumbral_begin);
@@ -896,15 +888,11 @@ int eph_lunar_eclipse_next_ut(double jd_ut, int direction, eph_lunar_eclipse* ou
 extern "C" {
 
 int eph_solar_eclipse_next(double, int, eph_solar_eclipse*) { return -1; }
-int eph_solar_eclipse_where(double, double*, double*) { return -1; }
-int eph_solar_eclipse_where_ex(double, double*, double*, double*) { return -1; }
+int eph_solar_eclipse_where(double, double*, double*, double*) { return -1; }
 int eph_solar_eclipse_how(double, const eph_observer*, eph_local_eclipse_state*) {
     return -1;
 }
-int eph_solar_eclipse_local(double, const eph_observer*, int, eph_local_solar_eclipse*) {
-    return -1;
-}
-int eph_solar_eclipse_local_ex(double, const eph_observer*, int, int,
+int eph_solar_eclipse_local(double, const eph_observer*, int, int,
                                eph_local_solar_eclipse*) {
     return -1;
 }

@@ -94,7 +94,7 @@ import {
 - **`loadDe440(eph, { from?, to?, centuries? })`** — asynchronously reads and loads the selected chunks into `eph` via `eph.loadData(bytes)`; returns the loaded `De440Century[]`. Passing `centuries` overrides `from`/`to`.
 - **`loadDe440Sync(eph, { from?, to?, centuries? })`** — synchronous equivalent of `loadDe440`.
 
-## Browsers, bundlers, and older Node
+## Browsers and bundlers
 
 - **Browsers & bundlers (Vite, Rollup, webpack, esbuild):** the package exports `./data/*`, so you can import individual binary files as asset URLs or serve them from your CDN and pass the bytes to `eph.loadData`:
   ```js
@@ -102,16 +102,6 @@ import {
 
   const bytes = new Uint8Array(await (await fetch(de440_2000)).arrayBuffer());
   eph.loadData(bytes);
-  ```
-- **Node 18 – 20.15 (before `process.getBuiltinModule`):** use async `loadDe440(eph, ...)` (works on Node 18+), or load synchronously with `node:fs`:
-  ```js
-  import { readFileSync } from 'node:fs';
-  import { createRequire } from 'node:module';
-
-  const require = createRequire(import.meta.url);
-  for (const y of [1900, 2000]) {
-    eph.loadData(new Uint8Array(readFileSync(require.resolve(`@astrologer/ephemera-de440/data/de440-${y}.bin`))));
-  }
   ```
 
 ## C, Python, Swift, and Kotlin

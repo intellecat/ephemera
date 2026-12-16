@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
         eph_body body = (eph_body)i;
         if (body == EPH_EARTH) continue;
         eph_position p;
-        if (eph_position_apparent_ut(body, jd_ut, y, &p) != 0) continue;
+        if (eph_position_apparent_ut(body, jd_ut, &p) != 0) continue;
         char z[64];
         format_zodiac(p.longitude, z, sizeof z);
         printf("%-8s %-24s %11.5f deg %14.9f %8.4f deg%s\n",

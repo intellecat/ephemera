@@ -10,7 +10,7 @@ namespace {
 
 /* Step (days) short enough that no two sign changes fit in one, even
  * around a planet's station. */
-double search_step(eph_body body) {
+double search_step(int body) {
     switch (body) {
         case EPH_MOON: return 0.5;
         case EPH_TRUE_NODE: return 0.25;
@@ -24,7 +24,7 @@ double search_step(eph_body body) {
 /* Upper bounds (degrees/day, with margin) on how fast the apparent
  * geocentric longitude can change: far from a target, the search may step
  * as far as the body could possibly move. */
-double max_longitude_rate(eph_body body) {
+double max_longitude_rate(int body) {
     double h, g, radius, q;
     if (eph::is_minor(body) && eph::minor_info(body, h, g, radius, q)) {
         /* From the closest approach to the Earth: up to ~40 km/s over a
@@ -56,7 +56,7 @@ double max_longitude_rate(eph_body body) {
 }
 
 /* The same for the heliocentric longitude. */
-double max_heliocentric_rate(eph_body body) {
+double max_heliocentric_rate(int body) {
     double h, g, radius, q;
     if (eph::is_minor(body) && eph::minor_info(body, h, g, radius, q))
         /* At perihelion: ~ sqrt(2 GM / q) / q (radians/day). */
@@ -144,18 +144,11 @@ bool find_zero(F f, double jd, int direction, double max_days, double step,
                         angular, found);
 }
 
-double year_of(double jd) {
-    int y, m;
-    double d;
-    eph_calendar_date(jd, &y, &m, &d);
-    return y + (jd - eph_julian_date(y, 1, 1.0)) / 365.25;
-}
-
 /* The sidereal crossings: the ayanamsa is evaluated at each trial time,
  * so one root finding gives the exact moment.  ayan(t) is NaN when it
  * cannot be evaluated (a star-based system without the stars). */
 template <typename A>
-int sidereal_crossing(eph_body body, double longitude, bool helio, A ayan, double jd_tt,
+int sidereal_crossing(int body, double longitude, bool helio, A ayan, double jd_tt,
                       int direction, double max_days, double* jd_out) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {
@@ -184,7 +177,7 @@ int sidereal_crossing(eph_body body, double longitude, bool helio, A ayan, doubl
 
 extern "C" {
 
-int eph_longitude_crossing(eph_body body, double longitude, double jd_tt,
+int eph_longitude_crossing(int body, double longitude, double jd_tt,
                            int direction, double max_days, double* jd_out) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {
@@ -200,18 +193,18 @@ int eph_longitude_crossing(eph_body body, double longitude, double jd_tt,
                : -1;
 }
 
-int eph_longitude_crossing_ut(eph_body body, double longitude, double jd_ut,
+int eph_longitude_crossing_ut(int body, double longitude, double jd_ut,
                               int direction, double max_days, double* jd_out) {
     if (!jd_out) return -1;
     double tt;
-    if (eph_longitude_crossing(body, longitude, eph_ut_to_tt(jd_ut, year_of(jd_ut)),
+    if (eph_longitude_crossing(body, longitude, eph_ut_to_tt(jd_ut),
                                direction, max_days, &tt) != 0)
         return -1;
-    *jd_out = eph_tt_to_ut(tt, year_of(tt));
+    *jd_out = eph_tt_to_ut(tt);
     return 0;
 }
 
-int eph_heliocentric_crossing(eph_body body, double longitude, double jd_tt,
+int eph_heliocentric_crossing(int body, double longitude, double jd_tt,
                               int direction, double max_days, double* jd_out) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {
@@ -226,15 +219,15 @@ int eph_heliocentric_crossing(eph_body body, double longitude, double jd_tt,
                : -1;
 }
 
-int eph_longitude_crossing_sidereal(eph_body body, double longitude,
-                                    eph_ayanamsa_system system, double jd_tt,
+int eph_longitude_crossing_sidereal(int body, double longitude,
+                                    int system, double jd_tt,
                                     int direction, double max_days, double* jd_out) {
     return sidereal_crossing(body, longitude, false,
                              [system](double t) { return eph_ayanamsa(system, t); }, jd_tt,
                              direction, max_days, jd_out);
 }
 
-int eph_longitude_crossing_sidereal_custom(eph_body body, double longitude,
+int eph_longitude_crossing_sidereal_custom(int body, double longitude,
                                            double jd_t0, double value_t0, double jd_tt,
                                            int direction, double max_days, double* jd_out) {
     return sidereal_crossing(
@@ -243,15 +236,15 @@ int eph_longitude_crossing_sidereal_custom(eph_body body, double longitude,
         max_days, jd_out);
 }
 
-int eph_heliocentric_crossing_sidereal(eph_body body, double longitude,
-                                       eph_ayanamsa_system system, double jd_tt,
+int eph_heliocentric_crossing_sidereal(int body, double longitude,
+                                       int system, double jd_tt,
                                        int direction, double max_days, double* jd_out) {
     return sidereal_crossing(body, longitude, true,
                              [system](double t) { return eph_ayanamsa(system, t); }, jd_tt,
                              direction, max_days, jd_out);
 }
 
-int eph_heliocentric_crossing_sidereal_custom(eph_body body, double longitude,
+int eph_heliocentric_crossing_sidereal_custom(int body, double longitude,
                                               double jd_t0, double value_t0, double jd_tt,
                                               int direction, double max_days,
                                               double* jd_out) {
@@ -261,7 +254,7 @@ int eph_heliocentric_crossing_sidereal_custom(eph_body body, double longitude,
         max_days, jd_out);
 }
 
-int eph_node_crossing(eph_body body, double jd_tt, int direction,
+int eph_node_crossing(int body, double jd_tt, int direction,
                       double max_days, double* jd_out, double* longitude) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {
@@ -283,7 +276,7 @@ int eph_node_crossing(eph_body body, double jd_tt, int direction,
     return p.latitude_speed >= 0.0 ? 1 : 2;
 }
 
-int eph_station(eph_body body, double jd_tt, int direction, double max_days,
+int eph_station(int body, double jd_tt, int direction, double max_days,
                 double* jd_out) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {

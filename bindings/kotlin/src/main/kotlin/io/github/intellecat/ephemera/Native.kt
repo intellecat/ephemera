@@ -6,6 +6,7 @@ internal object Native {
         System.loadLibrary("ephemera")
     }
 
+    @JvmStatic external fun version(): String
     @JvmStatic external fun loadData(data: ByteArray): Int
     @JvmStatic external fun loadFile(path: String): Int
     @JvmStatic external fun loadEmbedded(): Int
@@ -14,8 +15,8 @@ internal object Native {
     @JvmStatic external fun julianDate(year: Int, month: Int, day: Double): Double
     @JvmStatic external fun calendarDate(jd: Double): DoubleArray
     @JvmStatic external fun deltaT(year: Double): Double
-    @JvmStatic external fun utToTt(jd: Double, year: Double): Double
-    @JvmStatic external fun ttToUt(jd: Double, year: Double): Double
+    @JvmStatic external fun utToTt(jd: Double): Double
+    @JvmStatic external fun ttToUt(jd: Double): Double
     @JvmStatic external fun utcToJd(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Double): DoubleArray?
     @JvmStatic external fun tdbMinusTt(jd: Double): Double
     @JvmStatic external fun siderealTime(jd: Double): Double
@@ -28,15 +29,15 @@ internal object Native {
 
     @JvmStatic external fun refraction(trueAlt: Double, pressureHpa: Double, tempC: Double): Double
     @JvmStatic external fun equatorialToHorizontal(ra: Double, dec: Double, jdUt: Double, lon: Double, lat: Double, pressureHpa: Double, tempC: Double): DoubleArray
-    @JvmStatic external fun horizontalUt(body: Int, jdUt: Double, year: Double, lon: Double, lat: Double, elevation: Double, pressureHpa: Double, tempC: Double): DoubleArray?
-    @JvmStatic external fun starHorizontalUt(index: Int, jdUt: Double, year: Double, lon: Double, lat: Double, elevation: Double, pressureHpa: Double, tempC: Double): DoubleArray?
+    @JvmStatic external fun horizontalUt(body: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double, pressureHpa: Double, tempC: Double): DoubleArray?
+    @JvmStatic external fun starHorizontalUt(index: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double, pressureHpa: Double, tempC: Double): DoubleArray?
     @JvmStatic external fun riseSetUt(body: Int, event: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double, flags: Int, horizonAlt: Double, pressureHpa: Double, tempC: Double): Double
     @JvmStatic external fun starRiseSetUt(index: Int, event: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double, flags: Int, horizonAlt: Double, pressureHpa: Double, tempC: Double): Double
 
-    @JvmStatic external fun position(body: Int, jd: Double, year: Double, mode: Int): DoubleArray?
+    @JvmStatic external fun position(body: Int, jd: Double, mode: Int): DoubleArray?
     @JvmStatic external fun heliocentric(body: Int, jd: Double): DoubleArray?
     @JvmStatic external fun bodyName(body: Int): String
-    @JvmStatic external fun topocentric(body: Int, jd: Double, year: Double, lon: Double, lat: Double, elevation: Double): DoubleArray?
+    @JvmStatic external fun topocentric(body: Int, jd: Double, lon: Double, lat: Double, elevation: Double): DoubleArray?
 
     @JvmStatic external fun ascMc(jd: Double, lon: Double, lat: Double): DoubleArray
     @JvmStatic external fun houses(jd: Double, lon: Double, lat: Double, system: Int): DoubleArray?
@@ -77,7 +78,7 @@ internal object Native {
     @JvmStatic external fun starName(index: Int): String
     @JvmStatic external fun starDesignation(index: Int): String
     @JvmStatic external fun starMagnitude(index: Int): Double
-    @JvmStatic external fun starPosition(index: Int, jd: Double, year: Double): DoubleArray?
+    @JvmStatic external fun starPosition(index: Int, jd: Double): DoubleArray?
 
     @JvmStatic external fun ayanamsa(system: Int, jd: Double): Double
     @JvmStatic external fun ayanamsaCustom(jd0: Double, value0: Double, jd: Double): Double

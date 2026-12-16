@@ -2,18 +2,20 @@
 // Usage: node tests/test_npm.mjs <package dir>
 import { pathToFileURL } from 'url';
 import { join, resolve } from 'path';
+import { readFileSync } from 'fs';
 
 const dir = resolve(process.argv[2]);
-const { createEphemera, createEphemeraSync, fromWasmSync, load, Body, HouseSystem,
+const { createEphemera, createEphemeraSync, fromWasmSync, VERSION, Body, HouseSystem,
         Ayanamsa, RiseEvent, RiseFlag } =
   await import(pathToFileURL(join(dir, 'index.mjs')).href);
 let fails = 0;
 const check = (ok, what) => { if (!ok) { console.log('FAIL:', what); fails++; } };
 
 const eph = await createEphemera();
-check(load === createEphemera, 'deprecated load alias');
+check(VERSION === JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version, 'VERSION matches package.json');
 const jd = eph.julianDate(2026, 1, 1.5);
 check(eph.position(Body.Moon, jd) !== null, 'default module: Moon');
+check(/^1\.0\.0/.test(eph.version()), `module version ${eph.version()}`);
 check(eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus)?.length === 12, 'houses');
 check(Math.abs(eph.ayanamsa(Ayanamsa.Lahiri, 2451545.0) - 23.857092325) < 1e-6, 'Lahiri');
 
@@ -69,7 +71,7 @@ check(core.solarEclipse(2460400.0)?.saros === 139, 'core: eclipse');
   check(loc && loc.saros === 126 && loc.sarosMember === 48 && loc.partialVisible && loc.maxVisible &&
         loc.sunset > 0 && loc.azimuth > 260 && loc.azimuth < 310, 'solarEclipseLocal horizon fields');
   const locUt = sync.solarEclipseLocalUT(sync.julianDate(2026, 8, 1.0), -3.7038, 40.4168);
-  check(locUt && Math.abs(locUt.maximum - sync.ttToUt(loc.maximum, 2026.6)) < 1e-5, 'solarEclipseLocalUT');
+  check(locUt && Math.abs(locUt.maximum - sync.ttToUt(loc.maximum)) < 1e-5, 'solarEclipseLocalUT');
   const le = sync.lunarEclipseUT(sync.julianDate(2026, 3, 1.0));
   check(le && le.saros === 133 && le.sarosMember === 27, 'lunarEclipseUT sarosMember');
 }

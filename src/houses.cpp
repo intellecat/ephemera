@@ -126,7 +126,7 @@ int eph_asc_mc(double jd_ut, const eph_observer* obs, double* asc,
     return 0;
 }
 
-int eph_houses(double jd_ut, const eph_observer* obs, eph_house_system sys,
+int eph_houses(double jd_ut, const eph_observer* obs, int sys,
                double cusps[12]) {
     if (!obs || !cusps) return -1;
     const double eps = true_obliquity(jd_ut);
@@ -275,6 +275,7 @@ int eph_houses(double jd_ut, const eph_observer* obs, eph_house_system sys,
 
 int eph_house_angles(double jd_ut, const eph_observer* obs, eph_angles* out) {
     if (!obs || !out) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     const double eps = true_obliquity(jd_ut);
     const double ramc = eph::normalize(eph::gast_degrees(jd_ut) * eph::DEG +
                                        obs->longitude);

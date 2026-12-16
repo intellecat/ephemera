@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     for (const TopoRef& r : kTopoRef) {
         eph_observer obs = {r.lon * D2R, r.lat * D2R, r.elev};
         eph_position p;
-        if (eph_position_topocentric_ut((eph_body)r.body, r.jd_ut, r.year, &obs,
+        if (eph_position_topocentric_ut((eph_body)r.body, r.jd_ut, &obs,
                                         &p) != 0) {
             std::printf("FAIL: body %d returned error\n", r.body);
             return 1;

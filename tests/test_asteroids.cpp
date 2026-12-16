@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
     double maxlon = 0.0, maxlat = 0.0;
     for (const AstRef& r : kAstRef) {
         eph_position p;
-        if (eph_position_apparent_ut((eph_body)r.body, r.jd_ut, r.year, &p) != 0) {
+        if (eph_position_apparent_ut((eph_body)r.body, r.jd_ut, &p) != 0) {
             std::printf("FAIL: body %d error\n", r.body);
             return 1;
         }

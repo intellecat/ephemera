@@ -69,7 +69,7 @@ const MeanElements kMean[] = {
 double poly(const double c[4], double T) { return c[0] + T * (c[1] + T * (c[2] + T * c[3])); }
 
 /* Sun / planet mass ratios (IAU 2009 / DE440) for GM = k^2 (1 + m). */
-double planet_mass(eph_body body) {
+double planet_mass(int body) {
     switch (body) {
         case EPH_MERCURY: return 1.0 / 6023657.33;
         case EPH_VENUS: return 1.0 / 408523.719;
@@ -97,7 +97,7 @@ struct Elements {
 /* Heliocentric position (AU), mean ecliptic of date: the geometric
  * geocentric position plus the Earth's, so that the DE440 corrections and
  * tables (when loaded) apply as they do to the positions. */
-bool heliocentric(eph_body body, double jd, Vec3& v) {
+bool heliocentric(int body, double jd, Vec3& v) {
     double blon, blat, bdist, slon, slat, sdist;
     if (!eph::position_geometric_nospeed_tt(body, jd, blon, blat, bdist) ||
         !eph::position_geometric_nospeed_tt(EPH_SUN, jd, slon, slat, sdist))
@@ -122,7 +122,7 @@ Vec3 date_to_date(double t1, double t0, const Vec3& v) {
 
 /* Osculating elements from the heliocentric state: the velocity from a
  * fourth-order central difference of positions carried to one frame. */
-bool osculating(eph_body body, double jd, Elements& el) {
+bool osculating(int body, double jd, Elements& el) {
     if (body == EPH_EARTH || body == EPH_SUN || body == EPH_MOON ||
         (body >= EPH_MEAN_NODE && !eph::is_minor(body)))
         return false;
@@ -156,7 +156,7 @@ bool osculating(eph_body body, double jd, Elements& el) {
     return true;
 }
 
-bool mean(eph_body body, double jd, Elements& el) {
+bool mean(int body, double jd, Elements& el) {
     if (body < EPH_MERCURY || body > EPH_NEPTUNE || body == EPH_EARTH) return false;
     const MeanElements& m = kMean[body];
     const double T = (jd - eph::J2000) / eph::DAYS_PER_CENTURY;
@@ -185,7 +185,7 @@ void points(const Elements& el, Vec3 out[4]) {
 }
 
 /* Elements and points at jd; the geocentric points need the Sun. */
-bool evaluate(eph_body body, double jd, eph_orbit_method method, Elements& el,
+bool evaluate(int body, double jd, int method, Elements& el,
               Vec3 helio[4], Vec3 geo[4], double& dpsi) {
     const bool ok = method == EPH_ORBIT_MEAN         ? mean(body, jd, el)
                     : method == EPH_ORBIT_OSCULATING ? osculating(body, jd, el)
@@ -212,8 +212,9 @@ void spherical(const Vec3& v, double dpsi, double& lon, double& lat, double& r) 
 
 extern "C" {
 
-int eph_orbit_tt(eph_body body, double jd_tt, eph_orbit_method method, eph_orbit* out) {
+int eph_orbit_tt(int body, double jd_tt, int method, eph_orbit* out) {
     if (!out) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
     Elements el, e1, e2;
     Vec3 h[4], g[4], h1[4], g1[4], h2[4], g2[4];
     double dpsi, dpsi1, dpsi2;
@@ -243,9 +244,9 @@ int eph_orbit_tt(eph_body body, double jd_tt, eph_orbit_method method, eph_orbit
     return 0;
 }
 
-int eph_orbit_ut(eph_body body, double jd_ut, double year, eph_orbit_method method,
+int eph_orbit_ut(int body, double jd_ut, int method,
                  eph_orbit* out) {
-    return eph_orbit_tt(body, eph_ut_to_tt(jd_ut, year), method, out);
+    return eph_orbit_tt(body, eph_ut_to_tt(jd_ut), method, out);
 }
 
 }  // extern "C"

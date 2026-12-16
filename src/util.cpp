@@ -43,11 +43,10 @@ int eph_utc_to_jd(int year, int month, int day, int hour, int minute,
     /* A leap second (second >= 60) only exists at the end of a day before
      * a table entry. */
     const double jd = jd0 + (hour + (minute + second / 60.0) / 60.0) / 24.0;
-    const double year_frac = year + (jd0 - eph_julian_date(year, 1, 1.0)) / 365.25;
     if (jd0 < kLeapSeconds[0].jd) {
         /* Before 1972: UTC was kept within ~0.1 s of UT. */
         if (jd_ut) *jd_ut = jd;
-        if (jd_tt) *jd_tt = eph_ut_to_tt(jd, year_frac);
+        if (jd_tt) *jd_tt = eph_ut_to_tt(jd);
         return 0;
     }
     int leap = kLeapSeconds[0].tai_utc;
@@ -56,7 +55,7 @@ int eph_utc_to_jd(int year, int month, int day, int hour, int minute,
     /* TT = TAI + 32.184 s exactly; UT1 from Delta-T (within ~0.1 s). */
     const double tt = jd + (leap + 32.184) / 86400.0;
     if (jd_tt) *jd_tt = tt;
-    if (jd_ut) *jd_ut = eph_tt_to_ut(tt, year_frac);
+    if (jd_ut) *jd_ut = eph_tt_to_ut(tt);
     return 0;
 }
 
@@ -64,11 +63,7 @@ int eph_equation_of_time(double jd_ut, double* e_days) {
     if (!e_days) return -1;
     /* Apparent minus mean solar time: the Sun's true hour angle at
      * Greenwich + 12 h, minus the UT of day. */
-    int y, m;
-    double d;
-    eph_calendar_date(jd_ut, &y, &m, &d);
-    const double year = y + (jd_ut - eph_julian_date(y, 1, 1.0)) / 365.25;
-    const double jd_tt = eph_ut_to_tt(jd_ut, year);
+    const double jd_tt = eph_ut_to_tt(jd_ut);
     eph_position sun;
     if (eph_position_apparent_tt(EPH_SUN, jd_tt, &sun) != 0) return -1;
     double ra, dec;
@@ -85,6 +80,10 @@ double eph_midpoint(double a, double b) {
     const double d = eph::normalize(b - a + eph::PI) - eph::PI;
     return eph::normalize(a + d / 2.0);
 }
+
+const char* eph_version(void) { return EPH_VERSION_STRING; }
+
+int eph_version_number(void) { return EPH_VERSION_NUMBER; }
 
 void eph_split_longitude(double longitude, int* sign, int* degrees,
                          int* minutes, double* seconds) {

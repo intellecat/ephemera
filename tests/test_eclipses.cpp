@@ -5,6 +5,7 @@
  * tests/eclipse_ref.h, tools/make_eclipse_reference.py). */
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "eclipse_nasa_ref.h"
 #include "eclipse_ref.h"
@@ -92,7 +93,7 @@ int main(int argc, char** argv) {
         check(r.max, 24, "backward search (s)", l.maximum, kNasaLunar[i].max, 30, sec);
         double lat, lon;
         if (!(e.type & EPH_ECLIPSE_NONCENTRAL) && e.type != EPH_ECLIPSE_PARTIAL) {
-            if (eph_solar_eclipse_where(e.maximum, &lat, &lon) != 0) {
+            if (eph_solar_eclipse_where(e.maximum, &lat, &lon, NULL) != 0) {
                 ++failures;
                 std::printf("FAIL where at %.5f\n", r.max);
             }
@@ -164,7 +165,7 @@ int main(int argc, char** argv) {
         const eph_observer o = {kPlaces[r.place][0] * kDeg, kPlaces[r.place][1] * kDeg,
                                 kPlaces[r.place][2]};
         eph_local_solar_eclipse e;
-        if (eph_solar_eclipse_local(r.global_max - 1, &o, 1, &e) != 0) {
+        if (eph_solar_eclipse_local(r.global_max - 1, &o, 1, EPH_ECLIPSE_VISIBLE_ONLY, &e) != 0) {
             std::printf("FAIL: no local eclipse after %.1f\n", r.global_max - 1);
             return 1;
         }
@@ -209,7 +210,7 @@ int main(int argc, char** argv) {
                         se.saros, se.saros_member, se.core_diameter_km);
         }
         double wlat = 0, wlon = 0, wkm = 0;
-        if (eph_solar_eclipse_where_ex(se.maximum, &wlat, &wlon, &wkm) != 0 ||
+        if (eph_solar_eclipse_where(se.maximum, &wlat, &wlon, &wkm) != 0 ||
             std::fabs(wkm - se.core_diameter_km) > 1e-6) {
             ++failures;
             std::printf("FAIL where_ex width %.3f vs %.3f\n", wkm, se.core_diameter_km);
@@ -239,7 +240,7 @@ int main(int argc, char** argv) {
         const eph_observer tokyo = {139.6917 * kDeg, 35.6895 * kDeg, 0.0};
         const double jd_2026 = eph_julian_date(2026, 8, 1.0);
         eph_local_solar_eclipse loc_mad, loc_tok_vis, loc_tok_all;
-        if (eph_solar_eclipse_local(jd_2026, &madrid, 1, &loc_mad) != 0 ||
+        if (eph_solar_eclipse_local(jd_2026, &madrid, 1, EPH_ECLIPSE_VISIBLE_ONLY, &loc_mad) != 0 ||
             loc_mad.saros != 126 || loc_mad.saros_member != 48 ||
             !loc_mad.partial_visible || !loc_mad.max_visible ||
             loc_mad.sunset <= 0.0 ||
@@ -251,13 +252,13 @@ int main(int argc, char** argv) {
                         loc_mad.sunset, loc_mad.azimuth / kDeg);
         }
         /* Default local search from Tokyo must skip below-horizon eclipses. */
-        if (eph_solar_eclipse_local(jd_2026, &tokyo, 1, &loc_tok_vis) != 0 ||
+        if (eph_solar_eclipse_local(jd_2026, &tokyo, 1, EPH_ECLIPSE_VISIBLE_ONLY, &loc_tok_vis) != 0 ||
             !loc_tok_vis.partial_visible) {
             ++failures;
             std::printf("FAIL Tokyo default local search returned invisible eclipse\n");
         }
         /* Verify include-below-horizon option works and flags stay consistent. */
-        if (eph_solar_eclipse_local_ex(jd_2026, &tokyo, 1,
+        if (eph_solar_eclipse_local(jd_2026, &tokyo, 1,
                                        EPH_ECLIPSE_INCLUDE_BELOW_HORIZON,
                                        &loc_tok_all) != 0) {
             ++failures;
@@ -269,12 +270,12 @@ int main(int argc, char** argv) {
         eph_lunar_eclipse le_ut;
         if (eph_solar_eclipse_next_ut(jd_2024, 1, &se_ut) != 0 ||
             se_ut.saros != se.saros || se_ut.saros_member != se.saros_member ||
-            std::fabs(se_ut.maximum - eph_tt_to_ut(se.maximum, 2024.27)) > 1e-5 ||
+            std::fabs(se_ut.maximum - eph_tt_to_ut(se.maximum)) > 1e-5 ||
             eph_solar_eclipse_local_ut(jd_2026, &madrid, 1,
                                        EPH_ECLIPSE_VISIBLE_ONLY, &loc_ut) != 0 ||
-            std::fabs(loc_ut.maximum - eph_tt_to_ut(loc_mad.maximum, 2026.6)) > 1e-5 ||
+            std::fabs(loc_ut.maximum - eph_tt_to_ut(loc_mad.maximum)) > 1e-5 ||
             eph_lunar_eclipse_next_ut(eph_julian_date(2026, 3, 1.0), 1, &le_ut) != 0 ||
-            std::fabs(le_ut.maximum - eph_tt_to_ut(le.maximum, 2026.2)) > 1e-5) {
+            std::fabs(le_ut.maximum - eph_tt_to_ut(le.maximum)) > 1e-5) {
             ++failures;
             std::printf("FAIL UT eclipse wrappers mismatch\n");
         }
@@ -283,7 +284,7 @@ int main(int argc, char** argv) {
          * second/third contacts cleared, max_visible == 0, sunset > 0. */
         const eph_observer sao_paulo = {-46.6333 * kDeg, -23.5505 * kDeg, 0.0};
         eph_local_solar_eclipse loc_sp;
-        if (eph_solar_eclipse_local(eph_julian_date(1980, 8, 1.0), &sao_paulo, 1, &loc_sp) != 0 ||
+        if (eph_solar_eclipse_local(eph_julian_date(1980, 8, 1.0), &sao_paulo, 1, EPH_ECLIPSE_VISIBLE_ONLY, &loc_sp) != 0 ||
             loc_sp.type != EPH_ECLIPSE_PARTIAL ||
             loc_sp.second_contact != 0.0 || loc_sp.third_contact != 0.0 ||
             !loc_sp.partial_visible || loc_sp.max_visible ||
@@ -299,13 +300,13 @@ int main(int argc, char** argv) {
         const double jd_2021 = eph_julian_date(2021, 6, 1.0);
         eph_local_solar_eclipse loc_nyc;
         double nyc_rise_ut = 0.0;
-        if (eph_solar_eclipse_local(jd_2021, &nyc, 1, &loc_nyc) != 0 ||
+        if (eph_solar_eclipse_local(jd_2021, &nyc, 1, EPH_ECLIPSE_VISIBLE_ONLY, &loc_nyc) != 0 ||
             loc_nyc.saros != 147 || !loc_nyc.partial_visible || !loc_nyc.max_visible ||
             !(loc_nyc.sunrise > loc_nyc.first_contact && loc_nyc.sunrise < loc_nyc.fourth_contact) ||
             eph_rise_set_ut(EPH_SUN, EPH_RISE,
-                            eph_tt_to_ut(loc_nyc.first_contact, 2021.44), &nyc,
+                            eph_tt_to_ut(loc_nyc.first_contact), &nyc,
                             EPH_RISE_DISC_UPPER, 0.0, 0.0, 10.0, &nyc_rise_ut) != 0 ||
-            std::fabs(eph_tt_to_ut(loc_nyc.sunrise, 2021.44) - nyc_rise_ut) * 86400.0 > 0.5) {
+            std::fabs(eph_tt_to_ut(loc_nyc.sunrise) - nyc_rise_ut) * 86400.0 > 0.5) {
             ++failures;
             std::printf("FAIL NYC 2021-06-10 sunrise: saros=%d vis=%d/%d sunrise=%.5f rise=%.5f\n",
                         loc_nyc.saros, loc_nyc.partial_visible, loc_nyc.max_visible,
@@ -317,10 +318,10 @@ int main(int argc, char** argv) {
         const eph_observer tromso = {18.9553 * kDeg, 69.6492 * kDeg, 0.0};
         const double jd_2011 = eph_julian_date(2011, 1, 1.0);
         eph_local_solar_eclipse loc_tr_all, loc_tr_vis;
-        if (eph_solar_eclipse_local_ex(jd_2011, &tromso, 1,
+        if (eph_solar_eclipse_local(jd_2011, &tromso, 1,
                                        EPH_ECLIPSE_INCLUDE_BELOW_HORIZON, &loc_tr_all) != 0 ||
             loc_tr_all.saros != 151 || loc_tr_all.partial_visible || loc_tr_all.max_visible ||
-            eph_solar_eclipse_local(jd_2011, &tromso, 1, &loc_tr_vis) != 0 ||
+            eph_solar_eclipse_local(jd_2011, &tromso, 1, EPH_ECLIPSE_VISIBLE_ONLY, &loc_tr_vis) != 0 ||
             !loc_tr_vis.partial_visible || loc_tr_vis.maximum <= loc_tr_all.maximum) {
             ++failures;
             std::printf("FAIL Tromso 2011-01-04 polar: all(saros=%d vis=%d) vis(saros=%d vis=%d)\n",
@@ -331,6 +332,33 @@ int main(int argc, char** argv) {
 
     for (int i = 0; i < 32; ++i)
         if (names[i]) std::printf("  %-28s worst %.4f\n", names[i], worst[i]);
+    /* 1.0: result structs end in a zero-filled reserved tail, even when the
+     * memory held garbage before the call. */
+    {
+        auto zero = [](const double* r) {
+            for (int k = 0; k < 8; ++k) if (r[k] != 0.0) return false;
+            return true;
+        };
+        eph_solar_eclipse se;
+        eph_lunar_eclipse le;
+        eph_local_solar_eclipse lo;
+        eph_local_eclipse_state st;
+        std::memset(&se, 0xAB, sizeof se);
+        std::memset(&le, 0xAB, sizeof le);
+        std::memset(&lo, 0xAB, sizeof lo);
+        std::memset(&st, 0xAB, sizeof st);
+        const eph_observer madrid = {-3.7038 * kDeg, 40.4168 * kDeg, 0.0};
+        const double jd = 2461252.5; /* 2026-08-01 */
+        if (eph_solar_eclipse_next(jd, 1, &se) != 0 || !zero(se.reserved) ||
+            eph_lunar_eclipse_next(jd, 1, &le) != 0 || !zero(le.reserved) ||
+            eph_solar_eclipse_local(jd, &madrid, 1, EPH_ECLIPSE_VISIBLE_ONLY, &lo) != 0 ||
+            !zero(lo.reserved) ||
+            eph_solar_eclipse_how(lo.maximum, &madrid, &st) != 0 || !zero(st.reserved)) {
+            std::printf("FAIL: reserved fields not zero\n");
+            ++failures;
+        }
+    }
+
     std::printf("%s (%zu + %zu solar, %zu + %zu lunar, %zu local eclipses).\n",
                 failures ? "Eclipse checks FAILED" : "All eclipse checks passed",
                 sizeof kNasaSolar / sizeof *kNasaSolar, sizeof kGlobal / sizeof *kGlobal,

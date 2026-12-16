@@ -83,7 +83,7 @@ int main() {
         double worst[2] = {0.0, 0.0};
         for (const LahiriRef& r : kLahiriRef) {
             const int edition = r.jd_ut > 2460000.0; /* 0: 2019, 1: 2026 */
-            const double tt = eph_ut_to_tt(r.jd_ut, edition ? 2026.5 : 2019.5);
+            const double tt = eph_ut_to_tt(r.jd_ut);
             double dpsi, deps;
             eph_nutation(tt, &dpsi, &deps);
             const double d = std::fabs(

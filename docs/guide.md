@@ -185,10 +185,9 @@ Both follow the JavaScript API (degrees, nil/null when nothing is found);
 eph_load_file("data/eph-1as.bin");               /* once, at start-up   */
 
 double jd_ut = eph_julian_date(1992, 4, 12.0);   /* 1992-04-12 00:00 UT */
-double year  = 1992.25;                          /* for Delta-T         */
 
 eph_position moon;
-eph_position_apparent_ut(EPH_MOON, jd_ut, year, &moon);
+eph_position_apparent_ut(EPH_MOON, jd_ut, &moon);
 
 printf("Moon ecliptic longitude: %.6f deg\n", moon.longitude * 180.0 / M_PI);
 printf("Moon daily motion:       %.6f deg/day\n",
@@ -224,7 +223,7 @@ For an observer at a specific location, apply diurnal parallax:
 ```c
 eph_observer obs = { lon_rad, lat_rad, elevation_m };  /* east-positive */
 eph_position p;
-eph_position_topocentric_ut(EPH_MOON, jd_ut, year, &obs, &p);
+eph_position_topocentric_ut(EPH_MOON, jd_ut, &obs, &p);
 ```
 
 Validated to ~0.3" vs Skyfield/DE440s (1987-2005).  Uses apparent
@@ -234,7 +233,7 @@ refraction and rise/set/transit times, use the horizon functions:
 
 ```c
 eph_horizontal h;
-eph_horizontal_ut(EPH_MOON, jd_ut, year, &obs, 0.0, 10.0, &h);
+eph_horizontal_ut(EPH_MOON, jd_ut, &obs, 0.0, 10.0, &h);
 /* h.azimuth (clockwise from north), h.altitude (geometric), h.apparent_altitude */
 
 double jd_rise;
@@ -263,8 +262,8 @@ evaluated at the limb altitude so upper-limb sunrise occurs near the standard
   light deflection, annual aberration and nutation in longitude.
 * The Moon uses the mean-equinox-of-date series; nutation is applied for
   apparent positions.
-* The `year` argument to the `_ut` functions is only used to look up ΔT;
-  pass a fractional calendar year.  ΔT is observed up to the last IERS
+* The `_ut` functions convert UT to TT with ΔT taken at the date itself
+  (`eph_ut_to_tt`); there is no year argument.  ΔT is observed up to the last IERS
   data and a forecast after it (a few seconds off within a decade, tens
   of seconds by 2100); each second of ΔT error moves the Moon ~0.5" in
   UT-based positions.  Re-run `tools/gen_delta_t.py`
@@ -386,21 +385,21 @@ eph_solar_eclipse_next(jd_tt, +1, &e);   /* -1: previous */
   penumbra, 0.272281 umbra). Includes `saros`, `saros_member` (1-based index in
   the series), and `core_diameter_km` (umbra/antumbra diameter perpendicular to
   the shadow axis).
-* `eph_solar_eclipse_local` / `eph_solar_eclipse_local_ex`: the next solar eclipse
+* `eph_solar_eclipse_local`: the next solar eclipse
   seen from a place: contacts, magnitude, obscuration, Sun altitude and azimuth,
   `saros`/`saros_member`, `sunrise`/`sunset` when they fall during the eclipse,
   and `partial_visible`/`max_visible` flags (`partialVisible`/`maxVisible` in JS).
   **From 0.6.0**, eclipses whose Sun upper limb stays wholly below the refracted
   horizon are skipped by default (note: Swiss Ephemeris uses the lower limb, so
   Ephemera includes brief horizon-grazing eclipses that Swiss skips); pass
-  `EPH_ECLIPSE_INCLUDE_BELOW_HORIZON` to `eph_solar_eclipse_local_ex` (or
+  `EPH_ECLIPSE_INCLUDE_BELOW_HORIZON` as its `flags` (or
   `includeBelowHorizon: true` in bindings) to include them. When `max_visible` is
   false and `partial_visible` is true, `maximum`, `magnitude`, `obscuration`,
   `altitude`, and `azimuth` still report the geometric instant of greatest
   eclipse — call `eph_solar_eclipse_how` (`solarEclipseHow` / `solarEclipseHowUT`)
   at `sunrise` or `sunset` for the maximum visible phase. `eph_solar_eclipse_where`
-  / `eph_solar_eclipse_where_ex` return the point under the shadow axis (plus
-  `core_diameter_km`).
+  returns the point under the shadow axis and, unless `width_km` is NULL, the
+  core shadow's diameter there.
 * `eph_lunar_eclipse_next`: total, partial and penumbral eclipses, with
   `saros`/`saros_member`, umbral and penumbral magnitudes and contacts; the shadow
   is enlarged for the atmosphere by Danjon's rule.
@@ -432,7 +431,7 @@ Working Group on Star Names; built by `tools/make_stars.py`.
 ```c
 int i = eph_star_find("Regulus");        /* or "alf Leo", "HIP 49669" */
 eph_position p;
-eph_star_position_apparent_ut(i, jd_ut, year, &p);
+eph_star_position_apparent_ut(i, jd_ut, &p);
 ```
 
 Positions follow the stars' space motion (with parallax and radial
@@ -459,7 +458,7 @@ repository (`data/`):
 eph_load_file("data/eph-minor.bin");
 int i = eph_minor_find("Eros");            /* or "433", "433 Eros" */
 eph_position p;
-eph_position_apparent_ut(EPH_MINOR_BASE + i, jd_ut, year, &p);
+eph_position_apparent_ut(EPH_MINOR_BASE + i, jd_ut, &p);
 ```
 
 Body `EPH_MINOR_BASE + index` works with the position, heliocentric,

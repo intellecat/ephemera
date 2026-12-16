@@ -263,9 +263,8 @@ private func loadBuiltIn() -> Bool {
 
 @inline(__always) private func ready() { _ = builtInLoaded }
 
-private func year(_ jd: Double) -> Double { 2000.0 + (jd - 2451545.0) / 365.25 }
 
-private func body(_ b: Ephemera.Body) -> eph_body { eph_body(rawValue: UInt32(bitPattern: b.rawValue)) }
+private func body(_ b: Ephemera.Body) -> Int32 { b.rawValue }
 
 private func makePosition(_ p: eph_position) -> Ephemera.Position {
     Ephemera.Position(longitude: p.longitude * deg, latitude: p.latitude * deg, distance: p.distance,
@@ -331,15 +330,19 @@ extension Ephemera {
         return CalendarDate(year: Int(y), month: Int(m), day: d)
     }
 
+    /// The linked library's version, e.g. "1.0.0-rc.1".
+    public static var version: String { string(eph_version()) }
+
     /// TT - UT, seconds.
     public static func deltaT(_ year: Double) -> Double { eph_delta_t(year) }
 
-    public static func utToTT(_ jdUT: Double, year: Double? = nil) -> Double {
-        eph_ut_to_tt(jdUT, year ?? Self.yearOf(jdUT))
+    /// UT to TT, Delta-T taken at the date.
+    public static func utToTT(_ jdUT: Double) -> Double {
+        eph_ut_to_tt(jdUT)
     }
 
-    public static func ttToUT(_ jdTT: Double, year: Double? = nil) -> Double {
-        eph_tt_to_ut(jdTT, year ?? Self.yearOf(jdTT))
+    public static func ttToUT(_ jdTT: Double) -> Double {
+        eph_tt_to_ut(jdTT)
     }
 
     /// Civil UTC (leap seconds from 1972) to TT and UT Julian days; nil for an invalid date.
@@ -373,7 +376,6 @@ extension Ephemera {
         return eph_equation_of_time(jdUT, &e) == 0 ? e * 1440 : nil
     }
 
-    static func yearOf(_ jd: Double) -> Double { year(jd) }
 }
 
 // MARK: - Frames
@@ -430,11 +432,11 @@ extension Ephemera {
     /// Topocentric horizontal coordinates with refraction; nil without data.
     public static func horizontal(_ b: Body, jdUT: Double, longitude: Double, latitude: Double,
                                   elevation: Double = 0, pressureHpa: Double = 1013.25,
-                                  tempC: Double = 10, year: Double? = nil) -> Horizontal? {
+                                  tempC: Double = 10) -> Horizontal? {
         ready()
         var obs = observer(longitude, latitude, elevation)
         var out = eph_horizontal()
-        guard eph_horizontal_ut(body(b), jdUT, year ?? Self.yearOf(jdUT), &obs,
+        guard eph_horizontal_ut(body(b), jdUT, &obs,
                                 pressureHpa, tempC, &out) == 0 else { return nil }
         return Horizontal(azimuth: out.azimuth * deg, altitude: out.altitude * deg,
                           apparentAltitude: out.apparent_altitude * deg)
@@ -443,11 +445,11 @@ extension Ephemera {
     /// Horizontal coordinates of a catalogue star with refraction; nil without data.
     public static func starHorizontal(_ index: Int, jdUT: Double, longitude: Double, latitude: Double,
                                       elevation: Double = 0, pressureHpa: Double = 1013.25,
-                                      tempC: Double = 10, year: Double? = nil) -> Horizontal? {
+                                      tempC: Double = 10) -> Horizontal? {
         ready()
         var obs = observer(longitude, latitude, elevation)
         var out = eph_horizontal()
-        guard eph_star_horizontal_ut(Int32(index), jdUT, year ?? Self.yearOf(jdUT), &obs,
+        guard eph_star_horizontal_ut(Int32(index), jdUT, &obs,
                                      pressureHpa, tempC, &out) == 0 else { return nil }
         return Horizontal(azimuth: out.azimuth * deg, altitude: out.altitude * deg,
                           apparentAltitude: out.apparent_altitude * deg)
@@ -464,7 +466,7 @@ extension Ephemera {
         ready()
         var obs = observer(longitude, latitude, elevation)
         var out = 0.0
-        guard eph_rise_set_ut(body(b), eph_rise_event(rawValue: UInt32(event.rawValue)),
+        guard eph_rise_set_ut(body(b), event.rawValue,
                               jdUT, &obs, flags.rawValue, horizonAlt * rad,
                               pressureHpa, tempC, &out) == 0 else { return nil }
         return out
@@ -478,7 +480,7 @@ extension Ephemera {
         ready()
         var obs = observer(longitude, latitude, elevation)
         var out = 0.0
-        guard eph_star_rise_set_ut(Int32(index), eph_rise_event(rawValue: UInt32(event.rawValue)),
+        guard eph_star_rise_set_ut(Int32(index), event.rawValue,
                                    jdUT, &obs, flags.rawValue, horizonAlt * rad,
                                    pressureHpa, tempC, &out) == 0 else { return nil }
         return out
@@ -489,13 +491,11 @@ extension Ephemera {
 
 extension Ephemera {
     /// Geocentric ecliptic position of date for a UT Julian day, apparent by
-    /// default; nil without data.  `year` (fractional) selects ΔT.
-    public static func position(_ b: Body, jdUT: Double, apparent: Bool = true,
-                                year: Double? = nil) -> Position? {
+    /// default; nil without data.
+    public static func position(_ b: Body, jdUT: Double, apparent: Bool = true) -> Position? {
         ready()
-        let y = year ?? Self.yearOf(jdUT)
-        return readPosition { apparent ? eph_position_apparent_ut(body(b), jdUT, y, $0)
-                                       : eph_position_ut(body(b), jdUT, y, $0) }
+        return readPosition { apparent ? eph_position_apparent_ut(body(b), jdUT, $0)
+                                       : eph_position_ut(body(b), jdUT, $0) }
     }
 
     public static func position(_ b: Body, jdTT: Double, apparent: Bool = true) -> Position? {
@@ -522,11 +522,10 @@ extension Ephemera {
     /// Apparent position seen from a place (east longitude and latitude in
     /// degrees, elevation in metres).
     public static func topocentric(_ b: Body, jdUT: Double, longitude: Double, latitude: Double,
-                                   elevation: Double = 0, year: Double? = nil) -> Position? {
+                                   elevation: Double = 0) -> Position? {
         ready()
         var obs = observer(longitude, latitude, elevation)
-        let y = year ?? Self.yearOf(jdUT)
-        return readPosition { eph_position_topocentric_ut(body(b), jdUT, y, &obs, $0) }
+        return readPosition { eph_position_topocentric_ut(body(b), jdUT, &obs, $0) }
     }
 }
 
@@ -546,7 +545,7 @@ extension Ephemera {
                                   system: HouseSystem = .porphyry) -> HousesInfo? {
         var obs = observer(longitude, latitude)
         var cusps = [Double](repeating: 0, count: 12)
-        let rc = eph_houses(jdUT, &obs, eph_house_system(rawValue: UInt32(system.rawValue)), &cusps)
+        let rc = eph_houses(jdUT, &obs, system.rawValue, &cusps)
         guard rc >= 0 else { return nil }
         return HousesInfo(cusps: cusps.map { $0 * deg }, fallback: rc == 1)
     }
@@ -611,7 +610,7 @@ extension Ephemera {
         switch ayanamsa {
         case .system(let s):
             rc = eph_longitude_crossing_sidereal(body(b), longitude * rad,
-                                                 eph_ayanamsa_system(rawValue: UInt32(s.rawValue)),
+                                                 s.rawValue,
                                                  jdTT, dir, maxDays, &out)
         case .custom(let jdT0, let value):
             rc = eph_longitude_crossing_sidereal_custom(body(b), longitude * rad, jdT0, value * rad,
@@ -633,7 +632,7 @@ extension Ephemera {
             rc = eph_heliocentric_crossing(body(b), longitude * rad, jdTT, dir, maxDays, &out)
         case .system(let s)?:
             rc = eph_heliocentric_crossing_sidereal(body(b), longitude * rad,
-                                                    eph_ayanamsa_system(rawValue: UInt32(s.rawValue)),
+                                                    s.rawValue,
                                                     jdTT, dir, maxDays, &out)
         case .custom(let jdT0, let value)?:
             rc = eph_heliocentric_crossing_sidereal_custom(body(b), longitude * rad, jdT0, value * rad,
@@ -671,7 +670,7 @@ extension Ephemera {
     public static func orbit(_ b: Body, jdTT: Double, method: OrbitMethod = .mean) -> Orbit? {
         ready()
         var o = eph_orbit()
-        guard eph_orbit_tt(body(b), jdTT, eph_orbit_method(rawValue: UInt32(method.rawValue)), &o) == 0
+        guard eph_orbit_tt(body(b), jdTT, method.rawValue, &o) == 0
         else { return nil }
         let h = o.heliocentric, g = o.geocentric
         return Orbit(semiMajorAxis: o.semi_major_axis, eccentricity: o.eccentricity,
@@ -740,7 +739,7 @@ extension Ephemera {
         var obs = observer(longitude, latitude, elevation)
         var e = eph_local_solar_eclipse()
         let flags: Int32 = includeBelowHorizon ? 1 : 0
-        guard eph_solar_eclipse_local_ex(jdTT, &obs, Int32(direction), flags, &e) == 0 else { return nil }
+        guard eph_solar_eclipse_local(jdTT, &obs, Int32(direction), flags, &e) == 0 else { return nil }
         return makeLocalSolarEclipse(e)
     }
 
@@ -760,7 +759,7 @@ extension Ephemera {
     public static func solarEclipseWhere(jdTT: Double) -> GeoPoint? {
         ready()
         var lat = 0.0, lon = 0.0, wkm = 0.0
-        guard eph_solar_eclipse_where_ex(jdTT, &lat, &lon, &wkm) == 0 else { return nil }
+        guard eph_solar_eclipse_where(jdTT, &lat, &lon, &wkm) == 0 else { return nil }
         return GeoPoint(latitude: lat * deg, longitude: lon * deg, coreDiameterKm: wkm)
     }
 
@@ -853,10 +852,9 @@ extension Ephemera {
     public static func starDesignation(_ index: Int) -> String { string(eph_star_designation(Int32(index))) }
     public static func starMagnitude(_ index: Int) -> Double { eph_star_magnitude(Int32(index)) }
 
-    public static func starPosition(_ index: Int, jdUT: Double, year: Double? = nil) -> Position? {
+    public static func starPosition(_ index: Int, jdUT: Double) -> Position? {
         ready()
-        let y = year ?? Self.yearOf(jdUT)
-        return readPosition { eph_star_position_apparent_ut(Int32(index), jdUT, y, $0) }
+        return readPosition { eph_star_position_apparent_ut(Int32(index), jdUT, $0) }
     }
 }
 
@@ -866,7 +864,7 @@ extension Ephemera {
     /// Ayanamsa in degrees: sidereal = tropical - ayanamsa.
     public static func ayanamsa(_ system: Ayanamsa, jdTT: Double) -> Double {
         ready()
-        return eph_ayanamsa(eph_ayanamsa_system(rawValue: UInt32(system.rawValue)), jdTT) * deg
+        return eph_ayanamsa(system.rawValue, jdTT) * deg
     }
 
     /// A user-defined ayanamsa (degrees at jdT0) carried by the precession.
@@ -876,7 +874,7 @@ extension Ephemera {
 
     /// "Lahiri", "Fagan/Bradley", ...
     public static func name(of system: Ayanamsa) -> String {
-        string(eph_ayanamsa_name(eph_ayanamsa_system(rawValue: UInt32(system.rawValue))))
+        string(eph_ayanamsa_name(system.rawValue))
     }
 }
 

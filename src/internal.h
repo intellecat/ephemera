@@ -13,6 +13,10 @@ constexpr double DEG = PI / 180.0;
 constexpr double ARCSEC = DEG / 3600.0;
 
 constexpr double J2000 = 2451545.0;
+
+/* Fractional year of a Julian day (selects Delta-T): within 0.01 year of the
+ * calendar year over 1550-2650. */
+inline double year_of(double jd) { return 2000.0 + (jd - J2000) / 365.25; }
 constexpr double DAYS_PER_CENTURY = 36525.0;
 constexpr double DAYS_PER_MILLENNIUM = 365250.0;
 

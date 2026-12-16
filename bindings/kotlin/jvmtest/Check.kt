@@ -95,6 +95,8 @@ fun main(args: Array<String>) {
     check(Ephemera.riseSet(Body.SUN, RiseEvent.RISE, jd, 0.0, Double.NaN) == null, "riseSet with NaN latitude")
     check(Ephemera.riseSet(Body.SUN, RiseEvent.RISE, Double.NaN, 0.0, 51.5) == null, "riseSet at a NaN date")
 
+    check(Ephemera.version().startsWith("1.0.0"), "version ${Ephemera.version()}")
+
     if (fails == 0) println("All Kotlin binding checks passed.")
     exitProcess(if (fails == 0) 0 else 1)
 }

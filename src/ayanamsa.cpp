@@ -80,7 +80,7 @@ const struct {
 constexpr int kTableSystems = sizeof kSystems / sizeof kSystems[0];
 static_assert(kTableSystems + sizeof kStarSystems / sizeof kStarSystems[0] ==
                   EPH_AYANAMSA_COUNT,
-              "one entry per eph_ayanamsa_system");
+              "one entry per int");
 
 /* The star's apparent longitude without nutation, or NaN. */
 double star_longitude(unsigned hip, double jd_tt) {
@@ -91,7 +91,7 @@ double star_longitude(unsigned hip, double jd_tt) {
 
 extern "C" {
 
-double eph_ayanamsa(eph_ayanamsa_system system, double jd_tt) {
+double eph_ayanamsa(int system, double jd_tt) {
     if (system < 0 || system >= EPH_AYANAMSA_COUNT) return std::nan("");
     if (system < kTableSystems)
         return kSystems[system].j2000 * eph::DEG + precession(jd_tt);
@@ -100,7 +100,7 @@ double eph_ayanamsa(eph_ayanamsa_system system, double jd_tt) {
     return eph::normalize(lon - s.longitude * eph::DEG + eph::PI) - eph::PI;
 }
 
-const char* eph_ayanamsa_name(eph_ayanamsa_system system) {
+const char* eph_ayanamsa_name(int system) {
     if (system < 0 || system >= EPH_AYANAMSA_COUNT) return nullptr;
     return system < kTableSystems ? kSystems[system].name
                                   : kStarSystems[system - kTableSystems].name;

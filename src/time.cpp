@@ -167,12 +167,12 @@ double eph_tdb_minus_tt(double jd_tt) {
            0.000010 * T * std::sin(628.3076 * T + 4.2490);
 }
 
-double eph_ut_to_tt(double jd_ut, double year) {
-    return jd_ut + delta_t_seconds(year) / 86400.0;
+double eph_ut_to_tt(double jd_ut) {
+    return jd_ut + delta_t_seconds(eph::year_of(jd_ut)) / 86400.0;
 }
 
-double eph_tt_to_ut(double jd_tt, double year) {
-    return jd_tt - delta_t_seconds(year) / 86400.0;
+double eph_tt_to_ut(double jd_tt) {
+    return jd_tt - delta_t_seconds(eph::year_of(jd_tt)) / 86400.0;
 }
 
 double eph_mean_obliquity(double jd_tt) { return eph::mean_obliquity(jd_tt); }
@@ -196,7 +196,7 @@ void eph_ecliptic_to_equatorial_speed(double lon, double lat,
                                       ra, dec, ra_speed, dec_speed);
 }
 
-const char* eph_body_name(eph_body body) {
+const char* eph_body_name(int body) {
     if (body >= EPH_MINOR_BASE) {
         const char* name = eph_minor_name(body - EPH_MINOR_BASE);
         return name ? name : "?";

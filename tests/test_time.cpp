@@ -1,6 +1,7 @@
 /* Time helpers and utilities.  Usage: test_time <series data file> */
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 #include "ephemeris/ephemeris.h"
 #include "load_data.h"
@@ -99,16 +100,18 @@ int main(int argc, char** argv) {
      * the Delta-T table far out of range (segfault in 0.6.1 and earlier). */
     const double nan = std::nan("");
     check(std::isnan(eph_delta_t(nan)), "Delta-T of NaN is NaN");
-    check(std::isnan(eph_ut_to_tt(nan, 2000.0)) && std::isnan(eph_ut_to_tt(2451545.0, nan)) &&
-              std::isnan(eph_tt_to_ut(2451545.0, nan)),
-          "UT/TT conversion with NaN is NaN");
+    check(std::isnan(eph_ut_to_tt(nan)) && std::isnan(eph_tt_to_ut(nan)),
+          "UT/TT conversion of NaN is NaN");
+    /* Delta-T is taken at the date itself (1.0: no year argument). */
+    check(std::fabs((eph_ut_to_tt(2451545.0) - 2451545.0) * 86400.0 - eph_delta_t(2000.0)) < 1e-3 &&
+              std::fabs(eph_tt_to_ut(eph_ut_to_tt(2460000.5)) - 2460000.5) * 86400.0 < 1e-3,
+          "UT/TT conversion uses Delta-T at the date");
     check(std::isfinite(eph_delta_t(INFINITY)) || std::isinf(eph_delta_t(INFINITY)),
           "Delta-T of infinity does not crash");
     {
         eph_position p;
-        eph_position_apparent_ut(EPH_SUN, nan, 2000.0, &p);
-        eph_position_apparent_ut(EPH_MOON, 2451545.0, nan, &p);
-        eph_position_topocentric_ut(EPH_MOON, nan, nan, nullptr, &p);
+        eph_position_apparent_ut(EPH_SUN, nan, &p);
+        eph_position_topocentric_ut(EPH_MOON, nan, nullptr, &p);
         int y = -1, m = -1;
         double d = 0.0;
         eph_calendar_date(nan, &y, &m, &d);
@@ -118,6 +121,11 @@ int main(int argc, char** argv) {
         eph_split_longitude(nan, &sign, &deg, &min, &sec);
         check(sign == 0 && deg == 0 && min == 0 && std::isnan(sec), "split longitude of NaN");
     }
+
+    /* Version (1.0): the linked library matches this header. */
+    check(std::string(eph_version()) == EPH_VERSION_STRING &&
+              eph_version_number() == EPH_VERSION_NUMBER && EPH_VERSION_NUMBER >= 10000,
+          "version");
 
     if (g_fails == 0) std::printf("All time checks passed.\n");
     return g_fails == 0 ? 0 : 1;

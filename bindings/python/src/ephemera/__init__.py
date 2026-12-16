@@ -29,7 +29,7 @@ from typing import List, NamedTuple, Optional, Union
 from . import _native as _n
 from ._native import lib as _lib
 
-__version__ = "0.6.2"
+__version__ = "1.0.0rc1"
 
 DEG = 180.0 / math.pi
 _RAD = math.pi / 180.0
@@ -375,9 +375,6 @@ class SplitLongitude(NamedTuple):
 # ---- helpers -----------------------------------------------------------------
 
 
-def _year(jd: float) -> float:
-    return 2000.0 + (jd - 2451545.0) / 365.25
-
 
 def _position(p: _n.Position) -> Position:
     return Position(p.longitude * DEG, p.latitude * DEG, p.distance,
@@ -390,6 +387,11 @@ def _observer(lon: float, lat: float, elevation: float = 0.0) -> _n.Observer:
 
 def _str(b: Optional[bytes]) -> str:
     return b.decode("utf-8") if b else ""
+
+
+def native_version() -> str:
+    """The native library's version, e.g. "1.0.0-rc.1" (__version__ is this package's)."""
+    return _str(_lib.eph_version())
 
 
 # ---- data files -------------------------------------------------------------
@@ -451,12 +453,13 @@ def delta_t(year: float) -> float:
     return _lib.eph_delta_t(year)
 
 
-def ut_to_tt(jd_ut: float, year: Optional[float] = None) -> float:
-    return _lib.eph_ut_to_tt(jd_ut, _year(jd_ut) if year is None else year)
+def ut_to_tt(jd_ut: float) -> float:
+    """UT to TT, Delta-T taken at the date."""
+    return _lib.eph_ut_to_tt(jd_ut)
 
 
-def tt_to_ut(jd_tt: float, year: Optional[float] = None) -> float:
-    return _lib.eph_tt_to_ut(jd_tt, _year(jd_tt) if year is None else year)
+def tt_to_ut(jd_tt: float) -> float:
+    return _lib.eph_tt_to_ut(jd_tt)
 
 
 def utc_to_jd(year: Union[int, _dt.datetime], month: int = 1, day: int = 1, hour: int = 0,
@@ -544,23 +547,21 @@ def equatorial_to_horizontal(ra: float, dec: float, jd_ut: float,
 
 
 def horizontal(body: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
-               pressure_hpa: float = 1013.25, temp_c: float = 10.0,
-               year: Optional[float] = None) -> Optional[Horizontal]:
+               pressure_hpa: float = 1013.25, temp_c: float = 10.0) -> Optional[Horizontal]:
     """Topocentric horizontal coordinates (azimuth, altitude, apparent_altitude), degrees."""
     out = _n.Horizontal()
     obs = _observer(lon, lat, elevation)
-    rc = _lib.eph_horizontal_ut(body, jd_ut, _year(jd_ut) if year is None else year,
+    rc = _lib.eph_horizontal_ut(body, jd_ut,
                                 byref(obs), pressure_hpa, temp_c, byref(out))
     return Horizontal(out.azimuth * DEG, out.altitude * DEG, out.apparent_altitude * DEG) if rc == 0 else None
 
 
 def star_horizontal(index: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
-                    pressure_hpa: float = 1013.25, temp_c: float = 10.0,
-                    year: Optional[float] = None) -> Optional[Horizontal]:
+                    pressure_hpa: float = 1013.25, temp_c: float = 10.0) -> Optional[Horizontal]:
     """Horizontal coordinates of a catalogue star (azimuth, altitude, apparent_altitude), degrees."""
     out = _n.Horizontal()
     obs = _observer(lon, lat, elevation)
-    rc = _lib.eph_star_horizontal_ut(index, jd_ut, _year(jd_ut) if year is None else year,
+    rc = _lib.eph_star_horizontal_ut(index, jd_ut,
                                      byref(obs), pressure_hpa, temp_c, byref(out))
     return Horizontal(out.azimuth * DEG, out.altitude * DEG, out.apparent_altitude * DEG) if rc == 0 else None
 
@@ -595,13 +596,12 @@ def star_rise_set(index: int, event: int, jd_ut: float, lon: float, lat: float, 
 # ---- positions ---------------------------------------------------------------
 
 
-def position(body: int, jd_ut: float, apparent: bool = True,
-             year: Optional[float] = None) -> Optional[Position]:
+def position(body: int, jd_ut: float, apparent: bool = True) -> Optional[Position]:
     """Geocentric ecliptic position of date for a UT Julian day, apparent by
-    default; None without data.  ``year`` (fractional) selects ΔT."""
+    default; None without data."""
     out = _n.Position()
     fn = _lib.eph_position_apparent_ut if apparent else _lib.eph_position_ut
-    rc = fn(body, jd_ut, _year(jd_ut) if year is None else year, byref(out))
+    rc = fn(body, jd_ut, byref(out))
     return _position(out) if rc == 0 else None
 
 
@@ -626,13 +626,12 @@ def body_name(body: int) -> str:
     return _str(_lib.eph_body_name(body))
 
 
-def topocentric(body: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
-                year: Optional[float] = None) -> Optional[Position]:
+def topocentric(body: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0) -> Optional[Position]:
     """Apparent position seen from a place (east longitude, latitude in degrees,
     elevation in metres)."""
     out = _n.Position()
     obs = _observer(lon, lat, elevation)
-    rc = _lib.eph_position_topocentric_ut(body, jd_ut, _year(jd_ut) if year is None else year,
+    rc = _lib.eph_position_topocentric_ut(body, jd_ut,
                                           byref(obs), byref(out))
     return _position(out) if rc == 0 else None
 
@@ -822,7 +821,7 @@ def solar_eclipse_local(jd_tt: float, lon: float, lat: float, elevation: float =
     o = _n.LocalSolarEclipse()
     obs = _observer(lon, lat, elevation)
     flags = 1 if include_below_horizon else 0
-    if _lib.eph_solar_eclipse_local_ex(jd_tt, byref(obs), direction, flags, byref(o)) != 0:
+    if _lib.eph_solar_eclipse_local(jd_tt, byref(obs), direction, flags, byref(o)) != 0:
         return None
     return _local_solar_eclipse(o)
 
@@ -842,7 +841,7 @@ def solar_eclipse_local_ut(jd_ut: float, lon: float, lat: float, elevation: floa
 def solar_eclipse_where(jd_tt: float) -> Optional[GeoPoint]:
     """Where the shadow axis meets the Earth (plus core_diameter_km); None if it misses."""
     lat, lon, wkm = c_double(), c_double(), c_double()
-    if _lib.eph_solar_eclipse_where_ex(jd_tt, byref(lat), byref(lon), byref(wkm)) != 0:
+    if _lib.eph_solar_eclipse_where(jd_tt, byref(lat), byref(lon), byref(wkm)) != 0:
         return None
     return GeoPoint(lat.value * DEG, lon.value * DEG, wkm.value)
 
@@ -944,9 +943,9 @@ def star_magnitude(index: int) -> float:
     return _lib.eph_star_magnitude(index)
 
 
-def star_position(index: int, jd_ut: float, year: Optional[float] = None) -> Optional[Position]:
+def star_position(index: int, jd_ut: float) -> Optional[Position]:
     out = _n.Position()
-    rc = _lib.eph_star_position_apparent_ut(index, jd_ut, _year(jd_ut) if year is None else year,
+    rc = _lib.eph_star_position_apparent_ut(index, jd_ut,
                                             byref(out))
     return _position(out) if rc == 0 else None
 
