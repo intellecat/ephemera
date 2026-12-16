@@ -183,6 +183,21 @@ int main(int argc, char** argv) {
         }
     }
 
+    /* Bad arguments return -1, not "no event" (1). */
+    {
+        const double nan = std::nan("");
+        double t = 0.0;
+        eph_observer bad = {0.0, nan, 0.0};
+        eph_observer good = {0.0, 0.9, 0.0};
+        check(eph_rise_set_ut(EPH_SUN, EPH_RISE, 2461042.0, &bad, 0, 0.0, 0.0, 10.0, &t) == -1,
+              "rise/set with a NaN latitude is -1");
+        bad = {nan, 0.9, 0.0};
+        check(eph_rise_set_ut(EPH_SUN, EPH_RISE, 2461042.0, &bad, 0, 0.0, 0.0, 10.0, &t) == -1,
+              "rise/set with a NaN longitude is -1");
+        check(eph_rise_set_ut(EPH_SUN, EPH_RISE, nan, &good, 0, 0.0, 0.0, 10.0, &t) == -1,
+              "rise/set at a NaN date is -1");
+    }
+
     if (failures == 0) std::printf("All horizon & rise/set checks passed.\n");
     return failures ? 1 : 0;
 }

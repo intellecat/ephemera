@@ -95,6 +95,30 @@ int main(int argc, char** argv) {
               std::fabs(eph_midpoint(20 * D2R, 350 * D2R) / D2R - 5.0) < 1e-9,
           "midpoint across 0 Aries");
 
+    /* Non-finite input: NaN out, never a crash.  A NaN year used to index
+     * the Delta-T table far out of range (segfault in 0.6.1 and earlier). */
+    const double nan = std::nan("");
+    check(std::isnan(eph_delta_t(nan)), "Delta-T of NaN is NaN");
+    check(std::isnan(eph_ut_to_tt(nan, 2000.0)) && std::isnan(eph_ut_to_tt(2451545.0, nan)) &&
+              std::isnan(eph_tt_to_ut(2451545.0, nan)),
+          "UT/TT conversion with NaN is NaN");
+    check(std::isfinite(eph_delta_t(INFINITY)) || std::isinf(eph_delta_t(INFINITY)),
+          "Delta-T of infinity does not crash");
+    {
+        eph_position p;
+        eph_position_apparent_ut(EPH_SUN, nan, 2000.0, &p);
+        eph_position_apparent_ut(EPH_MOON, 2451545.0, nan, &p);
+        eph_position_topocentric_ut(EPH_MOON, nan, nan, nullptr, &p);
+        int y = -1, m = -1;
+        double d = 0.0;
+        eph_calendar_date(nan, &y, &m, &d);
+        check(y == 0 && m == 0 && std::isnan(d), "calendar date of NaN");
+        eph_calendar_date(1e300, &y, &m, &d);
+        check(y == 0 && m == 0 && std::isnan(d), "calendar date of a huge jd");
+        eph_split_longitude(nan, &sign, &deg, &min, &sec);
+        check(sign == 0 && deg == 0 && min == 0 && std::isnan(sec), "split longitude of NaN");
+    }
+
     if (g_fails == 0) std::printf("All time checks passed.\n");
     return g_fails == 0 ? 0 : 1;
 }

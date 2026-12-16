@@ -88,6 +88,13 @@ double eph_midpoint(double a, double b) {
 
 void eph_split_longitude(double longitude, int* sign, int* degrees,
                          int* minutes, double* seconds) {
+    if (!std::isfinite(longitude)) {
+        if (sign) *sign = 0;
+        if (degrees) *degrees = 0;
+        if (minutes) *minutes = 0;
+        if (seconds) *seconds = std::nan("");
+        return;
+    }
     /* Rounding to 1e-6" first keeps 29 deg 59' 60" from appearing. */
     double s = std::round(eph::normalize(longitude) / eph::ARCSEC * 1e6) / 1e6;
     if (s >= 1296000.0) s -= 1296000.0;

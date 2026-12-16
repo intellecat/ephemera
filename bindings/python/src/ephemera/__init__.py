@@ -29,7 +29,7 @@ from typing import List, NamedTuple, Optional, Union
 from . import _native as _n
 from ._native import lib as _lib
 
-__version__ = "0.6.0"
+__version__ = "0.6.2"
 
 DEG = 180.0 / math.pi
 _RAD = math.pi / 180.0
@@ -568,7 +568,12 @@ def star_horizontal(index: int, jd_ut: float, lon: float, lat: float, elevation:
 def rise_set(body: int, event: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
              flags: int = RiseFlag.DISC_UPPER, horizon_alt: float = 0.0,
              pressure_hpa: float = 1013.25, temp_c: float = 10.0) -> Optional[float]:
-    """Next rise, set, or transit after jd_ut (UT in and out); None if circumpolar/never rises."""
+    """Next rise, set, or transit after jd_ut (UT in and out); None if circumpolar/never rises.
+
+    For twilight pass horizon_alt=-6/-12/-18 with
+    flags=RiseFlag.DISC_CENTER | RiseFlag.NO_REFRACTION (the definitions use the
+    Sun's centre, geometric; the default upper limb + refraction gives dawn
+    minutes early)."""
     out = c_double()
     obs = _observer(lon, lat, elevation)
     rc = _lib.eph_rise_set_ut(body, int(event), jd_ut, byref(obs), int(flags),

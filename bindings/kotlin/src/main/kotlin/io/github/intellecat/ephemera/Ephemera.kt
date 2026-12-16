@@ -140,7 +140,12 @@ object Ephemera {
             Horizontal(it[0] * DEG, it[1] * DEG, it[2] * DEG)
         }
 
-    /** Next rise, set or transit of a body after [jdUt] (UT); null if circumpolar / never rises. */
+    /**
+     * Next rise, set or transit of a body after [jdUt] (UT); null if circumpolar / never rises.
+     * For twilight pass [horizonAlt] -6/-12/-18 with flags `RiseFlag.DISC_CENTER or RiseFlag.NO_REFRACTION`
+     * (the definitions use the Sun's centre, geometric; the default upper limb + refraction gives
+     * dawn minutes early).
+     */
     @JvmStatic @JvmOverloads
     fun riseSet(body: Body, event: RiseEvent, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0,
                 flags: Int = 0, horizonAlt: Double = 0.0, pressureHpa: Double = 0.0, tempC: Double = 10.0): Double? =

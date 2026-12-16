@@ -74,6 +74,12 @@ check(core.solarEclipse(2460400.0)?.saros === 139, 'core: eclipse');
   check(le && le.saros === 133 && le.sarosMember === 27, 'lunarEclipseUT sarosMember');
 }
 
+// NaN input: NaN out, no trap (native builds used to crash on it).
+check(Number.isNaN(eph.deltaT(NaN)), 'deltaT(NaN)');
+eph.position(Body.Sun, NaN);
+check(eph.riseSet(Body.Sun, 0, jd, 0, NaN) === null && eph.riseSet(Body.Sun, 0, NaN, 0, 51.5) === null,
+      'riseSet with NaN latitude or date is null');
+
 let threw = false;
 try { await createEphemera({ module: 'nope' }); } catch { threw = true; }
 check(threw, 'unknown module rejected');

@@ -36,7 +36,8 @@ fallback to Porphyry), ayanamsas, searches, eclipses and stars (`starCount`,
 - **Horizon, refraction and rise/set:** `refraction`, `equatorialToHorizontal`,
   `horizontal`, `starHorizontal`, `riseSet` and `starRiseSet` with `RiseEvent`
   (`Rise`, `Set`, `UpperTransit`, `LowerTransit`) and `RiseFlag` (`DiscUpper`,
-  `DiscCenter`, `DiscLower`, `NoRefraction`, plus `horizonAlt` for twilight).
+  `DiscCenter`, `DiscLower`, `NoRefraction`, plus `horizonAlt` for twilight:
+  `-6`/`-12`/`-18` with `flags: RiseFlag.DiscCenter | RiseFlag.NoRefraction`).
 - **Eclipses (TT and UT):** `solarEclipse`/`solarEclipseUT`,
   `solarEclipseLocal`/`solarEclipseLocalUT` (skips wholly below-horizon eclipses
   by default; pass `includeBelowHorizon: true` to include them; returns

@@ -103,6 +103,17 @@ final class EphemeraTests: XCTestCase {
         XCTAssertEqual(Ephemera.starPosition(reg, jdUT: jd)!.longitude, 150.1, accuracy: 0.2)
     }
 
+    /// A NaN date used to crash the process (0.6.1 and earlier).
+    func testNaNInputDoesNotCrash() {
+        XCTAssertTrue(Ephemera.deltaT(.nan).isNaN)
+        _ = Ephemera.position(.sun, jdUT: .nan)
+        let d = Ephemera.calendarDate(.nan)
+        XCTAssertEqual([d.year, d.month], [0, 0])
+        XCTAssertTrue(d.day.isNaN)
+        XCTAssertNil(Ephemera.riseSet(.sun, event: .rise, jdUT: jd, longitude: 0, latitude: .nan))
+        XCTAssertNil(Ephemera.riseSet(.sun, event: .rise, jdUT: .nan, longitude: 0, latitude: 51.5))
+    }
+
     func testUtilities() {
         let s = Ephemera.splitLongitude(123.5)
         XCTAssertEqual([s.sign, s.degrees, s.minutes], [4, 3, 30])

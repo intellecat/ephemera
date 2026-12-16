@@ -81,7 +81,8 @@ int solve_rise_set(EvalEq&& eval_eq, eph_rise_event event, double jd_ut,
                    double pressure_hpa, double temp_c, double span_days,
                    double* jd_out) {
     if (!observer || !jd_out) return -1;
-    if (observer->latitude < -eph::PI / 2.0 || observer->latitude > eph::PI / 2.0)
+    if (!(observer->latitude >= -eph::PI / 2.0 && observer->latitude <= eph::PI / 2.0) ||
+        !std::isfinite(observer->longitude) || !std::isfinite(jd_ut))
         return -1;
     if (event < EPH_RISE || event > EPH_LOWER_TRANSIT) return -1;
 

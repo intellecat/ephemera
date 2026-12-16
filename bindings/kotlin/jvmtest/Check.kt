@@ -87,6 +87,14 @@ fun main(args: Array<String>) {
     val s = Ephemera.splitLongitude(123.5)
     check(s.sign == 4 && s.degrees == 3 && s.minutes == 30, "splitLongitude")
 
+    // A NaN date used to crash the JVM (0.6.1 and earlier).
+    check(Ephemera.deltaT(Double.NaN).isNaN(), "deltaT(NaN)")
+    Ephemera.position(Body.SUN, Double.NaN)
+    val nd = Ephemera.calendarDate(Double.NaN)
+    check(nd.year == 0 && nd.month == 0 && nd.day.isNaN(), "calendarDate(NaN)")
+    check(Ephemera.riseSet(Body.SUN, RiseEvent.RISE, jd, 0.0, Double.NaN) == null, "riseSet with NaN latitude")
+    check(Ephemera.riseSet(Body.SUN, RiseEvent.RISE, Double.NaN, 0.0, 51.5) == null, "riseSet at a NaN date")
+
     if (fails == 0) println("All Kotlin binding checks passed.")
     exitProcess(if (fails == 0) 0 else 1)
 }

@@ -97,6 +97,7 @@ double delta_t_polynomial(double y) {
  * table continuously. */
 double delta_t_seconds(double y) {
     using namespace eph::delta_t;
+    if (std::isnan(y)) return y; /* would index the table out of range */
     if (y < kFirstYear)
         return delta_t_polynomial(y) + kTable[0] * 0.01 -
                delta_t_polynomial(kFirstYear);
@@ -126,6 +127,12 @@ double eph_julian_date(int year, int month, double day) {
 }
 
 void eph_calendar_date(double jd, int* year, int* month, double* day) {
+    if (!(std::fabs(jd) < 1e11)) { /* NaN, infinite, or a year beyond int */
+        *year = 0;
+        *month = 0;
+        *day = std::nan("");
+        return;
+    }
     const double z0 = jd + 0.5;
     double Z = std::floor(z0);
     const double F = z0 - Z;

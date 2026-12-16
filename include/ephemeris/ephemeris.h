@@ -84,7 +84,8 @@ typedef struct {
  * `day` carries the fractional part of the day (e.g. 1.5 = noon). */
 double eph_julian_date(int year, int month, double day);
 
-/* Inverse of eph_julian_date.  Gregorian calendar for jd >= 2299160.5. */
+/* Inverse of eph_julian_date.  Gregorian calendar for jd >= 2299160.5.
+ * A NaN, infinite or out-of-range jd gives year 0, month 0 and day NaN. */
 void eph_calendar_date(double jd, int* year, int* month, double* day);
 
 /* Delta-T = TT - UT in seconds: a yearly table for 1620-2150 (IERS
@@ -230,11 +231,14 @@ enum {
 };
 
 /* Next rise, set, upper transit or lower transit after jd_ut (UT Julian day).
- * horizon_alt is the target altitude in radians (0 for the horizon; negative
- * for twilight, e.g. -6/-12/-18 deg).  pressure_hpa <= 0 uses 1013.25 hPa.
+ * horizon_alt is the target altitude in radians: 0 for the horizon.  For
+ * civil, nautical or astronomical twilight pass -6, -12 or -18 deg WITH
+ * flags EPH_RISE_DISC_CENTER | EPH_RISE_NO_REFRACTION (the definitions use
+ * the Sun's centre, geometric); the default flags (upper limb + refraction)
+ * would give dawn minutes early.  pressure_hpa <= 0 uses 1013.25 hPa.
  * Returns 0 on success (writing UT Julian day to *jd_out), 1 if the event
  * does not occur in the search window (e.g. circumpolar or never rises),
- * or -1 on bad arguments or missing data. */
+ * or -1 on bad arguments (including a NaN date or observer) or missing data. */
 int eph_rise_set_ut(eph_body body, eph_rise_event event, double jd_ut,
                     const eph_observer* observer, int flags,
                     double horizon_alt, double pressure_hpa, double temp_c,
@@ -589,7 +593,8 @@ int eph_orbit_ut(eph_body body, double jd_ut, double year, eph_orbit_method meth
 double eph_midpoint(double a, double b);
 
 /* Split a longitude (radians) into zodiac sign (0 = Aries .. 11), degrees,
- * minutes and seconds within the sign.  Any output pointer may be NULL. */
+ * minutes and seconds within the sign.  Any output pointer may be NULL.
+ * A NaN or infinite longitude gives 0, 0, 0 and NaN seconds. */
 void eph_split_longitude(double longitude, int* sign, int* degrees,
                          int* minutes, double* seconds);
 

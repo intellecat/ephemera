@@ -454,6 +454,9 @@ extension Ephemera {
     }
 
     /// Next rise, set, or transit after jdUT (UT in and out); nil if circumpolar or never rises.
+    /// For twilight pass horizonAlt -6/-12/-18 with flags [.discCenter, .noRefraction]
+    /// (the definitions use the Sun's centre, geometric; the default upper limb +
+    /// refraction gives dawn minutes early).
     public static func riseSet(_ b: Body, event: RiseEvent, jdUT: Double, longitude: Double,
                                latitude: Double, elevation: Double = 0,
                                flags: RiseFlag = .discUpper, horizonAlt: Double = 0,

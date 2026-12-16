@@ -2,6 +2,31 @@
 
 All notable changes to Ephemera are documented here.
 
+## 0.6.2
+
+### Fixed
+
+- **A NaN date no longer crashes the native library.** A NaN year (from a NaN
+  date passed to any UT function, or `eph_delta_t(NaN)`) fell through the
+  Delta-T table's range checks and read far outside the table: a segmentation
+  fault in Python, Swift, Kotlin and C (0.6.1 and earlier; WebAssembly returned
+  NaN).  NaN in now gives NaN out.
+- `eph_calendar_date` and `eph_split_longitude` handle NaN, infinite and
+  out-of-range input (year 0, month 0, day NaN; sign/degrees/minutes 0,
+  seconds NaN) instead of an undefined integer conversion.
+- `eph_rise_set_ut` / `eph_star_rise_set_ut` return -1 (bad arguments) for a
+  NaN latitude, longitude or date instead of 1 (no event); the bindings return
+  `null` / `None` / `nil` as before.
+
+### Documentation
+
+- Twilight: pass `EPH_RISE_DISC_CENTER | EPH_RISE_NO_REFRACTION` with
+  `horizon_alt` -6/-12/-18 deg (header, JS typings and all bindings).  The
+  default flags (upper limb + refraction) give dawn 1.5-3 minutes early, more
+  at high latitudes.
+- `@astrologer/ephemera-de440` declares `@astrologer/ephemera >= 0.6.0` as a
+  peer dependency (its tables need the 0.6 loader).
+
 ## 0.6.0
 
 ### Behavior change

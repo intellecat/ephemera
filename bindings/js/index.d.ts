@@ -197,7 +197,10 @@ export interface Horizontal {
 export interface RiseSetOptions {
   /** Bitwise combination of RiseFlag (default: DiscUpper + refraction). */
   flags?: number;
-  /** Target altitude in degrees (0 for horizon; -6/-12/-18 for twilight). */
+  /** Target altitude in degrees: 0 for the horizon.  For civil/nautical/
+   *  astronomical twilight use -6/-12/-18 with
+   *  flags: RiseFlag.DiscCenter | RiseFlag.NoRefraction (the default upper
+   *  limb + refraction gives dawn minutes early). */
   horizonAlt?: number;
   pressureHpa?: number;
   tempC?: number;
