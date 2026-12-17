@@ -2,6 +2,12 @@
 
 All notable changes to Ephemera are documented here.
 
+## 1.0.0-rc.2 (`@astrologer/ephemera-de440` only)
+
+- Its peer dependency, `@astrologer/ephemera >= 0.6.0`, did not match
+  prereleases, so `npm install` refused it beside `@astrologer/ephemera@1.0.0-rc.1`.
+  It is now `^0.6.0 || ^1.0.0-0`.  The other packages stay at 1.0.0-rc.1.
+
 ## 1.0.0-rc.1
 
 The first release candidate for 1.0.  From 1.0 the C API and ABI, the

@@ -263,6 +263,11 @@ npm-de440:
 
 npm-de440-test: npm npm-de440
 	node tests/test_npm_de440.mjs $(BUILD)/npm $(BUILD)/npm-de440
+	# Both packages install together (their peer dependency resolves).
+	rm -rf $(BUILD)/npm-peer && mkdir -p $(BUILD)/npm-peer
+	cd $(BUILD)/npm-peer && npm init -y >/dev/null && npm pack ../npm ../npm-de440 --silent >/dev/null && \
+	    npm install --no-audit --no-fund --silent ./astrologer-ephemera-*.tgz && \
+	    echo "Both npm packages install together."
 	cd $(BUILD)/npm-de440 && npm pack --dry-run 2>&1 | tail -n 6
 
 # The Python package pyephemera, staged in build/python with the C sources
