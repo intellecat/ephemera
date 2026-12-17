@@ -80,7 +80,7 @@ const struct {
 constexpr int kTableSystems = sizeof kSystems / sizeof kSystems[0];
 static_assert(kTableSystems + sizeof kStarSystems / sizeof kStarSystems[0] ==
                   EPH_AYANAMSA_COUNT,
-              "one entry per int");
+              "one entry per eph_ayanamsa_system value");
 
 /* The star's apparent longitude without nutation, or NaN. */
 double star_longitude(unsigned hip, double jd_tt) {

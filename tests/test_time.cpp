@@ -118,6 +118,9 @@ int main(int argc, char** argv) {
         check(y == 0 && m == 0 && std::isnan(d), "calendar date of NaN");
         eph_calendar_date(1e300, &y, &m, &d);
         check(y == 0 && m == 0 && std::isnan(d), "calendar date of a huge jd");
+        eph_calendar_date(2451545.0, nullptr, &m, nullptr);
+        eph_calendar_date(nan, nullptr, nullptr, nullptr);
+        check(m == 1, "calendar date with NULL outputs");
         eph_split_longitude(nan, &sign, &deg, &min, &sec);
         check(sign == 0 && deg == 0 && min == 0 && std::isnan(sec), "split longitude of NaN");
     }

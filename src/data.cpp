@@ -538,3 +538,24 @@ EPH_RESERVED_ENDS(eph_local_eclipse_state);
 EPH_RESERVED_ENDS(eph_local_solar_eclipse);
 EPH_RESERVED_ENDS(eph_lunar_eclipse);
 EPH_RESERVED_ENDS(eph_orbit);
+
+/* And their sizes are fixed for 1.x.  The values hold wherever a double in a
+ * struct is 8-byte aligned (64-bit platforms, 32-bit ARM, WebAssembly);
+ * 32-bit x86 packs doubles at 4 bytes and is covered by the checks above. */
+struct DoubleAlignProbe {
+    char c;
+    double d;
+};
+constexpr bool kDoubleAligned8 = offsetof(DoubleAlignProbe, d) == 8;
+#define EPH_SIZE_IS(T, n) \
+    static_assert(!kDoubleAligned8 || sizeof(T) == (n), #T " changed size: an ABI break in 1.x")
+EPH_SIZE_IS(eph_horizontal, 88);
+EPH_SIZE_IS(eph_angles, 128);
+EPH_SIZE_IS(eph_phenomena, 104);
+EPH_SIZE_IS(eph_solar_eclipse, 176);
+EPH_SIZE_IS(eph_local_eclipse_state, 104);
+EPH_SIZE_IS(eph_local_solar_eclipse, 176);
+EPH_SIZE_IS(eph_lunar_eclipse, 160);
+EPH_SIZE_IS(eph_orbit, 488);
+static_assert(sizeof(eph_position) == 48 && sizeof(eph_observer) == 24,
+              "eph_position and eph_observer are fixed");

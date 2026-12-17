@@ -128,9 +128,9 @@ double eph_julian_date(int year, int month, double day) {
 
 void eph_calendar_date(double jd, int* year, int* month, double* day) {
     if (!(std::fabs(jd) < 1e11)) { /* NaN, infinite, or a year beyond int */
-        *year = 0;
-        *month = 0;
-        *day = std::nan("");
+        if (year) *year = 0;
+        if (month) *month = 0;
+        if (day) *day = std::nan("");
         return;
     }
     const double z0 = jd + 0.5;
@@ -147,9 +147,10 @@ void eph_calendar_date(double jd, int* year, int* month, double* day) {
     const double C = std::floor((B - 122.1) / 365.25);
     const double D = std::floor(365.25 * C);
     const double E = std::floor((B - D) / 30.6001);
-    *day = B - D - std::floor(30.6001 * E) + F;
-    *month = static_cast<int>(E < 14.0 ? E - 1.0 : E - 13.0);
-    *year = static_cast<int>(*month > 2 ? C - 4716.0 : C - 4715.0);
+    const int m = static_cast<int>(E < 14.0 ? E - 1.0 : E - 13.0);
+    if (day) *day = B - D - std::floor(30.6001 * E) + F;
+    if (month) *month = m;
+    if (year) *year = static_cast<int>(m > 2 ? C - 4716.0 : C - 4715.0);
 }
 
 double eph_delta_t(double year) { return delta_t_seconds(year); }

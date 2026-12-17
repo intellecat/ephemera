@@ -102,7 +102,8 @@ int eph_version_number(void);
 double eph_julian_date(int year, int month, double day);
 
 /* Inverse of eph_julian_date.  Gregorian calendar for jd >= 2299160.5.
- * A NaN, infinite or out-of-range jd gives year 0, month 0 and day NaN. */
+ * A NaN, infinite or out-of-range jd gives year 0, month 0 and day NaN.
+ * Any output pointer may be NULL. */
 void eph_calendar_date(double jd, int* year, int* month, double* day);
 
 /* Delta-T = TT - UT in seconds: a yearly table for 1620-2150 (IERS
