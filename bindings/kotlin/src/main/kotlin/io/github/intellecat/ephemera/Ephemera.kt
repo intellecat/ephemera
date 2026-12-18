@@ -33,7 +33,7 @@ object Ephemera {
 
     private fun Double.orNull(): Double? = if (isNaN()) null else this
 
-    /** The linked library's version, e.g. "1.0.0-rc.1". */
+    /** The linked library's version, e.g. "1.0.0". */
     @JvmStatic fun version(): String = Native.version()
 
     // ---- data files ----

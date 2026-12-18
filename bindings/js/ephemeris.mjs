@@ -86,7 +86,7 @@ export const RiseFlag = Object.freeze({
 });
 
 /** This wrapper's version (the WebAssembly module reports its own: eph.version()). */
-export const VERSION = '1.0.0-rc.1';
+export const VERSION = '1.0.0';
 
 const DEG = 180 / Math.PI;
 const MINOR_BASE = 1000; // EPH_MINOR_BASE
@@ -515,7 +515,7 @@ function wrapInstance(instance) {
       e.eph_ayanamsa_custom(jdT0, valueDegT0 / DEG, jdTt) * DEG,
     ayanamsaLahiri: (jdTt) => e.eph_ayanamsa_lahiri(jdTt) * DEG,
     ayanamsaName: (system) => cString(e.eph_ayanamsa_name(system)),
-    // The linked library's version, e.g. "1.0.0-rc.1".
+    // The linked library's version, e.g. "1.0.0".
     version: () => cString(e.eph_version()),
 
     // Utilities (degrees).

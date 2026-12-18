@@ -2,6 +2,27 @@
 
 All notable changes to Ephemera are documented here.
 
+## 1.0.0
+
+The first stable release.  From here the C API and ABI, the binding APIs and
+the data-file format are stable for all of 1.x: see
+[STABILITY.md](STABILITY.md) for what is guaranteed, including how numeric
+results may change, and [SECURITY.md](SECURITY.md) for reporting problems.
+
+Changes since 1.0.0-rc.1 (the breaking changes from 0.6, with a migration
+table, are listed under 1.0.0-rc.1 below):
+
+- Each result struct's size is pinned by a compile-time check wherever doubles
+  are 8-byte aligned in structs, so a 1.x change that would alter it fails to
+  build.
+- `eph_calendar_date` accepts NULL for any output pointer.
+- `@astrologer/ephemera-de440` is 1.0.0 like the other packages; its peer
+  dependency is `@astrologer/ephemera ^0.6.0 || ^1.0.0`.
+
+Checked on a copy of a live astrology site migrated from 0.6.0: one call
+changed (`utToTt` without `year`), the production build passed, and 28,198
+computed values matched 0.6.0 to 1e-7.
+
 ## 1.0.0-rc.2 (`@astrologer/ephemera-de440` only)
 
 - Its peer dependency, `@astrologer/ephemera >= 0.6.0`, did not match

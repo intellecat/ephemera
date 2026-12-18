@@ -1,7 +1,7 @@
 // Types for @astrologer/ephemera.  Angles in degrees, distances in AU,
 // times as Julian days (UT or TT as named).
 
-/** This wrapper's version, e.g. "1.0.0-rc.1" (eph.version() gives the WebAssembly module's). */
+/** This wrapper's version, e.g. "1.0.0" (eph.version() gives the WebAssembly module's). */
 export declare const VERSION: string;
 
 export declare const Body: {
@@ -419,7 +419,7 @@ export interface Ephemeris {
   ayanamsaLahiri(jdTt: number): number;
   /** "Lahiri", "Fagan/Bradley", ... */
   ayanamsaName(system: Ayanamsa): string;
-  /** The linked library's version, e.g. "1.0.0-rc.1". */
+  /** The linked library's version, e.g. "1.0.0". */
   version(): string;
 
   /** Midpoint of the shorter arc between two longitudes, degrees. */

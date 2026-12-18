@@ -29,7 +29,7 @@ from typing import List, NamedTuple, Optional, Union
 from . import _native as _n
 from ._native import lib as _lib
 
-__version__ = "1.0.0rc1"
+__version__ = "1.0.0"
 
 DEG = 180.0 / math.pi
 _RAD = math.pi / 180.0
@@ -390,7 +390,7 @@ def _str(b: Optional[bytes]) -> str:
 
 
 def native_version() -> str:
-    """The native library's version, e.g. "1.0.0-rc.1" (__version__ is this package's)."""
+    """The native library's version, e.g. "1.0.0" (__version__ is this package's)."""
     return _str(_lib.eph_version())
 
 

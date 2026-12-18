@@ -34,7 +34,7 @@
 #define EPH_VERSION_MAJOR 1
 #define EPH_VERSION_MINOR 0
 #define EPH_VERSION_PATCH 0
-#define EPH_VERSION_STRING "1.0.0-rc.1"
+#define EPH_VERSION_STRING "1.0.0"
 #define EPH_VERSION_NUMBER \
     (EPH_VERSION_MAJOR * 10000 + EPH_VERSION_MINOR * 100 + EPH_VERSION_PATCH)
 
@@ -90,7 +90,7 @@ typedef struct {
     double distance_speed; /* d(distance)/dt, AU/day                          */
 } eph_position;
 
-/* The linked library's version: "1.0.0-rc.1", and 10000 * major + 100 *
+/* The linked library's version: "1.0.0", and 10000 * major + 100 *
  * minor + patch. */
 const char* eph_version(void);
 int eph_version_number(void);

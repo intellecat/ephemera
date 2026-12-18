@@ -62,7 +62,7 @@ jobs:
           fi
       - name: Publish to npm
         working-directory: pkg
-        # A prerelease (1.0.0-rc.1) goes to the "next" dist-tag, never "latest".
+        # A prerelease (e.g. 1.1.0-rc.1) goes to the "next" dist-tag, never "latest".
         run: |
           ver="$(node -p "require('./package.json').version")"
           case "$ver" in
@@ -96,7 +96,7 @@ jobs:
           fi
       - name: Publish to npm
         working-directory: pkg
-        # A prerelease (1.0.0-rc.1) goes to the "next" dist-tag, never "latest".
+        # A prerelease (e.g. 1.1.0-rc.1) goes to the "next" dist-tag, never "latest".
         run: |
           ver="$(node -p "require('./package.json').version")"
           case "$ver" in

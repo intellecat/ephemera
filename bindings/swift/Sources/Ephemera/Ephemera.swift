@@ -330,7 +330,7 @@ extension Ephemera {
         return CalendarDate(year: Int(y), month: Int(m), day: d)
     }
 
-    /// The linked library's version, e.g. "1.0.0-rc.1".
+    /// The linked library's version, e.g. "1.0.0".
     public static var version: String { string(eph_version()) }
 
     /// TT - UT, seconds.
