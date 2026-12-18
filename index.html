@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ephemera — JPL-Grade Ephemeris in 48 KB</title>
-  <meta name="description" content="MIT-licensed, zero-dependency ephemeris for astrology and astronomy. Planetary positions, houses, ayanamsas, eclipses, fixed stars and 1,000+ asteroids in a 48 KB WebAssembly core.">
+  <title>Ephemera — JPL-Grade Ephemeris in 50 KB</title>
+  <meta name="description" content="MIT-licensed, zero-dependency ephemeris for astrology and astronomy. Planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and 1,000+ asteroids in a 50 KB WebAssembly core.">
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <meta property="og:title" content="Ephemera — JPL-Grade Ephemeris in 48 KB">
+  <meta property="og:title" content="Ephemera — JPL-Grade Ephemeris in 50 KB">
   <meta property="og:description" content="Free MIT-licensed Swiss Ephemeris alternative for JS/TS, Python, Swift, Kotlin, and C.">
   <meta property="og:image" content="./social-preview.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -85,14 +85,14 @@
         </div>
         <a class="badge-link" href="#licensing">
           <span class="badge-dot"></span>
-          <strong>MIT Licensed</strong>
+          <strong>v1.0 Stable</strong>
           <span>·</span>
-          <span>Free for Commercial Use · 48 KB WASM</span>
+          <span>MIT Licensed · Free for Commercial Use · 50 KB WASM</span>
         </a>
         <h1>MIT-licensed ephemeris,<br>with JPL DE440 precision.</h1>
         <p class="hero-sub">
           Free for commercial &amp; closed-source apps — zero AGPL, zero royalties, zero dependencies.
-          Planets, 14 house systems, 42 ayanamsas, eclipses, 411 stars, and 1,000+ asteroids in 48 KB of WebAssembly.
+          Planets, 14 house systems, 42 ayanamsas, eclipses, rise/set, 411 stars, and 1,000+ asteroids in 50 KB of WebAssembly.
         </p>
         <div class="hero-cta">
           <a class="btn btn-primary" href="#explorer">Try Live Explorer</a>
@@ -149,7 +149,7 @@
 
         <div class="sdk-statusbar">
           <div>
-            Engine: <strong>ephemeris-1as-chiron.wasm</strong> + <strong>eph-stars.bin</strong> ·
+            Engine: <strong>ephemeris-1as-chiron.wasm</strong> <strong id="sdk-ver"></strong> + <strong>eph-stars.bin</strong> ·
             Epoch: <strong id="sdk-epoch" class="sdk-status-accent">—</strong> ·
             <strong>0 network requests</strong>
           </div>
@@ -212,7 +212,7 @@
           </div>
           <div class="bench-foot">
             <button id="run-bench" class="btn btn-primary" type="button">Run 1,000 Charts Live</button>
-            <span class="mono" style="font-size:11.5px;color:var(--ink-3)">Native C: ~0.05 ms/chart (20,000/s)</span>
+            <span class="mono" style="font-size:11.5px;color:var(--ink-3)">Native C: ~0.025 ms/chart DE440 · ~0.05 ms/chart 1″</span>
           </div>
         </div>
 
@@ -220,7 +220,7 @@
         <div class="bento-card col-5">
           <div>
             <div class="card-kicker">Bundle Size &amp; License</div>
-            <h3 class="card-title">72% smaller. MIT licensed.</h3>
+            <h3 class="card-title">71% smaller. MIT licensed.</h3>
             <p class="card-desc">
               Ship directly to browsers or mobile apps with no AGPL obligations or commercial license fees.
             </p>
@@ -229,9 +229,9 @@
             <div>
               <div class="cmp-row-head">
                 <span><strong>Ephemera</strong> WASM core (brotli)</span>
-                <span class="mono" style="color:var(--accent)">48 KB</span>
+                <span class="mono" style="color:var(--accent)">50 KB</span>
               </div>
-              <div class="cmp-bar"><div class="cmp-bar-in" style="width:27.5%"></div></div>
+              <div class="cmp-bar"><div class="cmp-bar-in" style="width:28.7%"></div></div>
             </div>
             <div>
               <div class="cmp-row-head">
@@ -263,9 +263,9 @@
             <div class="card-kicker">Event Search Engine</div>
             <h3 class="card-title">Next celestial events from today.</h3>
             <p class="card-desc">
-              Searched live in your browser via <code class="mono">solarEclipse()</code>,
-              <code class="mono">lunarEclipse()</code>, <code class="mono">station()</code>, and
-              <code class="mono">longitudeCrossing()</code>.
+              Searched live in your browser via <code class="mono">solarEclipseUT()</code>,
+              <code class="mono">lunarEclipseUT()</code>, <code class="mono">riseSet()</code>,
+              <code class="mono">station()</code>, and <code class="mono">longitudeCrossing()</code>.
             </p>
           </div>
           <div id="live-events" class="event-list">
@@ -299,7 +299,8 @@
             <h3 class="card-title">Scale from 83 KB to 0.002″ DE440 tables with one file swap.</h3>
             <p class="card-desc">
               Maximum apparent angular error across 3,000 random dates in the IAU 2006 / 2000A ecliptic of date.
-              Optional packs stack cleanly: Chiron (26 KB), Asteroids (254 KB), 411 Stars (21 KB), 1,000 Minor Planets.
+              Pure-Chebyshev DE440 century tables ship as <code class="mono">@astrologer/ephemera-de440</code> (~6–10× faster than analytical series);
+              optional packs stack cleanly: Chiron (26 KB), Asteroids (254 KB), 411 Stars (21 KB), 1,000 Minor Planets.
             </p>
           </div>
 
@@ -318,7 +319,7 @@
             </button>
             <button class="tier-pill" data-tier="de440" type="button">
               <div class="tier-pill-top"><span>de440-*.bin</span><span>0.002″ med</span></div>
-              <div class="tier-pill-sz">~330 KB <span style="font-size:11px;font-weight:400;color:var(--ink-3)">/ century</span></div>
+              <div class="tier-pill-sz">~488 KB <span style="font-size:11px;font-weight:400;color:var(--ink-3)">/ century</span></div>
             </button>
           </div>
 
@@ -427,7 +428,7 @@
             <div class="sdk-card-title">JavaScript / TS</div>
             <div class="sdk-card-pkg">@astrologer/ephemera</div>
           </div>
-          <div class="sdk-card-desc">48 KB brotli WASM core. Browsers, Node 18+, and bundlers with zero imports.</div>
+          <div class="sdk-card-desc">50 KB brotli WASM core. Browsers, Node 20.16+, sync &amp; async, plus @astrologer/ephemera-de440.</div>
         </a>
         <a class="sdk-card" href="https://github.com/intellecat/ephemera/tree/main/bindings/python" target="_blank" rel="noopener">
           <div>
@@ -518,6 +519,8 @@
           Zero fees · Zero copyleft · Zero telemetry · Runs 100% offline
         </div>
         <div class="license-links">
+          <a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md" target="_blank" rel="noopener">1.x Stability ↗</a>
+          <a href="https://github.com/intellecat/ephemera/blob/main/SECURITY.md" target="_blank" rel="noopener">Security ↗</a>
           <a href="https://github.com/intellecat/ephemera/blob/main/LICENSE" target="_blank" rel="noopener">Read LICENSE ↗</a>
           <a href="https://github.com/intellecat/ephemera/blob/main/docs/methods.md" target="_blank" rel="noopener">Data Provenance ↗</a>
         </div>
@@ -528,12 +531,13 @@
 
 <footer class="footer">
   <div class="container footer-inner">
-    <div><strong>Ephemera</strong> · MIT License · Free for open-source and commercial apps.</div>
+    <div><strong>Ephemera</strong> · MIT License · SemVer 1.x API &amp; ABI stability.</div>
     <div class="footer-links">
       <a href="https://github.com/intellecat/ephemera/blob/main/docs/guide.md" target="_blank" rel="noopener">Guide</a>
       <a href="https://github.com/intellecat/ephemera/blob/main/docs/accuracy.md" target="_blank" rel="noopener">Accuracy</a>
       <a href="https://github.com/intellecat/ephemera/blob/main/docs/data.md" target="_blank" rel="noopener">Data Files</a>
-      <a href="https://github.com/intellecat/ephemera/blob/main/docs/methods.md" target="_blank" rel="noopener">Methods</a>
+      <a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md" target="_blank" rel="noopener">Stability</a>
+      <a href="https://github.com/intellecat/ephemera/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
       <a href="https://github.com/intellecat/ephemera/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
     </div>
   </div>

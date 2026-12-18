@@ -257,22 +257,22 @@ ra, dec = eph.ecliptic_to_equatorial(moon.longitude, moon.latitude, jd)
 phen = eph.phenomena(eph.Body.MOON, jd)`,
     swift: `import Ephemera
 
-let jd = Ephemera.julianDate(year: 2026, month: 12, day: 7.5)
-let moon = Ephemera.position(.moon, jdUT: jd)
+let jd = Ephemera.julianDate(2026, 12, 7.5)
+let moon = Ephemera.position(.moon, jdUT: jd)!
 let eq = Ephemera.eclipticToEquatorial(
-    longitude: moon.longitude, latitude: moon.latitude, jdTT: jd
+    longitude: moon.longitude, latitude: moon.latitude, jdTT: Ephemera.utToTT(jd)
 )`,
     kotlin: `import io.github.intellecat.ephemera.*
 
 val jd = Ephemera.julianDate(2026, 12, 7.5)
-val moon = Ephemera.position(Body.MOON, jd)
-val eq = Ephemera.eclipticToEquatorial(moon.longitude, moon.latitude, jd)`,
+val moon = Ephemera.position(Body.MOON, jd)!!
+val eq = Ephemera.eclipticToEquatorial(moon.longitude, moon.latitude, Ephemera.utToTt(jd))`,
     c: `#include "ephemeris/ephemeris.h"
 
 eph_load_file("data/eph-1as-chiron.bin");
 double jd = eph_julian_date(2026, 12, 7.5);
 eph_position moon;
-eph_position_apparent_ut(EPH_MOON, jd, 2026.9, &moon);`,
+eph_position_apparent_ut(EPH_MOON, jd, &moon);`,
   },
   houses: {
     js: `import { createEphemera, HouseSystem, Ayanamsa } from '@astrologer/ephemera';
@@ -283,7 +283,7 @@ const jd = eph.julianDate(2026, 12, 7.5);
 // London (51.5074°N, 0.1278°W) — Placidus + Lahiri ayanamsa
 const houses = eph.housesInfo(jd, -0.1278, 51.5074, HouseSystem.Placidus);
 const angles = eph.houseAngles(jd, -0.1278, 51.5074);
-const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd, 2026.9));`,
+const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));`,
     py: `import ephemera as eph
 
 jd = eph.julian_date(2026, 12, 7.5)
@@ -294,7 +294,7 @@ angles = eph.house_angles(jd, -0.1278, 51.5074)
 lahiri = eph.ayanamsa(eph.Ayanamsa.LAHIRI, eph.ut_to_tt(jd))`,
     swift: `import Ephemera
 
-let jd = Ephemera.julianDate(year: 2026, month: 12, day: 7.5)
+let jd = Ephemera.julianDate(2026, 12, 7.5)
 let houses = Ephemera.housesInfo(
     jdUT: jd, longitude: -0.1278, latitude: 51.5074, system: .placidus
 )
@@ -309,46 +309,46 @@ val lahiri = Ephemera.ayanamsa(Ayanamsa.LAHIRI, Ephemera.utToTt(jd))`,
 eph_observer london = { -0.1278 * M_PI/180, 51.5074 * M_PI/180, 0 };
 double cusps[12];
 int fallback = eph_houses(jd, &london, EPH_HOUSES_PLACIDUS, cusps);
-double lahiri = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, jd_tt);`,
+double lahiri = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, eph_ut_to_tt(jd));`,
   },
   eclipse: {
     js: `import { createEphemera } from '@astrologer/ephemera';
 
 const eph = await createEphemera();
-const jdTt = eph.julianDate(2026, 8, 1);
+const jdUt = eph.julianDate(2026, 8, 1);
 
-// Next global solar eclipse (Besselian elements)
-const ecl = eph.solarEclipse(jdTt, +1);
-const local = eph.solarEclipseLocal(
+// Next global & local solar eclipse (UT, Saros member & width)
+const ecl = eph.solarEclipseUT(jdUt, +1);
+const local = eph.solarEclipseLocalUT(
   ecl.maximum - 0.5, ecl.longitude, ecl.latitude
 );`,
     py: `import ephemera as eph
 
-jd_tt = eph.julian_date(2026, 8, 1)
-ecl = eph.solar_eclipse_next(jd_tt, direction=+1)
-local = eph.solar_eclipse_local(
+jd_ut = eph.julian_date(2026, 8, 1)
+ecl = eph.solar_eclipse_ut(jd_ut, direction=+1)
+local = eph.solar_eclipse_local_ut(
     ecl.maximum - 0.5, ecl.longitude, ecl.latitude
 )`,
     swift: `import Ephemera
 
-let jdTT = Ephemera.julianDate(year: 2026, month: 8, day: 1)
-let ecl = Ephemera.solarEclipseNext(jdTT: jdTT, direction: 1)
-let local = Ephemera.solarEclipseLocal(
-    jdTT: ecl.maximum - 0.5, lon: ecl.longitude, lat: ecl.latitude
+let jdUT = Ephemera.julianDate(2026, 8, 1)
+let ecl = Ephemera.solarEclipseUT(jdUT: jdUT, direction: 1)!
+let local = Ephemera.solarEclipseLocalUT(
+    jdUT: ecl.maximum - 0.5, longitude: ecl.longitude, latitude: ecl.latitude
 )`,
     kotlin: `import io.github.intellecat.ephemera.*
 
-val jdTt = Ephemera.julianDate(2026, 8, 1.0)
-val ecl = Ephemera.solarEclipseNext(jdTt, direction = 1)
-val local = Ephemera.solarEclipseLocal(
+val jdUt = Ephemera.julianDate(2026, 8, 1.0)
+val ecl = Ephemera.solarEclipseUt(jdUt, direction = 1)!!
+val local = Ephemera.solarEclipseLocalUt(
     ecl.maximum - 0.5, ecl.longitude, ecl.latitude
 )`,
     c: `#include "ephemeris/ephemeris.h"
 
 eph_solar_eclipse e;
-eph_solar_eclipse_next(jd_tt, +1, &e);
-eph_local_eclipse loc;
-eph_solar_eclipse_local(e.maximum - 0.5, &obs, +1, &loc);`,
+eph_solar_eclipse_next_ut(jd_ut, +1, &e);
+eph_local_solar_eclipse loc;
+eph_solar_eclipse_local_ut(e.maximum - 0.5, &obs, +1, EPH_ECLIPSE_VISIBLE_ONLY, &loc);`,
   },
   stars: {
     js: `import { createEphemera, Ayanamsa } from '@astrologer/ephemera';
@@ -359,7 +359,7 @@ const jd = eph.julianDate(2026, 12, 7.5);
 // Hipparcos space motion + aberration + nutation (411 stars)
 const regulus = eph.starPosition(eph.starFind('Regulus'), jd);
 const spica   = eph.starPosition(eph.starFind('HIP 65474'), jd);
-const citra   = eph.ayanamsa(Ayanamsa.TrueCitra, eph.utToTt(jd, 2026.9));`,
+const citra   = eph.ayanamsa(Ayanamsa.TrueCitra, eph.utToTt(jd));`,
     py: `import ephemera as eph
 eph.load_package_data("stars")
 
@@ -369,55 +369,51 @@ spica   = eph.star_position(eph.star_find("HIP 65474"), jd)
 citra   = eph.ayanamsa(eph.Ayanamsa.TRUE_CITRA, eph.ut_to_tt(jd))`,
     swift: `import Ephemera
 
-let jd = Ephemera.julianDate(year: 2026, month: 12, day: 7.5)
-let regulus = Ephemera.starPosition(index: Ephemera.starFind("Regulus"), jdUT: jd)
-let spica   = Ephemera.starPosition(index: Ephemera.starFind("HIP 65474"), jdUT: jd)`,
+let jd = Ephemera.julianDate(2026, 12, 7.5)
+let regulus = Ephemera.starPosition(Ephemera.starFind("Regulus")!, jdUT: jd)
+let spica   = Ephemera.starPosition(Ephemera.starFind("HIP 65474")!, jdUT: jd)`,
     kotlin: `import io.github.intellecat.ephemera.*
 
 val jd = Ephemera.julianDate(2026, 12, 7.5)
-val regulus = Ephemera.starPosition(Ephemera.starFind("Regulus"), jd)
-val spica   = Ephemera.starPosition(Ephemera.starFind("HIP 65474"), jd)`,
+val regulus = Ephemera.starPosition(Ephemera.starFind("Regulus")!!, jd)
+val spica   = Ephemera.starPosition(Ephemera.starFind("HIP 65474")!!, jd)`,
     c: `#include "ephemeris/ephemeris.h"
 
 eph_load_file("data/eph-stars.bin");
 eph_position regulus;
-eph_star_position_apparent_ut(eph_star_find("Regulus"), jd, 2026.9, &regulus);`,
+eph_star_position_apparent_ut(eph_star_find("Regulus"), jd, &regulus);`,
   },
   events: {
-    js: `import { createEphemera, Body, Ayanamsa } from '@astrologer/ephemera';
+    js: `import { createEphemera, Body, Ayanamsa, RiseEvent } from '@astrologer/ephemera';
 
 const eph = await createEphemera();
 const jd = eph.julianDate(2026, 12, 7.5);
 
-// Exact event search (refined to ~1e-8 day)
-const mercuryStation = eph.station(Body.Mercury, eph.utToTt(jd, 2026.9));
+// Exact event search (refined to ~1e-8 day) + rise/set
+const mercuryStation = eph.station(Body.Mercury, eph.utToTt(jd));
 const nextIngress    = eph.longitudeCrossing(Body.Sun, 270, jd);
-const siderealReturn = eph.longitudeCrossing(
-  Body.Sun, 0, jd, +1, 400, { ayanamsa: Ayanamsa.Lahiri }
-);`,
+const londonSunrise  = eph.riseSet(Body.Sun, RiseEvent.Rise, jd, -0.1278, 51.5074);`,
     py: `import ephemera as eph
 
 jd = eph.julian_date(2026, 12, 7.5)
 station = eph.station(eph.Body.MERCURY, eph.ut_to_tt(jd))
 ingress = eph.longitude_crossing(eph.Body.SUN, 270.0, jd)
-sidereal = eph.longitude_crossing(
-    eph.Body.SUN, 0.0, jd, ayanamsa=eph.Ayanamsa.LAHIRI
-)`,
+sunrise = eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, jd, -0.1278, 51.5074)`,
     swift: `import Ephemera
 
-let jd = Ephemera.julianDate(year: 2026, month: 12, day: 7.5)
+let jd = Ephemera.julianDate(2026, 12, 7.5)
 let station = Ephemera.station(.mercury, jdTT: Ephemera.utToTT(jd))
-let ingress = Ephemera.longitudeCrossing(.sun, longitude: 270, jdUT: jd)`,
+let sunrise = Ephemera.riseSet(.sun, event: .rise, jdUT: jd, longitude: -0.1278, latitude: 51.5074)`,
     kotlin: `import io.github.intellecat.ephemera.*
 
 val jd = Ephemera.julianDate(2026, 12, 7.5)
 val station = Ephemera.station(Body.MERCURY, Ephemera.utToTt(jd))
-val ingress = Ephemera.longitudeCrossing(Body.SUN, 270.0, jd)`,
+val sunrise = Ephemera.riseSet(Body.SUN, RiseEvent.RISE, jd, -0.1278, 51.5074)`,
     c: `#include "ephemeris/ephemeris.h"
 
-double jd_station, jd_ingress;
-int dir = eph_station(EPH_MERCURY, jd_tt, +1, 200, &jd_station);
-eph_longitude_crossing_ut(EPH_SUN, 270 * M_PI/180, jd, +1, 400, &jd_ingress);`,
+double jd_station, jd_rise;
+int dir = eph_station(EPH_MERCURY, eph_ut_to_tt(jd), +1, 200, &jd_station);
+eph_rise_set_ut(EPH_SUN, EPH_RISE, jd, &london, EPH_RISE_DISC_UPPER, 0, 0, 10, &jd_rise);`,
   },
 };
 
@@ -425,8 +421,10 @@ eph_longitude_crossing_ut(EPH_SUN, 270 * M_PI/180, jd, +1, 400, &jd_ingress);`,
 // MAIN WASM BOOTSTRAP
 // ============================================================================
 async function main() {
-  const { createEphemera, Body, HouseSystem, Ayanamsa, EclipseType } = await loadEphemeraModule();
+  const { createEphemera, Body, HouseSystem, Ayanamsa, EclipseType, RiseEvent } = await loadEphemeraModule();
   const eph = await createEphemera({ module: '1as-chiron', data: ['stars'] });
+  const sdkVerEl = document.getElementById('sdk-ver');
+  if (sdkVerEl && typeof eph.version === 'function') sdkVerEl.textContent = `(v${eph.version()})`;
 
   function eclTypeLabel(type) {
     if (type & EclipseType.Hybrid) return 'Hybrid';
@@ -454,7 +452,7 @@ async function main() {
   function evalScenario() {
     const now = jdNow(eph);
     const jd = now.jd;
-    const jdTt = eph.utToTt(jd, now.year + (now.month - 1) / 12);
+    const jdTt = eph.utToTt(jd);
 
     currentCodeRaw = CODE_TEMPLATES[activeScen][activeLang];
     sdkFileEl.textContent = FILENAMES[activeLang][activeScen];
@@ -506,17 +504,17 @@ async function main() {
       };
       sdkEpochEl.textContent = formatUtc(eph, jd);
     } else if (activeScen === 'eclipse') {
-      const ecl = eph.solarEclipse(eph.julianDate(2026, 8, 1), 1);
-      const loc = eph.solarEclipseLocal(ecl.maximum - 0.5, ecl.longitude, ecl.latitude, 0, 1);
+      const ecl = eph.solarEclipseUT(eph.julianDate(2026, 8, 1), 1);
+      const loc = eph.solarEclipseLocalUT(ecl.maximum - 0.5, ecl.longitude, ecl.latitude, 0, 1);
       payload = {
         type: eclTypeLabel(ecl.type),
-        saros: ecl.saros,
+        saros: `${ecl.saros} (member ${ecl.sarosMember})`,
         maximumUT: formatUtc(eph, ecl.maximum),
         greatestPoint: `${ecl.latitude.toFixed(2)}°N, ${Math.abs(ecl.longitude).toFixed(2)}°W`,
+        coreDiameterKm: r2(ecl.coreDiameterKm, 1),
         magnitude: r2(ecl.magnitude, 4),
-        gamma: r2(ecl.gamma, 4),
         localObscuration: `${(loc.obscuration * 100).toFixed(1)}%`,
-        sunAltitudeDeg: r2(loc.altitude, 1),
+        sunAltAzDeg: `${r2(loc.altitude, 1)}° / ${r2(loc.azimuth, 1)}°`,
       };
       const span = ecl.partialEnd - ecl.partialBegin;
       const leftPct = span > 0 && ecl.centralBegin ? ((ecl.centralBegin - ecl.partialBegin) / span) * 100 : 40;
@@ -525,7 +523,7 @@ async function main() {
         <div class="ecl-timeline">
           <div class="ecl-tl-head">
             <span>Umbral Contact Timeline (UT)</span>
-            <span style="color:#e0b45c">Saros ${ecl.saros}</span>
+            <span style="color:#e0b45c">Saros ${ecl.saros} · #${ecl.sarosMember}</span>
           </div>
           <div class="ecl-tl-bar">
             <div class="ecl-tl-central" style="left:${leftPct.toFixed(1)}%;width:${widthPct.toFixed(1)}%"></div>
@@ -538,7 +536,7 @@ async function main() {
             <span>P4 ${formatHM(eph, ecl.partialEnd)}</span>
           </div>
         </div>`;
-      sdkEpochEl.textContent = '2026-08-12 (Next Total)';
+      sdkEpochEl.textContent = '2026-08-12 (Total · Spain / Iceland)';
     } else if (activeScen === 'stars') {
       const idxR = eph.starFind('Regulus');
       const idxS = eph.starFind('HIP 65474');
@@ -570,20 +568,19 @@ async function main() {
       const sunNow = eph.position(Body.Sun, jd).longitude;
       const nextCardinal = (Math.floor(sunNow / 90) + 1) * 90 % 360;
       const ing = eph.longitudeCrossing(Body.Sun, nextCardinal, jd, 1, 120);
-      const sid = eph.longitudeCrossing(Body.Sun, 0, jd, 1, 400, { ayanamsa: Ayanamsa.Lahiri });
+      const rise = eph.riseSet(Body.Sun, RiseEvent.Rise, jd, -0.1278, 51.5074);
       const cardinalNames = { 0: '0° Aries (Equinox)', 90: '0° Cancer (Solstice)', 180: '0° Libra (Equinox)', 270: '0° Capricorn (Solstice)' };
       payload = {
         nextMercuryStation: {
           turns: st.turns,
-          dateUT: formatUtc(eph, st.jd),
+          dateUT: formatUtc(eph, eph.ttToUt(st.jd)),
         },
         nextSolarSeason: {
           point: cardinalNames[nextCardinal],
           dateUT: formatUtc(eph, ing),
         },
-        nextSiderealAriesIngress: {
-          ayanamsa: 'Lahiri',
-          dateUT: formatUtc(eph, sid),
+        nextLondonSunrise: {
+          dateUT: rise ? formatUtc(eph, rise) : '—',
         },
       };
       sdkEpochEl.textContent = formatUtc(eph, jd);
@@ -665,21 +662,23 @@ async function main() {
   function renderLiveEvents() {
     const now = jdNow(eph);
     const jd = now.jd;
-    const jdTt = eph.utToTt(jd, now.year + (now.month - 1) / 12);
+    const jdTt = eph.utToTt(jd);
 
-    const sol = eph.solarEclipse(jdTt, 1);
-    const lun = eph.lunarEclipse(jdTt, 1);
+    const sol = eph.solarEclipseUT(jd, 1);
+    const lun = eph.lunarEclipseUT(jd, 1);
     const stM = eph.station(Body.Mercury, jdTt, 1, 200);
     const sunLon = eph.position(Body.Sun, jd).longitude;
     const nextSign = (Math.floor(sunLon / 30) + 1) * 30 % 360;
     const ing = eph.longitudeCrossing(Body.Sun, nextSign, jd, 1, 45);
     const signName = SIGNS[Math.floor(nextSign / 30)].abbr;
+    const rise = eph.riseSet(Body.Sun, RiseEvent.Rise, jd, -0.1278, 51.5074);
 
     const events = [
-      { tag: 'Solar Eclipse', label: `${eclTypeLabel(sol.type)} · Saros ${sol.saros}`, time: formatUtc(eph, sol.maximum) },
-      { tag: 'Lunar Eclipse', label: `${eclTypeLabel(lun.type)} · Saros ${lun.saros}`, time: formatUtc(eph, lun.maximum) },
-      { tag: 'Station', label: `Mercury turns ${stM.turns}`, time: formatUtc(eph, stM.jd) },
+      { tag: 'Solar Eclipse', label: `${eclTypeLabel(sol.type)} · Saros ${sol.saros} #${sol.sarosMember}`, time: formatUtc(eph, sol.maximum) },
+      { tag: 'Lunar Eclipse', label: `${eclTypeLabel(lun.type)} · Saros ${lun.saros} #${lun.sarosMember}`, time: formatUtc(eph, lun.maximum) },
+      { tag: 'Station', label: `Mercury turns ${stM.turns}`, time: formatUtc(eph, eph.ttToUt(stM.jd)) },
       { tag: 'Ingress', label: `Sun enters 0° ${signName}`, time: formatUtc(eph, ing) },
+      ...(rise ? [{ tag: 'Sunrise', label: 'London (51.51°N · upper limb)', time: formatUtc(eph, rise) }] : []),
     ];
 
     document.getElementById('live-events').innerHTML = events.map((e) => `
@@ -697,7 +696,7 @@ async function main() {
   // ==========================================================================
   function renderPolarLab(loc) {
     const now = jdNow(eph);
-    const jdTt = eph.utToTt(now.jd, now.year + (now.month - 1) / 12);
+    const jdTt = eph.utToTt(now.jd);
     const [lon, lat, label] = loc === 'svalbard'
       ? [15.6355, 78.2232, 'Longyearbyen, Svalbard (78.22°N)']
       : [-0.1278, 51.5074, 'London, UK (51.51°N)'];
@@ -743,7 +742,7 @@ async function main() {
     const month = dt.getUTCMonth() + 1;
     const dayFloat = dt.getUTCDate() + (dt.getUTCHours() + dt.getUTCMinutes() / 60) / 24;
     const jd = eph.julianDate(year, month, dayFloat);
-    const jdTt = eph.utToTt(jd, year + (month - 1) / 12);
+    const jdTt = eph.utToTt(jd);
     const [lon, lat] = exCity.value.split(',').map(Number);
     const ayanId = parseInt(exZodiac.value, 10);
     const houseId = parseInt(exHouses.value, 10);

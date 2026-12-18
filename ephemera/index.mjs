@@ -7,7 +7,7 @@
 //   const eph = await createEphemera({ data: ['stars'] });   // + fixed stars
 //   const eph = await createEphemera({ module: 'core', data: ['01as', 'chiron'] });
 
-import { fromWasm } from './ephemeris.mjs';
+import { fromWasm, fromWasmSync } from './ephemeris.mjs';
 
 export * from './ephemeris.mjs';
 
@@ -40,5 +40,29 @@ export async function createEphemera({ module = '1as', data = [] } = {}) {
   return eph;
 }
 
-/** @deprecated Renamed createEphemera (0.4.0). */
-export const load = createEphemera;
+// Synchronous version of createEphemera for Node / server runtimes (reads the
+// packaged .wasm and data files synchronously from disk).
+export function createEphemeraSync({ module = '1as', data = [] } = {}) {
+  const file = MODULES[module];
+  if (!file) throw new Error(`unknown module "${module}"`);
+  let readFileSync;
+  if (typeof process !== 'undefined' && typeof process.getBuiltinModule === 'function') {
+    readFileSync = process.getBuiltinModule('node:fs').readFileSync;
+  } else if (typeof globalThis.Deno?.readFileSync === 'function') {
+    readFileSync = globalThis.Deno.readFileSync;
+  } else {
+    throw new Error('createEphemeraSync requires Node >= 20.16 / 22.3 or Deno (use fromWasmSync or createEphemera instead)');
+  }
+  const readSync = (path) => {
+    const url = new URL(path, import.meta.url);
+    if (url.protocol !== 'file:')
+      throw new Error('createEphemeraSync requires a file: runtime (use createEphemera or fromWasmSync in browsers)');
+    return new Uint8Array(readFileSync(url));
+  };
+  const eph = fromWasmSync(readSync(`./wasm/${file}`));
+  for (const d of data) {
+    const bytes = typeof d === 'string' ? readSync(`./data/eph-${d}.bin`) : d;
+    if (!eph.loadData(bytes)) throw new Error(`cannot load data ${typeof d === 'string' ? d : ''}`);
+  }
+  return eph;
+}
