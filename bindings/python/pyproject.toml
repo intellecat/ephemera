@@ -4,16 +4,16 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "pyephemera"
-version = "1.0.1"
-description = "Pocket-sized ephemeris for astrology and astronomy: planets, Moon, Chiron, nodes, houses, ayanamsas, stars, eclipses, Uranian points and 1,000+ asteroids. No dependencies, MIT."
+version = "1.0.2"
+description = "MIT-licensed Swiss Ephemeris (sweph) alternative with NASA JPL DE440 precision: planets, Moon, Chiron, nodes, 14 house systems, 42 ayanamsas, eclipses, rise/set, 411 stars, and 1,000+ asteroids. Zero dependencies."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Intellecat" }]
 requires-python = ">=3.9"
-keywords = ["ephemeris", "astrology", "astronomy", "planets", "houses", "ayanamsa", "sidereal", "eclipse"]
+keywords = ["ephemeris", "swiss-ephemeris", "swisseph", "sweph", "de440", "jpl", "astrology", "astronomy", "natal-chart", "planets", "houses", "ayanamsa", "sidereal", "eclipse"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
@@ -24,7 +24,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/intellecat/ephemera"
+Homepage = "https://ephemera.astrologer.com.br"
+Repository = "https://github.com/intellecat/ephemera"
 Documentation = "https://github.com/intellecat/ephemera/blob/main/docs/guide.md"
 Issues = "https://github.com/intellecat/ephemera/issues"
 

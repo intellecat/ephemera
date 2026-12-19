@@ -1,18 +1,34 @@
-<p align="center">
+<div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo/lockup-horizontal-dark.svg">
     <img alt="Ephemera" src="assets/logo/lockup-horizontal-light.svg" width="460">
   </picture>
-</p>
 
-**A pocket-sized, MIT-licensed ephemeris for astrology and astronomy.**
-JPL-grade planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and
-1,000+ asteroids, in a dependency-free C library and a 50 KB WebAssembly core.
+  <h3>A pocket-sized, MIT-licensed Swiss Ephemeris (<code>sweph</code>) alternative — with NASA JPL DE440 precision.</h3>
 
-[![npm](https://img.shields.io/npm/v/@astrologer/ephemera)](https://www.npmjs.com/package/@astrologer/ephemera)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
-![wasm core: 50 KB](https://img.shields.io/badge/wasm%20core-50%20KB%20brotli-informational)
+  <p>
+    Planetary positions, 14 house systems, 42 ayanamsas, solar &amp; lunar eclipses, rise/set/twilight,<br>
+    411 fixed stars, and 1,000+ asteroids — in a dependency-free C library and a <strong>50 KB</strong> WebAssembly core.
+  </p>
+
+  <p>
+    <a href="https://www.npmjs.com/package/@astrologer/ephemera"><img src="https://img.shields.io/npm/v/@astrologer/ephemera?color=cb3837" alt="npm"></a>
+    <a href="https://pypi.org/project/pyephemera/"><img src="https://img.shields.io/pypi/v/pyephemera?color=3775a9" alt="PyPI"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license: MIT"></a>
+    <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="dependencies: 0">
+    <img src="https://img.shields.io/badge/wasm%20core-50%20KB%20brotli-informational" alt="wasm core: 50 KB">
+    <a href="STABILITY.md"><img src="https://img.shields.io/badge/stability-1.x%20SemVer-success" alt="1.x SemVer"></a>
+  </p>
+
+  <p>
+    <a href="https://ephemera.astrologer.com.br"><strong>Live Interactive Demo</strong></a> ·
+    <a href="docs/guide.md">Guide</a> ·
+    <a href="docs/accuracy.md">Accuracy</a> ·
+    <a href="docs/data.md">Data Files</a> ·
+    <a href="STABILITY.md">Stability</a> ·
+    <a href="https://www.npmjs.com/package/@astrologer/ephemera-de440">DE440 Tables</a>
+  </p>
+</div>
 
 ```js
 import { createEphemera, Body } from '@astrologer/ephemera';
@@ -27,8 +43,10 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 - **Tiny.** A 50 KB WebAssembly core, plus 83 KB of data for all the
   planets to ~0.5″. Swiss Ephemeris needs about 2 MB of data files for full
   precision over 600 years.
-- **Accurate.** Within 0.03″ of NASA JPL's DE440 over 1550–2650 with the
+- **Accurate.** Within 0.03″ (0.002″ median) of NASA JPL's DE440 over 1550–2650 with the
   high-precision tables, and within 0.6″ with the smallest data file.
+- **Fast.** Pure-Chebyshev DE440 tables evaluate in ~2 µs per position in WebAssembly
+  (~200,000 Moon positions in 0.42 s) — about 2.7× faster than Swiss Ephemeris WASM.
 - **MIT licensed.** Use it in closed-source and commercial apps, with no
   AGPL obligations and no licence fee.
 - **Runs anywhere.** C and C++, Python, Swift (iOS, macOS), Kotlin and
@@ -41,7 +59,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
   eclipse canon, India's official ephemeris or an independent
   implementation. See [accuracy](docs/accuracy.md).
 
-## Compared with Swiss Ephemeris
+## Compared with Swiss Ephemeris (`swisseph` / `sweph`)
 
 |  | Ephemera | Swiss Ephemeris |
 |---|---|---|
@@ -49,6 +67,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 | WebAssembly core | **126 KB (50 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
 | Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | Moshier mode needs no files, but is up to 3.2″ off for the Moon and 2.5″ for Pluto (1850–2140) |
 | High-precision data | 0.03″ max, 0.002″ median: 5.3 MB for 1550–2650 (~488 KB/century, `@astrologer/ephemera-de440`) | about 2 MB per 600 years (1800–2400) |
+| WASM speed (DE440) | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
 | Date range at full accuracy | 1550–2650 | **13,000 BC – AD 17,000** |
 | House systems | 14 | **~25** |
 | Asteroids | 1,083 pre-built (1900–2100) | **any numbered asteroid** from its own files |
@@ -59,21 +78,22 @@ Ephemera covers what modern astrology apps need, at a fraction of the size.
 
 ## Quick start
 
-**JavaScript or TypeScript** (Node 20.16+, browsers, bundlers):
+**JavaScript or TypeScript** (Node 20.16+, Bun, Deno, browsers, Vite, Webpack, esbuild):
 
 ```sh
-npm install @astrologer/ephemera
+npm install @astrologer/ephemera                    # built-in 1" planetary data
+npm install @astrologer/ephemera-de440              # optional 0.002" JPL DE440 tables
 ```
 
 ```js
 import { createEphemera, Body, HouseSystem, Ayanamsa } from '@astrologer/ephemera';
 
-const eph = await createEphemera();
+const eph = await createEphemera();                                   // or createEphemeraSync() on Node/Bun/Deno
 const jd = eph.julianDate(2026, 1, 1.5);                              // UT
 const sun = eph.position(Body.Sun, jd);                               // degrees, AU, per day
 const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus); // London
-const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));        // sidereal = tropical − ayanamsa
-const eclipse = eph.solarEclipse(eph.utToTt(jd));                     // the next solar eclipse
+const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));         // sidereal = tropical − ayanamsa
+const eclipse = eph.solarEclipseUT(jd);                               // the next solar eclipse (UT)
 ```
 
 **Python** (3.9+; wheels for Linux, macOS and Windows):
@@ -90,9 +110,17 @@ moon = eph.position(eph.Body.MOON, jd)                                # degrees,
 cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)    # London
 ```
 
-**Swift** (Swift Package Manager: `https://github.com/intellecat/ephemera`)
-and **Kotlin/Java** (Android): see [bindings/swift](bindings/swift) and
-[bindings/kotlin](bindings/kotlin).
+**Swift** (iOS, macOS, Linux via Swift Package Manager — see [bindings/swift](bindings/swift)):
+
+```swift
+.package(url: "https://github.com/intellecat/ephemera", from: "1.0.2")
+```
+
+**Kotlin & Java** (Android & JVM via JitPack — see [bindings/kotlin](bindings/kotlin)):
+
+```kotlin
+implementation("com.github.intellecat:ephemera:1.0.2")
+```
 
 **C** (any C or C++ compiler; build with CMake or `make`):
 

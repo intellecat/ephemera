@@ -1,119 +1,211 @@
-<p align="center"><img alt="Ephemera" src="https://raw.githubusercontent.com/intellecat/ephemera/main/assets/logo/lockup-horizontal-light.svg" width="420"></p>
+<div align="center">
+  <img alt="Ephemera" src="https://raw.githubusercontent.com/intellecat/ephemera/main/assets/logo/lockup-horizontal-light.svg" width="420">
 
-# @astrologer/ephemera
+  <h3>The MIT-licensed Swiss Ephemeris (<code>sweph</code>) alternative — with NASA JPL DE440 precision.</h3>
 
-**A pocket-sized, MIT-licensed ephemeris for astrology and astronomy.**
-JPL-grade planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and
-1,000+ asteroids, in a 50 KB WebAssembly core with no dependencies. It
-works in Node 20.16+, browsers and bundlers.
+  <p>
+    Natal charts, planetary positions, 14 house systems, 42 tropical &amp; Vedic ayanamsas, solar &amp; lunar eclipses,<br>
+    rise/set/twilight, 411 fixed stars, and 1,000+ asteroids — in a <strong>50 KB</strong> WebAssembly core with <strong>zero dependencies</strong>.
+  </p>
 
-- **Tiny:** 50 KB core plus 83 KB of planetary data, built in by default.
-- **Accurate:** within 0.6″ of NASA JPL's DE440 over 1550–2650, or 0.03″
-  with the high-precision tables.
-- **MIT licensed:** use it in closed-source and commercial apps.
-- **Complete for astrology:** 14 house systems, 42 ayanamsas, nodes and
-  Lilith, Uranian points, eclipses, returns and stations, sidereal
-  returns, planetary nodes and apsides, and 411 fixed stars.
-- **Independently verified** against JPL, NASA's eclipse canon and
-  India's official ephemeris. See the
-  [accuracy page](https://github.com/intellecat/ephemera/blob/main/docs/accuracy.md).
+  <p>
+    <a href="https://www.npmjs.com/package/@astrologer/ephemera"><img src="https://img.shields.io/npm/v/@astrologer/ephemera?color=cb3837" alt="npm version"></a>
+    <a href="https://github.com/intellecat/ephemera/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
+    <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="Zero Dependencies">
+    <img src="https://img.shields.io/badge/wasm%20core-50%20KB%20brotli-informational" alt="50 KB brotli WASM">
+    <a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md"><img src="https://img.shields.io/badge/stability-1.x%20SemVer-success" alt="1.x SemVer Stable"></a>
+  </p>
+
+  <p>
+    <a href="https://ephemera.astrologer.com.br"><strong>Live Interactive Demo</strong></a> ·
+    <a href="https://github.com/intellecat/ephemera/blob/main/docs/guide.md">Full Guide</a> ·
+    <a href="https://github.com/intellecat/ephemera/blob/main/docs/accuracy.md">Accuracy Report</a> ·
+    <a href="https://www.npmjs.com/package/@astrologer/ephemera-de440">DE440 Tables</a> ·
+    <a href="https://github.com/intellecat/ephemera">GitHub</a>
+  </p>
+</div>
+
+---
+
+## Install
+
+```sh
+npm install @astrologer/ephemera
+```
+
+Want full **0.002″ NASA JPL DE440** precision (pure Chebyshev, 6–10× faster)? Add the companion data package:
+
+```sh
+npm install @astrologer/ephemera @astrologer/ephemera-de440
+```
+
+## Quick Start
+
+Works out of the box in **Node 20.16+**, **Bun**, **Deno**, **browsers**, **Vite**, **Webpack**, and **esbuild** — no native compilation, no WASI runtime, no external files required.
 
 ```js
 import { createEphemera, Body, HouseSystem, Ayanamsa } from '@astrologer/ephemera';
 
-const eph = await createEphemera();                 // 1" data built in
-const jd = eph.julianDate(2026, 1, 1.5);           // UT
-const moon = eph.position(Body.Moon, jd);          // degrees, AU, per day
-const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus);
-const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));
+const eph = await createEphemera();                     // 1" planetary data built in
+const { jdUt, jdTt } = eph.utcToJd(2026, 6, 21, 12, 0, 0);
+
+const sun  = eph.position(Body.Sun, jdUt);              // 90.1428° (0°08' Cancer), +0.9544°/day
+const moon = eph.position(Body.Moon, jdUt);             // 175.22° (25°13' Virgo), +12.94°/day
+const { cusps, fallback } = eph.housesInfo(jdUt, -0.1278, 51.5074, HouseSystem.Placidus);
+                                                        // Asc 179.70°, MC 89.61°, fallback: false
+const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, jdTt);     // 24.2269° (sidereal = tropical − lahiri)
 ```
 
-Angles are in degrees and times are Julian days, UT or TT as each method's
-name says.  Besides positions, houses (`housesInfo` also reports the polar
-fallback to Porphyry), ayanamsas, searches, eclipses and stars (`starCount`,
-`starName`, ...), there are:
+Need synchronous initialization on the server (Node 20.16+, Bun, Deno)? Drop `await`:
 
-- **Horizon, refraction and rise/set:** `refraction`, `equatorialToHorizontal`,
-  `horizontal`, `starHorizontal`, `riseSet` and `starRiseSet` with `RiseEvent`
-  (`Rise`, `Set`, `UpperTransit`, `LowerTransit`) and `RiseFlag` (`DiscUpper`,
-  `DiscCenter`, `DiscLower`, `NoRefraction`, plus `horizonAlt` for twilight:
-  `-6`/`-12`/`-18` with `flags: RiseFlag.DiscCenter | RiseFlag.NoRefraction`).
-- **Eclipses (TT and UT):** `solarEclipse`/`solarEclipseUT`,
-  `solarEclipseLocal`/`solarEclipseLocalUT` (skips wholly below-horizon eclipses
-  by default; pass `includeBelowHorizon: true` to include them; returns
-  `sarosMember`, `azimuth`, `sunrise`, `sunset`, `partialVisible`, `maxVisible`),
-  `solarEclipseWhere`/`solarEclipseWhereUT` (includes `coreDiameterKm`),
-  `solarEclipseHow`/`solarEclipseHowUT`, and `lunarEclipse`/`lunarEclipseUT`.
-  When `maxVisible` is `false` and `partialVisible` is `true`, `maximum` and
-  `magnitude`/`obscuration` still describe the geometric maximum; call
-  `solarEclipseHow` (or `solarEclipseHowUT`) at `sunrise` or `sunset` for the
-  maximum visible phase.
-- **Time and frame helpers:** `utcToJd`, `calendarDate`, `ttToUt`,
-  `siderealTime`, `equationOfTime`, `nutation`, `trueObliquity`,
-  `eclipticToEquatorial`, `eclipticToEquatorialSpeed`, `heliocentric`,
-  `midpoint` and `splitLongitude`.
-- **Synchronous startup:** `createEphemeraSync({ module, data })` (Node/Deno)
-  and `fromWasmSync(bytes)`.
+```js
+import { createEphemeraSync, Body } from '@astrologer/ephemera';
 
-For sidereal returns and ingresses pass `{ ayanamsa: Ayanamsa.Lahiri }` (or a
-custom `{ jdT0, valueAtT0 }`) to `longitudeCrossing` or `heliocentricCrossing`.
-`index.d.ts` documents them all.
+const eph = createEphemeraSync();
+const moon = eph.position(Body.Moon, eph.julianDate(2026, 6, 21.5));
+```
 
-## Modules and data
+> **Conventions:** Angles are in **degrees**, distances in **AU**, speeds in **deg/day**, and times in **Julian days** (UT or TT as each method name specifies). Calls that find nothing return `null`.
 
-`createEphemera({ module, data })` (or `createEphemeraSync({ module, data })`)
-picks a WebAssembly module and adds data files from the package:
+## Ephemera vs Swiss Ephemeris (`swisseph` / `sweph`)
 
-| `module` | Size (brotli) | Data built in |
+Built as a drop-in, **MIT-licensed alternative to Swiss Ephemeris** for commercial web, mobile, and server apps — no AGPL copyleft, no commercial licensing fees, and no native C/C++ build toolchain required:
+
+| | **Ephemera** | **Swiss Ephemeris** (`@swisseph/browser`) |
 |---|---|---|
-| `'1as'` (default) | 117 KB | 1" series, 1550–2650 |
-| `'1as-chiron'` | 142 KB | the same plus Chiron |
-| `'core'` | 50 KB | none: pass `data` |
-| `'lite'` | 42 KB | none; no eclipses or fixed stars |
+| **License** | **MIT** (free for commercial & closed-source apps) | AGPL or paid commercial license |
+| **WASM core (brotli)** | **50 KB** (`0` runtime imports) | 174 KB |
+| **Built-in data (1550–2650)** | **83 KB** (~0.5″ planets, Sun, Moon, Pluto) | Moshier mode (up to 3.2″ Moon, 2.5″ Pluto error) |
+| **High-precision DE440** | **0.002″ median**, ~488 KB/century (`@astrologer/ephemera-de440`) | ~2 MB per 600 years (`.se1`) |
+| **WASM speed (DE440)** | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
+| **Verification** | Tested against JPL DE440, NASA Canon, ERFA & IAE | Long track record in astrology software |
 
-The `data` names are `'1as'`, `'01as'` (~0.2"), `'chiron'`,
-`'1as-chiron'`, `'01as-chiron'`, `'asteroids'` (Ceres–Vesta and Chiron)
-and `'stars'`.  Raw bytes work too, e.g. the pure-Chebyshev DE440 tables
-(~0.002", ~488 KB per century) from **`@astrologer/ephemera-de440`** or the
-repository's `data/de440/`:
+## Recipes
 
-```js
-import { createEphemeraSync } from '@astrologer/ephemera';
-import { loadDe440Sync } from '@astrologer/ephemera-de440';
+### 1. Full JPL DE440 Precision (0.002″, 6–10× faster)
 
-const eph = createEphemeraSync({ module: 'core' });
-loadDe440Sync(eph, { from: 1900, to: 2100 });
-```
-
-### Minor planets
-
-More asteroids, centaurs and TNOs (1900–2100, ~0.5″) come in two optional
-files from the repository, not in this package:
-
-- `eph-minor.bin`, 180 popular bodies, 5.7 MB;
-- `eph-minor-1000.bin`, numbered 1–1000, 17 MB.
+Load only the centuries your app needs from [`@astrologer/ephemera-de440`](https://www.npmjs.com/package/@astrologer/ephemera-de440) (100% pure JPL DE440 Chebyshev tables — zero VSOP87/ELP terms):
 
 ```js
-const url = 'https://raw.githubusercontent.com/intellecat/ephemera/main/data/eph-minor.bin';
-const minor = new Uint8Array(await (await fetch(url)).arrayBuffer());
-const eph = await createEphemera({ data: [minor] });
-const eros = eph.minorBody('Eros');          // or '433', '433 Eros'
-const pos = eph.position(eros, jd);
+import { createEphemera, Body } from '@astrologer/ephemera';
+import { loadDe440 } from '@astrologer/ephemera-de440';
+
+// Use module: '1as-chiron' if you also want automatic fallback outside 1900–2100
+const eph = await createEphemera({ module: 'core', data: ['asteroids', 'stars'] });
+await loadDe440(eph, { from: 1900, to: 2100 });         // loads 1900 + 2000 (~975 KB)
+
+const moon = eph.position(Body.Moon, eph.julianDate(2026, 6, 21.5));
 ```
 
-In a browser without a bundler, serve the package directory and
-`createEphemera()` fetches the files next to `index.mjs`.  `demo.html` is a small
-example page.
+### 2. Rise, Set, Twilight & Local Sky Coordinates
 
-### Browser bundlers
+```js
+import { createEphemera, Body, RiseEvent, RiseFlag } from '@astrologer/ephemera';
 
-With Vite 8 and Webpack 5, the normal asynchronous `createEphemera()` and
-`loadDe440()` APIs work without custom asset configuration. Only the selected
-module and data are fetched at runtime (a bundler may emit additional assets).
-Vite 5–7 production builds also support these URLs, but their development
-dependency optimizer relocates them without rewriting the asset paths. For
-these versions, add this to `vite.config.js`:
+const eph = await createEphemera();
+const jd0 = eph.julianDate(2026, 6, 21.0);              // 2026-06-21 00:00 UT
 
+// London (51.5074°N, 0.1278°W): upper-limb sunrise & civil dawn (-6°)
+const sunrise = eph.riseSet(Body.Sun, RiseEvent.Rise, jd0, -0.1278, 51.5074); // 03:43 UT
+const dawn = eph.riseSet(Body.Sun, RiseEvent.Rise, jd0, -0.1278, 51.5074, 0, {
+  flags: RiseFlag.DiscCenter | RiseFlag.NoRefraction,
+  horizonAlt: -6,                                       // -12° nautical, -18° astronomical
+});                                                     // 02:55 UT
+
+// Topocentric azimuth (clockwise from N), true altitude & refracted apparent altitude
+const sky = eph.horizontal(Body.Sun, jd0 + 0.5, -0.1278, 51.5074);
+                                                        // { azimuth: 178.9, altitude: 61.9, apparentAltitude: 61.9 }
+```
+
+### 3. Solar & Lunar Eclipses (Global, Local & Path Width)
+
+```js
+const jdUt = eph.julianDate(2026, 8, 1.0);
+
+// Next global solar eclipse (UT in & out)
+const ecl = eph.solarEclipseUT(jdUt);
+// { type: Total, saros: 126, sarosMember: 48, coreDiameterKm: 129.5, maximum: 2026-08-12 17:45 UT, ... }
+
+// Local circumstances in Madrid (skips wholly below-horizon eclipses by default)
+const local = eph.solarEclipseLocalUT(jdUt, -3.7038, 40.4168);
+// { obscuration: 1.0, magnitude: 0.999, sunset: 19:16 UT, partialVisible: true, maxVisible: true, ... }
+
+const lunar = eph.lunarEclipseUT(jdUt);
+```
+
+> Pass `{ includeBelowHorizon: true }` to `solarEclipseLocal` / `solarEclipseLocalUT` to include eclipses wholly below the horizon. When `maxVisible` is `false` and `partialVisible` is `true`, `maximum` and `magnitude`/`obscuration` still report the geometric maximum — call `solarEclipseHowUT()` at `sunrise` or `sunset` for the maximum visible phase.
+
+### 4. Returns, Ingresses, Stations & Fixed Stars
+
+```js
+const eph = await createEphemera({ data: ['stars'] });
+const jd = eph.julianDate(2026, 6, 21.5);
+
+// Retrograde stations, tropical ingresses & exact sidereal returns
+const station  = eph.station(Body.Mercury, eph.utToTt(jd));
+const equinox  = eph.longitudeCrossing(Body.Sun, 0, jd);
+const sidereal = eph.longitudeCrossing(Body.Sun, 0, jd, 1, 400, { ayanamsa: Ayanamsa.Lahiri });
+
+// 411 IAU-named fixed stars (Hipparcos space motion + aberration + nutation)
+const regulus = eph.starPosition(eph.starFind('Regulus'), jd); // 150.20° (0°12' Virgo)
+```
+
+## Pick Your Module & Data
+
+`createEphemera({ module, data })` (or `createEphemeraSync`) selects a WASM module and stacks any combination of data packs:
+
+| `module` | Size (brotli) | Built-in data |
+|---|---|---|
+| `'1as'` *(default)* | **117 KB** | ~0.5″ planets, Sun, Moon, Pluto (1550–2650) |
+| `'1as-chiron'` | **142 KB** | the same + Chiron |
+| `'core'` | **50 KB** | none — pair with `data` or `@astrologer/ephemera-de440` |
+| `'lite'` | **42 KB** | none; omits eclipses & fixed stars |
+
+**Packaged `data` names:** `'1as'`, `'01as'` (~0.2″), `'chiron'`, `'1as-chiron'`, `'01as-chiron'`, `'asteroids'` (Ceres, Pallas, Juno, Vesta, Chiron; 1600–2500), `'stars'` (411 named stars + Galactic Center). Raw `Uint8Array` buffers work in `data` or `eph.loadData(bytes)`.
+
+**1,083 Minor Planets (optional):** download `eph-minor.bin` (180 popular asteroids, centaurs & TNOs, 5.7 MB) or `eph-minor-1000.bin` (numbered 1–1000, 17 MB) from [`data/`](https://github.com/intellecat/ephemera/tree/main/data), pass the bytes to `loadData`, and look up bodies with `eph.minorBody('Eros')` (or `'433'`, `'433 Eros'`).
+
+## API Overview
+
+| Category | Methods |
+|---|---|
+| **Setup & data** | `createEphemera`, `createEphemeraSync`, `fromWasm`, `fromWasmSync`, `loadData`, `unloadData`, `loadEmbedded`, `version`, `VERSION` |
+| **Time & frames** | `julianDate`, `calendarDate`, `utcToJd`, `deltaT`, `utToTt`, `ttToUt`, `tdbMinusTt`, `siderealTime`, `equationOfTime`, `meanObliquity`, `trueObliquity`, `nutation`, `eclipticToEquatorial`, `eclipticToEquatorialSpeed` |
+| **Positions & orbits** | `position`, `positionTT`, `heliocentric`, `topocentric`, `phenomena`, `orbit`, `bodyName` |
+| **Houses & zodiac** | `ascMc`, `houses`, `housesInfo`, `houseAngles`, `housePosition`, `ayanamsa`, `ayanamsaCustom`, `ayanamsaLahiri`, `ayanamsaName` |
+| **Horizon & rise/set** | `refraction`, `equatorialToHorizontal`, `horizontal`, `starHorizontal`, `riseSet`, `starRiseSet` |
+| **Eclipses** | `solarEclipse[UT]`, `solarEclipseLocal[UT]`, `solarEclipseWhere[UT]`, `solarEclipseHow[UT]`, `lunarEclipse[UT]` |
+| **Event searches** | `longitudeCrossing`, `heliocentricCrossing`, `nodeCrossing`, `station` |
+| **Stars & minor planets** | `starFind`, `starCount`, `starName`, `starDesignation`, `starMagnitude`, `starPosition`, `minorBody`, `minorCount`, `minorList` |
+| **Utilities** | `midpoint`, `splitLongitude` |
+
+<details>
+<summary><strong>Supported Bodies (28 + 1,083 Minor Planets), House Systems (14) &amp; Ayanamsas (42)</strong></summary>
+
+- **Bodies (`Body`):** `Sun`, `Moon`, `Mercury`, `Venus`, `Earth`, `Mars`, `Jupiter`, `Saturn`, `Uranus`, `Neptune`, `Pluto`, `Ceres`, `Pallas`, `Juno`, `Vesta`, `Chiron`, `MeanNode`, `TrueNode`, `MeanLilith`, `OscuLilith`, plus Hamburg School Uranian points (`Cupido`, `Hades`, `Zeus`, `Kronos`, `Apollon`, `Admetos`, `Vulkanus`, `Poseidon`) and any loaded minor planet via `minorBody()`.
+- **House Systems (`HouseSystem`):** `WholeSign`, `Equal`, `Porphyry`, `Placidus`, `Koch`, `Regiomontanus`, `Campanus`, `Alcabitius`, `Topocentric`, `Vehlow`, `EqualMC`, `EqualAries`, `Meridian`, `Morinus` — plus `houseAngles()` (Ascendant, MC, ARMC, Vertex, Equatorial Ascendant, Koch/Munkasey Co-Ascendants, Polar Ascendant) and polar-safe fallback reporting in `housesInfo()`.
+- **Ayanamsas (`Ayanamsa`):** `Lahiri` (plus `Lahiri1940`, `LahiriVp285`, `LahiriIcrc`), `FaganBradley`, `Raman`, `Krishnamurti` (KP + Senthilathiban), `Yukteshwar`, `DeLuce`, `UshaShashi`, `DjwhalKhul`, `JnBhasin`, Babylonian (`Kugler1–3`, `Huber`, `EtaPiscium`, `Aldebaran`, `Britton`), `Hipparchos`, `Sassanian`, `J2000`/`J1900`/`B1950`, `Suryasiddhanta` & `Aryabhata` variants, `VettiusValens`, `Skydram`, `GalacticEquatorFiorenza`, 7 star-anchored systems (`TrueCitra`, `TrueRevati`, `TruePushya`, `TrueMula`, `GalacticCenter`, `GalacticCenterBrand`, `GalacticCenterCochrane`), plus `ayanamsaCustom()`.
+
+</details>
+
+Complete TypeScript declarations ship in `index.d.ts`.
+
+## Runtimes & Browser Bundlers
+
+Tested automatically in CI across Node, native browser ESM, Vite 5–8, Webpack 5, and esbuild:
+
+| Environment | How to use |
+|---|---|
+| **Node 20.16+ / Bun / Deno** | Zero config — async & sync (`createEphemera`, `createEphemeraSync`, `loadDe440`, `loadDe440Sync`) |
+| **Native browser ESM** | Zero config — serve the package directory (`demo.html` included) |
+| **Vite 8 & Webpack 5** | Zero config — dev & production builds, including subpath `base` / `publicPath` |
+| **Vite 5–7** | Production works out of the box; for `vite dev`, add `optimizeDeps.exclude` (below) |
+| **esbuild** | Use explicit asset imports with `--loader:.wasm=file --loader:.bin=file` (below) |
+
+<details>
+<summary><strong>Vite 5–7 dev config &amp; esbuild explicit asset example</strong></summary>
+
+**Vite 5–7 `vite.config.js`:**
 ```js
 export default {
   optimizeDeps: {
@@ -122,31 +214,36 @@ export default {
 };
 ```
 
-Bundlers that do not process `new URL(..., import.meta.url)` asset references,
-such as esbuild without an asset plugin, need explicit asset imports. For
-esbuild, use `--loader:.wasm=file --loader:.bin=file`, and load the emitted URL
-as bytes:
-
+**esbuild (or custom CDN / Vite `?url`):**
 ```js
 import { fromWasm } from '@astrologer/ephemera';
 import wasmUrl from '@astrologer/ephemera/wasm/ephemeris.wasm';
 import dataUrl from '@astrologer/ephemera-de440/data/de440-2000.bin';
+
 const bytes = async (url) => {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Cannot fetch ${url}: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Cannot fetch ${url}: ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
 };
+
 const eph = await fromWasm(await bytes(wasmUrl));
 if (!eph.loadData(await bytes(dataUrl))) throw new Error('Invalid DE440 data');
 ```
 
-The explicit example loads only the 2000–2100 data chunk. Import additional
-century chunks as required. Vite users can also use the `?url` suffix for
-explicit imports. Node and Deno file loading and synchronous APIs are
-unchanged.
+</details>
 
-## More
+## Other Platforms
 
-The C library, the accuracy figures, the methods and the references are
-in the main repository: https://github.com/intellecat/ephemera.
-License: MIT.
+The same MIT-licensed C core also ships natively for:
+
+- **Python:** `pip install pyephemera` ([bindings/python](https://github.com/intellecat/ephemera/tree/main/bindings/python))
+- **Swift (iOS / macOS):** Swift Package Manager ([bindings/swift](https://github.com/intellecat/ephemera/tree/main/bindings/swift))
+- **Kotlin / Java (Android & JVM):** JitPack AAR ([bindings/kotlin](https://github.com/intellecat/ephemera/tree/main/bindings/kotlin))
+- **C / C++:** CMake & Make ([include/ephemeris/ephemeris.h](https://github.com/intellecat/ephemera/blob/main/include/ephemeris/ephemeris.h))
+
+## License & Provenance
+
+**MIT License** — use it freely in open-source, commercial, or closed-source products; keep the copyright notice ([LICENSE](https://github.com/intellecat/ephemera/blob/main/LICENSE)).
+Built from public-domain NASA/JPL DE440 & Horizons, NASA Eclipse Canon, IMCCE VSOP87D / ELP2000-82B, and ESA Hipparcos data. No third-party source code is included.
+
+[Stability Policy](https://github.com/intellecat/ephemera/blob/main/STABILITY.md) · [Security Policy](https://github.com/intellecat/ephemera/blob/main/SECURITY.md) · [Changelog](https://github.com/intellecat/ephemera/blob/main/CHANGELOG.md) · [Methods & Sources](https://github.com/intellecat/ephemera/blob/main/docs/methods.md)

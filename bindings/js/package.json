@@ -1,7 +1,7 @@
 {
   "name": "@astrologer/ephemera",
-  "version": "1.0.1",
-  "description": "Pocket-sized ephemeris for astrology and astronomy: planets, Moon, Chiron, nodes, houses, ayanamsas, stars, eclipses, rise/set, Uranian points and 1,000+ asteroids in a 50 KB WebAssembly core, no dependencies, MIT.",
+  "version": "1.0.2",
+  "description": "MIT-licensed Swiss Ephemeris (sweph) alternative in 50 KB WebAssembly with zero dependencies. NASA JPL DE440 planetary positions, 14 house systems, 42 ayanamsas, eclipses, rise/set, 411 fixed stars, and 1,000+ asteroids.",
   "license": "MIT",
   "author": "Intellecat",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/intellecat/ephemera.git",
     "directory": "bindings/js"
   },
-  "homepage": "https://github.com/intellecat/ephemera#readme",
+  "homepage": "https://ephemera.astrologer.com.br",
   "bugs": {
     "url": "https://github.com/intellecat/ephemera/issues"
   },
@@ -40,14 +40,31 @@
   },
   "keywords": [
     "ephemeris",
+    "swiss-ephemeris",
+    "swisseph",
+    "sweph",
+    "de440",
+    "jpl",
     "astrology",
     "astronomy",
+    "natal-chart",
+    "horoscope",
     "planets",
     "houses",
+    "placidus",
     "ayanamsa",
     "sidereal",
+    "vedic",
+    "zodiac",
+    "chiron",
     "eclipse",
+    "sunrise",
+    "sunset",
+    "fixed-stars",
+    "asteroids",
     "wasm",
-    "webassembly"
+    "webassembly",
+    "typescript",
+    "mit"
   ]
 }

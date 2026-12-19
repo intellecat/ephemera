@@ -33,8 +33,8 @@
  * compare with these, the version of this header. */
 #define EPH_VERSION_MAJOR 1
 #define EPH_VERSION_MINOR 0
-#define EPH_VERSION_PATCH 1
-#define EPH_VERSION_STRING "1.0.1"
+#define EPH_VERSION_PATCH 2
+#define EPH_VERSION_STRING "1.0.2"
 #define EPH_VERSION_NUMBER \
     (EPH_VERSION_MAJOR * 10000 + EPH_VERSION_MINOR * 100 + EPH_VERSION_PATCH)
 

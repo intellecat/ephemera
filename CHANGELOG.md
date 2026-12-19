@@ -2,6 +2,14 @@
 
 All notable changes to Ephemera are documented here.
 
+## 1.0.2
+
+### Documentation
+
+- Redesigned the `@astrologer/ephemera` npm README (`bindings/js/README.md`) with verified quick-start examples, side-by-side Swiss Ephemeris (`sweph`) comparison, feature recipes, API summary, collapsible body/house/ayanamsa reference, and bundler guide.
+- Updated the root `README.md` with the live interactive demo link, pure-Chebyshev DE440 speed benchmark, and inline SwiftPM / JitPack install snippets.
+- Updated package descriptions, `homepage` URLs (`https://ephemera.astrologer.com.br`), and search keywords for `@astrologer/ephemera`, `@astrologer/ephemera-de440`, and `pyephemera`.
+
 ## 1.0.1
 
 ### Fixed
