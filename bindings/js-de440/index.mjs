@@ -18,16 +18,37 @@ export function centuriesForRange(fromYear = 1550, toYear = 2650) {
   return CENTURIES.filter((y) => chunkEnd(y) > fromYear && y < toYear);
 }
 
+// Literal asset URLs also work when development dependencies are prebundled.
+const ASSETS = {
+  1550: () => new URL('./data/de440-1550.bin', import.meta.url),
+  1600: () => new URL('./data/de440-1600.bin', import.meta.url),
+  1700: () => new URL('./data/de440-1700.bin', import.meta.url),
+  1800: () => new URL('./data/de440-1800.bin', import.meta.url),
+  1900: () => new URL('./data/de440-1900.bin', import.meta.url),
+  2000: () => new URL('./data/de440-2000.bin', import.meta.url),
+  2100: () => new URL('./data/de440-2100.bin', import.meta.url),
+  2200: () => new URL('./data/de440-2200.bin', import.meta.url),
+  2300: () => new URL('./data/de440-2300.bin', import.meta.url),
+  2400: () => new URL('./data/de440-2400.bin', import.meta.url),
+  2500: () => new URL('./data/de440-2500.bin', import.meta.url),
+  2600: () => new URL('./data/de440-2600.bin', import.meta.url),
+};
+
 function assetUrl(century) {
   if (!CENTURIES.includes(century)) throw new Error(`unknown DE440 century "${century}"`);
-  return new URL(`./data/de440-${century}.bin`, import.meta.url);
+  return ASSETS[century]();
 }
 
 export async function readDe440(century) {
   const url = assetUrl(century);
   if (url.protocol === 'file:') {
-    const { readFile } = await import('node:fs/promises');
-    return new Uint8Array(await readFile(url));
+    // Resolve filesystem access at runtime, not as a browser-bundle dependency.
+    // Node >=20.16, Bun and Deno can read file URLs directly.
+    if (typeof globalThis.Deno?.readFile === 'function')
+      return new Uint8Array(await globalThis.Deno.readFile(url));
+    const fs = globalThis.process?.getBuiltinModule?.('node:fs');
+    if (fs) return new Uint8Array(await fs.promises.readFile(url));
+    throw new Error('reading file URLs requires Node >= 20.16, Bun or Deno');
   }
   const response = await fetch(url);
   if (!response.ok) throw new Error(`cannot fetch ${url}: ${response.status}`);

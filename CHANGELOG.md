@@ -2,6 +2,15 @@
 
 All notable changes to Ephemera are documented here.
 
+## 1.0.1
+
+### Fixed
+
+- **Browser bundler compatibility (`@astrologer/ephemera`, `@astrologer/ephemera-de440`).**
+  - Replaced dynamic `new URL(\`...\`, import.meta.url)` expressions with lazy maps of literal asset URLs so Vite 5–8 and Webpack 5 statically detect and emit `.wasm` and `.bin` assets (including subpath deployments) while still fetching only the selected module and data at runtime.
+  - Replaced `await import('node:fs/promises')` with runtime `process.getBuiltinModule('node:fs')` / `Deno.readFile` lookups so Webpack 5 browser builds succeed without Node polyfills.
+  - Added browser bundler documentation (Vite 5–8, Webpack 5, esbuild) and an end-to-end Playwright/Chromium bundler test suite (`tests/test_npm_bundlers.mjs`) in CI.
+
 ## 1.0.0
 
 The first stable release.  From here the C API and ABI, the binding APIs and

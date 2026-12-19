@@ -36,9 +36,28 @@ jobs:
           name: npm-de440-package
           path: build/npm-de440
 
+  bundlers:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: build/npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-de440-package
+          path: build/npm-de440
+      - name: Test staged packages in native ESM, Vite 5-8, Webpack 5, and esbuild
+        run: node tests/test_npm_bundlers.mjs build/npm build/npm-de440
+
   publish:
     if: startsWith(github.ref, 'refs/tags/npm-v')
-    needs: build
+    needs: [build, bundlers]
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -72,7 +91,7 @@ jobs:
 
   publish-de440:
     if: startsWith(github.ref, 'refs/tags/npm-de440-v')
-    needs: build
+    needs: [build, bundlers]
     runs-on: ubuntu-latest
     environment: npm
     permissions:

@@ -105,6 +105,46 @@ In a browser without a bundler, serve the package directory and
 `createEphemera()` fetches the files next to `index.mjs`.  `demo.html` is a small
 example page.
 
+### Browser bundlers
+
+With Vite 8 and Webpack 5, the normal asynchronous `createEphemera()` and
+`loadDe440()` APIs work without custom asset configuration. Only the selected
+module and data are fetched at runtime (a bundler may emit additional assets).
+Vite 5–7 production builds also support these URLs, but their development
+dependency optimizer relocates them without rewriting the asset paths. For
+these versions, add this to `vite.config.js`:
+
+```js
+export default {
+  optimizeDeps: {
+    exclude: ['@astrologer/ephemera', '@astrologer/ephemera-de440'],
+  },
+};
+```
+
+Bundlers that do not process `new URL(..., import.meta.url)` asset references,
+such as esbuild without an asset plugin, need explicit asset imports. For
+esbuild, use `--loader:.wasm=file --loader:.bin=file`, and load the emitted URL
+as bytes:
+
+```js
+import { fromWasm } from '@astrologer/ephemera';
+import wasmUrl from '@astrologer/ephemera/wasm/ephemeris.wasm';
+import dataUrl from '@astrologer/ephemera-de440/data/de440-2000.bin';
+const bytes = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Cannot fetch ${url}: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+};
+const eph = await fromWasm(await bytes(wasmUrl));
+if (!eph.loadData(await bytes(dataUrl))) throw new Error('Invalid DE440 data');
+```
+
+The explicit example loads only the 2000–2100 data chunk. Import additional
+century chunks as required. Vite users can also use the `?url` suffix for
+explicit imports. Node and Deno file loading and synchronous APIs are
+unchanged.
+
 ## More
 
 The C library, the accuracy figures, the methods and the references are

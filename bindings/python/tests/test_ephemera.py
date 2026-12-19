@@ -125,5 +125,5 @@ def test_nan_input_does_not_crash():
 
 
 def test_version():
-    assert eph.native_version().startswith("1.0.0")
-    assert eph.__version__.startswith("1.0.0")
+    assert eph.native_version() == eph.__version__
+    assert eph.__version__.startswith("1.")

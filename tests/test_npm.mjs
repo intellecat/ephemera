@@ -15,7 +15,7 @@ const eph = await createEphemera();
 check(VERSION === JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version, 'VERSION matches package.json');
 const jd = eph.julianDate(2026, 1, 1.5);
 check(eph.position(Body.Moon, jd) !== null, 'default module: Moon');
-check(/^1\.0\.0/.test(eph.version()), `module version ${eph.version()}`);
+check(eph.version() === VERSION, `module version ${eph.version()} === ${VERSION}`);
 check(eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus)?.length === 12, 'houses');
 check(Math.abs(eph.ayanamsa(Ayanamsa.Lahiri, 2451545.0) - 23.857092325) < 1e-6, 'Lahiri');
 

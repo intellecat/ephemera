@@ -115,7 +115,7 @@ final class EphemeraTests: XCTestCase {
     }
 
     func testVersion() {
-        XCTAssertTrue(Ephemera.version.hasPrefix("1.0.0"))
+        XCTAssertTrue(Ephemera.version.hasPrefix("1."))
     }
 
     func testUtilities() {

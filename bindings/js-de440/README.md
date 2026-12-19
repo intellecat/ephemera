@@ -96,7 +96,16 @@ import {
 
 ## Browsers and bundlers
 
-- **Browsers & bundlers (Vite, Rollup, webpack, esbuild):** the package exports `./data/*`, so you can import individual binary files as asset URLs or serve them from your CDN and pass the bytes to `eph.loadData`:
+- **Vite 8 & Webpack 5:** `loadDe440()` works out of the box with zero configuration — only the requested century chunks are fetched at runtime.
+- **Vite 5–7:** production builds work out of the box; for `vite dev`, exclude both packages from dependency pre-bundling in `vite.config.js`:
+  ```js
+  export default {
+    optimizeDeps: {
+      exclude: ['@astrologer/ephemera', '@astrologer/ephemera-de440'],
+    },
+  };
+  ```
+- **Explicit asset imports (esbuild, custom CDNs, Vite `?url`):** the package exports `./data/*`, so you can import individual binary files directly and pass the bytes to `eph.loadData`:
   ```js
   import de440_2000 from '@astrologer/ephemera-de440/data/de440-2000.bin?url';
 
