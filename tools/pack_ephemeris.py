@@ -35,6 +35,12 @@ import sys
 import tempfile
 import zlib
 
+# One BLAS thread per worker: parallelism comes from --jobs.  Several
+# workers each using every core oversubscribe the machine and run ~20x
+# slower (a century: 19 minutes instead of a minute).
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_var, "1")
+
 import erfa
 import numpy as np
 from skyfield.api import load
@@ -246,7 +252,8 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "de440"),
                     help="directory for the de440-YEAR.bin chunks, or the "
                          "file with --chunk 0")
-    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4,
+                    help="chunks packed in parallel (default: one per CPU)")
     args = ap.parse_args()
 
     # Chunks on multiples of --chunk years (1900-2000, 2000-2100, ...).
