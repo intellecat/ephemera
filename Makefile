@@ -30,7 +30,7 @@ endif
 LIB_OBJ = $(patsubst %.cpp,$(BUILD)/%.o,$(patsubst $(BUILD)/%,%,$(LIB_SRC)))
 LIB     = $(BUILD)/libephemeris.a
 
-.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test python python-test kotlin-test swift-test sanitize tsan clean
+.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test npm-de441 npm-de441-test python python-test kotlin-test swift-test sanitize tsan clean
 
 # The DE440 tables covering the test reference (1850-2140).
 DE440_1800_2200 = $(foreach y,1800 1900 2000 2100,data/de440/de440-$(y).bin)
@@ -278,6 +278,20 @@ npm-de440-test: npm npm-de440
 	    npm install --no-audit --no-fund --silent ./astrologer-ephemera-*.tgz && \
 	    echo "Both npm packages install together."
 	cd $(BUILD)/npm-de440 && npm pack --dry-run 2>&1 | tail -n 6
+
+# The DE441 tables package @astrologer/ephemera-de441 (3000 BC - AD 3000
+# outside DE440), staged in build/npm-de441.  The full 13,000 BC - AD 17,000
+# set is made with tools/pack_ephemeris.py (see docs/data.md).
+npm-de441:
+	rm -rf $(BUILD)/npm-de441
+	mkdir -p $(BUILD)/npm-de441/data
+	cp bindings/js-de441/package.json bindings/js-de441/README.md \
+	   bindings/js-de441/index.mjs bindings/js-de441/index.d.ts \
+	   LICENSE $(BUILD)/npm-de441/
+	cp data/de441/de441-*.bin $(BUILD)/npm-de441/data/
+
+npm-de441-test: npm npm-de441
+	node tests/test_npm_de441.mjs $(BUILD)/npm $(BUILD)/npm-de441
 
 # The Python package pyephemera, staged in build/python with the C sources
 # it compiles (build a wheel with `pip wheel build/python`; release wheels

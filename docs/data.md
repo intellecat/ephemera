@@ -45,6 +45,28 @@ loaded.
 Regenerate with `python3 tools/pack_ephemeris.py` (needs numpy + skyfield
 + pyerfa, the DE440 kernel, and `make && make tools`; `--target` sets the
 accuracy, `--chunk` the years per file).
+
+**DE441 tables.**  The same format for JPL DE441 outside 1550–2650, one
+file per millennium at 0.1″ (speeds to 0.5″/day), named after the
+astronomical start year with `m` for minus: `de441-m3000.bin` covers
+3001 BC – 2001 BC, `de441-1000.bin` 1000–1550, `de441-2650.bin` 2650–3000.
+`data/de441/` holds 3000 BC – AD 3000 (six files, 13.9 MB, also on npm as
+`@astrologer/ephemera-de441`); the 30 files for 13,000 BC – AD 17,000
+(83 MB) are attached to the GitHub release.  Measured against DE441 rotated
+with ERFA's long-term precession on 6,000 random dates, the error is at
+most 0.09″ (median 0.005–0.023″ by body); speeds are within 0.03″/day for
+the planets, 0.2″/day for Mercury and 1.5″/day for the Moon.  They need
+library 1.1 or later, whose long-term precession they rely on: an older
+one loads them but drifts by arcseconds at ancient dates.  Where they meet
+DE440 the Moon steps by 0.34″ at 1550 (the two ephemerides differ by that
+much there) and every other body by less than 0.07″.  Regenerate with
+
+    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 \
+        --start -13000 --end 1550 --chunk 1000 --target 0.1 --speed-target 0.5 --jobs 12 --out build/de441
+    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 \
+        --start 2650 --end 17000 --chunk 1000 --target 0.1 --speed-target 0.5 --jobs 12 --out build/de441
+
+(about 2 hours on 12 cores; more jobs than physical cores is slower).
 The format is our own, built from public-domain JPL data, so no
 third-party license applies.
 

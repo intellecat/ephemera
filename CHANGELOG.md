@@ -31,6 +31,15 @@ Groundwork for dates far outside 1550–2650 (the DE441 tables come next).
   against ERFA (13,000 BC – AD 17,000), ΔT against Skyfield, and continuity
   through the blends.
 
+- **DE441 tables** for 13,000 BC – AD 17,000 outside 1550–2650: one file per
+  millennium at 0.1″ (within 0.09″ of DE441, median 0.005–0.023″).  The
+  3000 BC – AD 3000 files are in `data/de441/` and on npm as
+  `@astrologer/ephemera-de441` (`loadDe441`, 13.9 MB); all 30 files (83 MB)
+  are attached to the GitHub release.  See [docs/data.md](docs/data.md).
+- `tools/pack_ephemeris.py`: `--prefix`, BC file names, kernels whose bodies
+  come in several segments (DE441), one BLAS thread per worker (a century
+  packs in about a minute, not 19), and each file written as it is done.
+
 ### Sizes
 
 - The WebAssembly core is 131 KB (53 KB brotli); the coefficient tables
