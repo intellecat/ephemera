@@ -19,6 +19,12 @@ fun main(args: Array<String>) {
     val j = Ephemera.utcToJd(2026, 1, 1, 12)!!
     check(near((j.tt - j.ut) * 86400, Ephemera.deltaT(2026.0), 1.0), "utcToJd")
     check(Ephemera.utcToJd(2026, 2, 30) == null, "invalid date")
+    // Instants back to Julian days, BC and Julian-calendar dates included.
+    for (jd0 in listOf(Ephemera.julianDate(-584, 5, 28.25), Ephemera.julianDate(1500, 3, 1.5),
+                       Ephemera.julianDate(1600, 3, 1.5), Ephemera.julianDate(2026, 1, 1.5))) {
+        val ms = Math.round((jd0 - 2440587.5) * 86400000.0)
+        check(near(Ephemera.julianDates(ms).ut, jd0, 1e-6), "julianDates(epochMillis) at JD $jd0: ${Ephemera.julianDates(ms).ut}")
+    }
     check(near(Ephemera.julianDates(((jd - 2440587.5) * 86400000).toLong()).ut, j.ut, 1e-6),
           "julianDates(epochMillis)")
 

@@ -466,12 +466,16 @@ def utc_to_jd(year: Union[int, _dt.datetime], month: int = 1, day: int = 1, hour
               minute: int = 0, second: float = 0.0) -> Optional[JulianDates]:
     """Civil UTC (leap seconds from 1972) to TT and UT Julian days; None for an
     invalid date.  Also takes a datetime: an aware one is converted to UTC, a
-    naive one is taken as UTC."""
+    naive one is taken as UTC.  (Year, month and day are in the library's
+    calendar, Julian before 15 October 1582; a datetime is proleptic Gregorian
+    and is converted to it.)"""
     if isinstance(year, _dt.datetime):
         t = year
         if t.tzinfo is not None:
             t = t.astimezone(_dt.timezone.utc)
-        year, month, day, hour, minute = t.year, t.month, t.day, t.hour, t.minute
+        # The datetime's day in the library's calendar (they differ before 1582).
+        c = calendar_date(t.toordinal() + 1721424.5)
+        year, month, day, hour, minute = c.year, c.month, int(round(c.day)), t.hour, t.minute
         second = t.second + t.microsecond / 1e6
     tt, ut = c_double(), c_double()
     if _lib.eph_utc_to_jd(year, month, day, hour, minute, second, byref(tt), byref(ut)) != 0:

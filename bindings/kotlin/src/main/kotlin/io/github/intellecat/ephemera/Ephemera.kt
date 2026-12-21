@@ -3,6 +3,7 @@ package io.github.intellecat.ephemera
 import java.io.File
 import java.util.Calendar
 import java.util.Date
+import java.util.GregorianCalendar
 import java.util.TimeZone
 import kotlin.math.PI
 
@@ -70,10 +71,13 @@ object Ephemera {
     fun utcToJd(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Double = 0.0): JulianDates? =
         Native.utcToJd(year, month, day, hour, minute, second)?.let { JulianDates(it[0], it[1]) }
 
-    /** TT and UT Julian days of an instant, milliseconds since 1970 (System.currentTimeMillis()). */
+    /** TT and UT Julian days of an instant, milliseconds since 1970 (System.currentTimeMillis()).
+     *  The calendar is Julian before 15 October 1582, as the library's; BC years become
+     *  astronomical (0 is 1 BC). */
     @JvmStatic fun julianDates(epochMillis: Long): JulianDates {
-        val c = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = epochMillis }
-        return utcToJd(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH),
+        val c = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply { timeInMillis = epochMillis }
+        val year = if (c.get(Calendar.ERA) == GregorianCalendar.BC) 1 - c.get(Calendar.YEAR) else c.get(Calendar.YEAR)
+        return utcToJd(year, c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH),
                        c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE),
                        c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000.0)!!
     }

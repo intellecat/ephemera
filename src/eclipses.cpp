@@ -347,6 +347,16 @@ bool possible(const Estimate& e, bool lunar) {
     return std::fabs(e.gamma) < (lunar ? 1.5573 : 1.5433) + e.u + 0.05;
 }
 
+/* The same screen on Meeus' estimate alone, before syzygy() (which costs
+ * a few positions): its gamma is within 0.01 of the truth near 2000 and
+ * 0.15 at 12,900 BC (DE441), so the margin grows with the distance, up to
+ * the end of DE441 (beyond it no data is meaningful, and an unbounded
+ * margin would refine every lunation of an absurd date). */
+bool maybe_possible(const Estimate& e, double k, bool lunar) {
+    const double T = std::fmin(std::fabs(k / 1236.85 / 150.0), 1.3); /* 15,000 years = 1 */
+    return std::fabs(e.gamma) < (lunar ? 1.5573 : 1.5433) + e.u + 0.10 + 0.25 * T * T;
+}
+
 /* The lunations to try, from just before (or after) jd. */
 double first_lunation(double jd, int direction, bool lunar) {
     const double half = lunar ? 0.5 : 0.0;
@@ -554,6 +564,7 @@ bool solar_next(double jd_tt, int direction, eph_solar_eclipse* out, Track& tr) 
     double k = first_lunation(jd_tt, direction, false);
     for (int n = 0; n < 2500; ++n, k += direction) { /* ~200 years */
         Estimate est = estimate(k, false);
+        if (!maybe_possible(est, k, false)) continue;
         if (!syzygy(est, false)) return false;
         if (!possible(est, false)) continue;
         const double jde = est.jde;
@@ -821,6 +832,7 @@ int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out) 
     const Track* t = &tr;
     for (int n = 0; n < 2500; ++n, k += direction) {
         Estimate est = estimate(k, true);
+        if (!maybe_possible(est, k, true)) continue;
         if (!syzygy(est, true)) return -1;
         if (!possible(est, true)) continue;
         const double jde = est.jde;

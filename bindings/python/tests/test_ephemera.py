@@ -129,3 +129,11 @@ def test_version():
     import re
     assert re.sub(r"-(a|b|rc)\.(\d+)$", r"\1\2", eph.native_version()) == eph.__version__
     assert eph.__version__.startswith("1.")
+
+
+def test_utc_to_jd_datetime_before_1582():
+    # A datetime is proleptic Gregorian; the library's calendar is Julian before 1582.
+    import datetime as dt
+    for d in (dt.datetime(1500, 3, 1, 12), dt.datetime(1582, 10, 15), dt.datetime(2026, 1, 1, 12)):
+        jd = d.toordinal() + 1721424.5 + (d.hour * 3600 + d.minute * 60 + d.second) / 86400
+        assert eph.utc_to_jd(d).jd_ut == pytest.approx(jd, abs=1e-6)

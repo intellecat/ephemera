@@ -114,6 +114,15 @@ final class EphemeraTests: XCTestCase {
         XCTAssertNil(Ephemera.riseSet(.sun, event: .rise, jdUT: .nan, longitude: 0, latitude: 51.5))
     }
 
+    /// Instants back to Julian days, BC and Julian-calendar dates included.
+    func testJulianDatesOfInstants() {
+        for jd in [Ephemera.julianDate(-584, 5, 28.25), Ephemera.julianDate(1500, 3, 1.5),
+                   Ephemera.julianDate(1600, 3, 1.5), Ephemera.julianDate(2026, 1, 1.5)] {
+            let date = Date(timeIntervalSince1970: (jd - 2440587.5) * 86400)
+            XCTAssertEqual(Ephemera.julianDates(date).ut, jd, accuracy: 1e-6, "JD \(jd)")
+        }
+    }
+
     func testVersion() {
         XCTAssertTrue(Ephemera.version.hasPrefix("1."))
     }
