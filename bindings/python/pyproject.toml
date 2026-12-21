@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "pyephemera"
-version = "1.0.2"
+version = "1.1.0rc1"
 description = "MIT-licensed Swiss Ephemeris (sweph) alternative with NASA JPL DE440 precision: planets, Moon, Chiron, nodes, 14 house systems, 42 ayanamsas, eclipses, rise/set, 411 stars, and 1,000+ asteroids. Zero dependencies."
 readme = "README.md"
 license = "MIT"

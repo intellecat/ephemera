@@ -2,7 +2,7 @@
 
 All notable changes to Ephemera are documented here.
 
-## Unreleased (1.1.0)
+## 1.1.0-rc.1
 
 Groundwork for dates far outside 1550–2650 (the DE441 tables come next).
 
@@ -36,6 +36,8 @@ Groundwork for dates far outside 1550–2650 (the DE441 tables come next).
   3000 BC – AD 3000 files are in `data/de441/` and on npm as
   `@astrologer/ephemera-de441` (`loadDe441`, 13.9 MB); all 30 files (83 MB)
   are attached to the GitHub release.  See [docs/data.md](docs/data.md).
+- `@astrologer/ephemera-de440` 1.1.0-rc.1: the same tables, with a peer range
+  that also accepts the 1.1 release candidates.
 - `tools/pack_ephemeris.py`: `--prefix`, BC file names, kernels whose bodies
   come in several segments (DE441), one BLAS thread per worker (a century
   packs in about a minute, not 19), and each file written as it is done.

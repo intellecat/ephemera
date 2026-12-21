@@ -86,7 +86,7 @@ export const RiseFlag = Object.freeze({
 });
 
 /** This wrapper's version (the WebAssembly module reports its own: eph.version()). */
-export const VERSION = '1.0.2';
+export const VERSION = '1.1.0-rc.1';
 
 const DEG = 180 / Math.PI;
 const MINOR_BASE = 1000; // EPH_MINOR_BASE
