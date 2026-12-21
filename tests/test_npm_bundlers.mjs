@@ -14,6 +14,11 @@ const write = (path, content) => writeFileSync(join(dir, path), content);
 const cmd = (name, args) => execFileSync(name, args, { cwd: dir, stdio: 'inherit' });
 const bin = name => join(dir, 'node_modules/.bin', name);
 const base = '/ephemera-test/';
+// The page fetches exactly these distinct files, and no others: the four modules,
+// eph-01as.bin and eph-stars.bin, and the 1900 and 2000 DE440 chunks (8); the
+// esbuild page, one module and two chunks (3).  Bundlers emit every packaged
+// file, so this checks that only the selected ones are fetched.
+const FETCHED = 8, FETCHED_EXPLICIT = 3;
 const html = entry => '<!doctype html><body>RUNNING<script type="module" src="' + entry + '"></script></body>';
 let browser;
 try {
@@ -93,6 +98,7 @@ import d2000 from '@astrologer/ephemera-de440/data/de440-2000.bin';
     ['Webpack production', ['preview','--outDir','dist-webpack']],
     ['esbuild explicit assets', ['preview','--outDir','dist-esbuild']]
   ]) {
+    const expected = name.startsWith('esbuild') ? FETCHED_EXPLICIT : FETCHED;
     const server = spawn(cli ? process.execPath : bin('vite'), [...(cli ? [cli] : []), ...args, '--base', base, '--host','127.0.0.1','--port','4179','--strictPort'], { cwd: dir, stdio: 'ignore' });
     try {
       const url = 'http://127.0.0.1:4179' + base;
@@ -103,15 +109,17 @@ import d2000 from '@astrologer/ephemera-de440/data/de440-2000.bin';
       }
       assert(ready, name + ': dev/preview server failed');
       const page = await browser.newPage();
-      const assets = [];
+      const assets = new Map(); // URL without query -> status
       page.on('response', response => {
-        if (/\.(wasm|bin)(\?|$)/.test(response.url())) assets.push(response.status());
+        const url = response.url().split('?')[0];
+        if (/\.(wasm|bin)$/.test(url)) assets.set(url, response.status());
       });
       try {
         await page.goto(url);
         await page.waitForFunction(() => /^(PASS|FAIL)/.test(document.body.textContent), {}, { timeout: 30000 });
         assert.equal(await page.locator('body').innerText(), 'PASS', name);
-        assert(assets.length >= 3 && assets.every(s=>s===200), name + ': missing/failed asset requests');
+        assert([...assets.values()].every(s => s === 200), name + ': failed asset requests');
+        assert.equal(assets.size, expected, name + ': fetched ' + [...assets.keys()].join(', '));
         console.log(name + ': PASS');
       } finally { await page.close(); }
     } finally {

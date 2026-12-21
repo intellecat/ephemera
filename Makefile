@@ -205,18 +205,22 @@ lparen := (
 WASM_API   := $(shell sed -n 's/^[a-z].*[ *]\(eph_[a-z0-9_]*\)$(lparen).*/\1/p' \
                 include/ephemeris/ephemeris.h)
 WASM_LINK   = $(addprefix -Wl$(comma)--export=,$(WASM_API) malloc free)
+# Headers are prerequisites (a version bump changes only ephemeris.h) but are
+# not passed to the compiler: WASM_IN keeps the .cpp files.
+WASM_HDRS  := include/ephemeris/ephemeris.h $(wildcard src/*.h data/*.h)
+WASM_IN     = $(filter %.cpp,$^)
 
 wasm: $(BUILD)/wasm/ephemeris.wasm $(BUILD)/wasm/ephemeris-lite.wasm \
       $(BUILD)/wasm/ephemeris-1as.wasm \
       $(BUILD)/wasm/ephemeris-1as-chiron.wasm
 
-$(BUILD)/wasm/ephemeris.wasm: $(CORE_SRC) src/embedded_none.cpp
+$(BUILD)/wasm/ephemeris.wasm: $(CORE_SRC) src/embedded_none.cpp $(WASM_HDRS)
 	@mkdir -p $(dir $@)
-	$(WASM_CXX) $(WASM_FLAGS) $^ $(WASM_LINK) -o $@
+	$(WASM_CXX) $(WASM_FLAGS) $(WASM_IN) $(WASM_LINK) -o $@
 
-$(BUILD)/wasm/ephemeris-lite.wasm: $(CORE_SRC) src/embedded_none.cpp
+$(BUILD)/wasm/ephemeris-lite.wasm: $(CORE_SRC) src/embedded_none.cpp $(WASM_HDRS)
 	@mkdir -p $(dir $@)
-	$(WASM_CXX) $(WASM_FLAGS) -DEPHEMERIS_NO_ECLIPSES -DEPHEMERIS_NO_STARS $^ \
+	$(WASM_CXX) $(WASM_FLAGS) -DEPHEMERIS_NO_ECLIPSES -DEPHEMERIS_NO_STARS $(WASM_IN) \
 	    $(WASM_LINK) -o $@
 
 .PRECIOUS: $(BUILD)/wasm/embedded_%.cpp
@@ -224,9 +228,9 @@ $(BUILD)/wasm/embedded_%.cpp: data/eph-%.bin tools/embed.cmake
 	@mkdir -p $(dir $@)
 	cmake -DIN=$< -DOUT=$@ -P tools/embed.cmake
 
-$(BUILD)/wasm/ephemeris-%.wasm: $(CORE_SRC) $(BUILD)/wasm/embedded_%.cpp
+$(BUILD)/wasm/ephemeris-%.wasm: $(CORE_SRC) $(BUILD)/wasm/embedded_%.cpp $(WASM_HDRS)
 	@mkdir -p $(dir $@)
-	$(WASM_CXX) $(WASM_FLAGS) $^ $(WASM_LINK) -o $@
+	$(WASM_CXX) $(WASM_FLAGS) $(WASM_IN) $(WASM_LINK) -o $@
 
 $(BUILD)/test_wasm_ref: tests/test_wasm_ref.c $(LIB)
 	$(CC) $(CFLAGS) -Iinclude $< $(LIB) -lm -o $@
