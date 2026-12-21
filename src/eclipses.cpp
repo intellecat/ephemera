@@ -278,7 +278,9 @@ bool minimum(F f, double a, double b, double& t, double& value) {
 
 /* Meeus (Astronomical Algorithms, ch. 54): for lunation k (k = 0: the
  * new moon of 2000-01-06; full moons at k + 0.5) the approximate time of
- * maximum (minutes) and gamma (~0.01), with u for the shadow radii. */
+ * maximum (minutes) and gamma (~0.01), with u for the shadow radii.  The
+ * mean arguments keep their T^2..T^4 terms (ch. 49): without them gamma is
+ * off by 0.24 at 2000 BC and grazing eclipses fail the screen below. */
 struct Estimate {
     double jde, gamma, u;
 };
@@ -286,10 +288,13 @@ struct Estimate {
 Estimate estimate(double k, bool lunar) {
     const double d = eph::DEG, T = k / 1236.85;
     const double E = 1.0 - 0.002516 * T - 0.0000074 * T * T;
-    const double M = (2.5534 + 29.10535670 * k) * d;
-    const double Mp = (201.5643 + 385.81693528 * k) * d;
-    const double F = (160.7108 + 390.67050284 * k) * d;
-    const double O = (124.7746 - 1.56375588 * k) * d;
+    const double T2 = T * T, T3 = T2 * T, T4 = T3 * T;
+    const double M = (2.5534 + 29.10535670 * k - 0.0000014 * T2 - 0.00000011 * T3) * d;
+    const double Mp = (201.5643 + 385.81693528 * k + 0.0107582 * T2 + 0.00001238 * T3 -
+                       0.000000058 * T4) * d;
+    const double F = (160.7108 + 390.67050284 * k - 0.0016118 * T2 - 0.00000227 * T3 +
+                      0.000000011 * T4) * d;
+    const double O = (124.7746 - 1.56375588 * k + 0.0020672 * T2 + 0.00000215 * T3) * d;
     const double F1 = F - 0.02665 * d * std::sin(O);
     const double A1 = (299.77 + 0.107408 * k) * d;
     double jde = 2451550.09766 + kSynodicMonth * k + 0.00015437 * T * T;
@@ -316,6 +321,27 @@ Estimate estimate(double k, bool lunar) {
     return {jde, gamma, u};
 }
 
+/* The estimate moved to the true geometric new (full) moon of the loaded
+ * data, with gamma from the Moon's latitude there (in Earth radii).  Meeus'
+ * time drifts from DE441 by hours far from 2000 (a day at 12,000 BC), more
+ * than the +-0.2 day the search allows; this holds at any date. */
+bool syzygy(Estimate& e, bool lunar) {
+    double t = e.jde;
+    eph_position s, m;
+    for (int i = 0; i < 8; ++i) {
+        if (eph_position_tt(EPH_SUN, t, &s) || eph_position_tt(EPH_MOON, t, &m)) return false;
+        const double el = std::remainder(m.longitude - s.longitude - (lunar ? eph::PI : 0.0),
+                                         2.0 * eph::PI);
+        const double dt = el / (m.longitude_speed - s.longitude_speed);
+        t -= dt;
+        if (std::fabs(dt) < 1e-6) break;
+    }
+    if (eph_position_tt(EPH_MOON, t, &m)) return false;
+    e.jde = t;
+    e.gamma = std::sin(m.latitude) * m.distance / (6378.137 / eph::AU_KM);
+    return true;
+}
+
 /* Whether lunation k may have an eclipse (Meeus' limits with a margin). */
 bool possible(const Estimate& e, bool lunar) {
     return std::fabs(e.gamma) < (lunar ? 1.5573 : 1.5433) + e.u + 0.05;
@@ -327,12 +353,27 @@ double first_lunation(double jd, int direction, bool lunar) {
     return std::floor((jd - 2451550.09766) / kSynodicMonth - half) + half - direction;
 }
 
-/* Saros series: consecutive lunations step 38 series (mod 223). */
+/* Saros series: consecutive lunations step 38 series (mod 223).  The
+ * residue names one series per 223: of r - 446 .. r + 446, the one alive at
+ * lunation n, NASA's numbering (negative before about 1900 BC).  A series
+ * starts about 1.76 (solar) / 1.67 (lunar) saros cycles after the one
+ * before and lives about 70-85 cycles, so the others are ~7,000 years off. */
 int saros(double k, bool lunar) {
     const long n = (long)std::floor(k);
-    long s = ((lunar ? 124 : 112) + 38 * n) % 223;
-    if (s <= 0) s += 223;
-    return (int)s;
+    long r = ((lunar ? 124 : 112) + 38 * n) % 223;
+    if (r <= 0) r += 223;
+    const double q = std::floor(n / 223.0);  /* saros cycle of this eclipse */
+    long best = r;
+    double best_off = 1e300;
+    for (long s = r - 446; s <= r + 446; s += 223) {
+        const double q0 = lunar ? -255.7 + 1.670 * s : -275.0 + 1.761 * s;
+        const double off = std::fabs(q - q0 - 38.0);  /* from mid-life */
+        if (off < best_off) {
+            best_off = off;
+            best = s;
+        }
+    }
+    return (int)best;
 }
 
 /* Starting lunation quotient floor(n0 / 223) for Saros series 0..180 from
@@ -512,7 +553,8 @@ bool shadow(const Track* tr, double jd_tt, Shadow& s) {
 bool solar_next(double jd_tt, int direction, eph_solar_eclipse* out, Track& tr) {
     double k = first_lunation(jd_tt, direction, false);
     for (int n = 0; n < 2500; ++n, k += direction) { /* ~200 years */
-        const Estimate est = estimate(k, false);
+        Estimate est = estimate(k, false);
+        if (!syzygy(est, false)) return false;
         if (!possible(est, false)) continue;
         const double jde = est.jde;
         if (!make_track(jde - kHalfWindow, jde + kHalfWindow, tr)) return false;
@@ -778,7 +820,8 @@ int eph_lunar_eclipse_next(double jd_tt, int direction, eph_lunar_eclipse* out) 
     Track tr;
     const Track* t = &tr;
     for (int n = 0; n < 2500; ++n, k += direction) {
-        const Estimate est = estimate(k, true);
+        Estimate est = estimate(k, true);
+        if (!syzygy(est, true)) return -1;
         if (!possible(est, true)) continue;
         const double jde = est.jde;
         if (!make_track(jde - kHalfWindow, jde + kHalfWindow, tr)) return -1;

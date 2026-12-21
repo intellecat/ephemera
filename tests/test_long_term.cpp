@@ -5,7 +5,8 @@
  * rotates a fixed vector into the ecliptic of date.  The rest uses the
  * public API.
  *
- * Usage: test_long_term data/eph-full.bin */
+ * Usage: test_long_term data/eph-full.bin [data/de441/de441-m2000.bin
+ *        data/de441/de441-m1000.bin]  (the DE441 files add the eclipse checks) */
 #include <cmath>
 #include <cstdio>
 #include <initializer_list>
@@ -133,10 +134,15 @@ int main(int argc, char** argv) {
 
     /* 6. Positions and speeds through the blends (series data): the speed
      * matches the numerical derivative to 0.01"/day and nothing jumps. */
-    if (argc < 2 || eph_load_file(argv[1]) != 0) {
-        std::printf("usage: test_long_term data/eph-full.bin\n");
+    if (argc < 2) {
+        std::printf("usage: test_long_term data/eph-full.bin [DE441 files]\n");
         return 1;
     }
+    for (int i = 1; i < argc; ++i)
+        if (eph_load_file(argv[i]) != 0) {
+            std::printf("cannot load %s\n", argv[i]);
+            return 1;
+        }
     const double points[] = {2287185.5 - 36525.0 * 0.5, 2287185.5 - 36525.0,
                              2688952.5 + 36525.0 * 0.5, 2688952.5 + 36525.0,
                              eph::J2000 - 5000.0 * 365.25};
@@ -161,11 +167,50 @@ int main(int argc, char** argv) {
         }
     }
 
+    /* 7. Ancient eclipses from the DE441 tables, against NASA's Five
+     * Millennium Canon (TD; its older lunar theory differs from DE441 by
+     * up to ~6 minutes at 2000 BC): the search finds the grazing ones,
+     * and saros numbers are NASA's, negative before about 1900 BC. */
+    int ancient = 0;
+    if (argc > 2) {
+        struct Ref {
+            bool lunar;
+            double jd;
+            int saros;
+            double gamma;
+        };
+        const Ref refs[] = {
+            {false, 1507900.311690, 57, 0.3201},   /* Thales, 28 May 585 BC: total */
+            {false, 991765.055509, -13, -1.467},   /* 22 Apr 1997 BC */
+            {false, 1504445.410660, 71, 1.5457},   /* 12 Dec 595 BC: grazing */
+            {false, 993182.325104, 27, 1.4907},    /* 9 Mar 1993 BC: grazing */
+            {true, 1503928.600220, 68, 1.4981},    /* 14 Jul 596 BC: grazing penumbral */
+        };
+        for (const Ref& r : refs) {
+            double max, gamma;
+            int saros;
+            if (r.lunar) {
+                eph_lunar_eclipse e;
+                const int rc = eph_lunar_eclipse_next(r.jd - 1.0, 1, &e);
+                max = rc ? 0 : e.maximum, gamma = e.gamma, saros = e.saros;
+            } else {
+                eph_solar_eclipse e;
+                const int rc = eph_solar_eclipse_next(r.jd - 1.0, 1, &e);
+                max = rc ? 0 : e.maximum, gamma = e.gamma, saros = e.saros;
+            }
+            check(std::fabs(max - r.jd) < 400.0 / 86400.0, "ancient eclipse found (s)", year_of(r.jd),
+                  (max - r.jd) * 86400.0);
+            check(saros == r.saros, "ancient eclipse saros", year_of(r.jd), saros);
+            check(std::fabs(gamma - r.gamma) < 0.005, "ancient eclipse gamma", year_of(r.jd), gamma);
+            ++ancient;
+        }
+    }
+
     if (failures) {
         std::printf("%d long-term checks failed.\n", failures);
         return 1;
     }
-    std::printf("All long-term checks passed (%zu frames, %zu Delta-T values).\n",
-                sizeof kFrameRef / sizeof kFrameRef[0], sizeof kDeltaTRef / sizeof kDeltaTRef[0]);
+    std::printf("All long-term checks passed (%zu frames, %zu Delta-T values, %d ancient eclipses).\n",
+                sizeof kFrameRef / sizeof kFrameRef[0], sizeof kDeltaTRef / sizeof kDeltaTRef[0], ancient);
     return 0;
 }

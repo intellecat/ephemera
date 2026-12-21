@@ -2,6 +2,26 @@
 
 All notable changes to Ephemera are documented here.
 
+## Unreleased (1.1.0-rc.2)
+
+### Fixed
+
+- **Eclipse searches far from 2000.**  The search screened each lunation
+  with Meeus' estimate, whose time drifts from DE441 by hours away from
+  2000 (a day at 12,000 BC) and whose gamma used only the linear terms of
+  the mean arguments (0.24 off at 2000 BC).  Grazing eclipses before about
+  500 BC were missed, and before about 6000 BC or after about AD 10,000 the
+  search could fail.  The estimate now keeps Meeus' T² to T⁴ terms and is
+  moved to the true new or full moon of the loaded data before screening.
+  Checked against all 1,721 eclipses of NASA's Five Millennium Canon for
+  2000 BC – AD 2800 (all found), and over 13,000 BC – AD 17,000 against an
+  unscreened search (71,212 solar and 72,121 lunar eclipses, identical).
+  Results over 1550–2650 move by at most 0.09 s.
+- **Saros numbers before about 1900 BC** (and far in the future) were
+  wrapped into 1–223 (210 for NASA's series −13); they now follow NASA's
+  numbering, negative for the oldest series.  `saros_member` stays 0
+  outside series 0–180.
+
 ## 1.1.0-rc.1
 
 Groundwork for dates far outside 1550–2650 (the DE441 tables come next).
