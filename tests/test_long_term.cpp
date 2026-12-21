@@ -94,7 +94,44 @@ int main(int argc, char** argv) {
         }
     }
 
-    /* 4. Positions and speeds through the blends (series data): the speed
+    /* 4. Equatorial speeds (the obliquity rate) through the blends and at
+     * the ends of DE441's span: a point fixed on the ecliptic of date, and
+     * a moving one, against numerical derivatives (1e-5"/day). */
+    const double eq_points[] = {2287185.5, 2287185.5 - 36525.0 * 0.5, 2287185.5 - 36525.0,
+                                2688952.5, 2688952.5 + 36525.0 * 0.5, 2688952.5 + 36525.0,
+                                eph::J2000 - 15000.0 * 365.25, eph::J2000 + 15000.0 * 365.25};
+    for (double p : eq_points) {
+        for (double ls : {0.0, 0.017}) { /* radians/day: still, and about the Sun's rate */
+            const double lon0 = 1.1, lat0 = 0.05, bs = ls * 0.1, h = 0.01;
+            double ra, dec, ras, decs, ra_m, dec_m, ra_p, dec_p;
+            eph_ecliptic_to_equatorial_speed(lon0, lat0, ls, bs, p, &ra, &dec, &ras, &decs);
+            eph_ecliptic_to_equatorial(lon0 - ls * h, lat0 - bs * h, p - h, &ra_m, &dec_m);
+            eph_ecliptic_to_equatorial(lon0 + ls * h, lat0 + bs * h, p + h, &ra_p, &dec_p);
+            const double nra = std::remainder(ra_p - ra_m, 2.0 * eph::PI) / (2.0 * h);
+            const double ndec = (dec_p - dec_m) / (2.0 * h);
+            check(std::fabs(nra - ras) < 1e-5 * eph::ARCSEC, "RA speed vs derivative (\"/day)",
+                  year_of(p), (nra - ras) / eph::ARCSEC);
+            check(std::fabs(ndec - decs) < 1e-5 * eph::ARCSEC,
+                  "Dec speed vs derivative (\"/day)", year_of(p), (ndec - decs) / eph::ARCSEC);
+        }
+    }
+
+    /* 5. The general precession has no turn jumps over +-200,000 years: each
+     * 997-year step is within 10 degrees of the mean rate's. */
+    {
+        const double step = 997.0 * 365.25;
+        double prev = eph_ayanamsa_custom(eph::J2000, 0.0, eph::J2000 - 200000.0 * 365.25);
+        for (double jd = eph::J2000 - 200000.0 * 365.25 + step; jd < eph::J2000 + 200000.0 * 365.25;
+             jd += step) {
+            const double cur = eph_ayanamsa_custom(eph::J2000, 0.0, jd);
+            const double expected = 5028.796195 * eph::ARCSEC * step / eph::DAYS_PER_CENTURY;
+            check(std::fabs(cur - prev - expected) < 10.0 * eph::DEG,
+                  "general precession step (deg)", year_of(jd), (cur - prev - expected) / eph::DEG);
+            prev = cur;
+        }
+    }
+
+    /* 6. Positions and speeds through the blends (series data): the speed
      * matches the numerical derivative to 0.01"/day and nothing jumps. */
     if (argc < 2 || eph_load_file(argv[1]) != 0) {
         std::printf("usage: test_long_term data/eph-full.bin\n");
