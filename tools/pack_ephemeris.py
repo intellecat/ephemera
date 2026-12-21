@@ -184,8 +184,15 @@ def pack_range(args, year0, year1, exe, base_file, base_sections):
     year0..year1 (1 January, TT)."""
     eph = load(args.kernel)
     ts = load.timescale()
-    k0 = max(sg.spk_segment.start_jd for sg in eph.segments)
-    k1 = min(sg.spk_segment.end_jd for sg in eph.segments)
+    # The span every body covers.  A body may come in consecutive segments
+    # (DE441: 13,200 BC - 1969 and 1969 - AD 17,191).
+    spans = {}
+    for sg in eph.segments:
+        lo, hi = spans.get((sg.center, sg.target), (np.inf, -np.inf))
+        spans[(sg.center, sg.target)] = (min(lo, sg.spk_segment.start_jd),
+                                          max(hi, sg.spk_segment.end_jd))
+    k0 = max(lo for lo, _ in spans.values())
+    k1 = min(hi for _, hi in spans.values())
     jd0 = float(ts.tt(year0, 1, 1).tt)
     jd1 = float(ts.tt(year1, 1, 1).tt)
     records, blobs, log = [], [], []
