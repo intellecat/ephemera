@@ -21,6 +21,9 @@ A table must be regenerated whenever the series change.
 Development tool; needs numpy, pyerfa and skyfield.
 
     python3 tools/pack_ephemeris.py                 # data/de440/de440-YEAR.bin
+    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 \
+        --start -13000 --end 1550 --chunk 1000 --target 0.1 --speed-target 0.05 \
+        --out data/de441                            # de441-m13000.bin ... de441-1000.bin
     python3 tools/pack_ephemeris.py --chunk 0 --start 1850 --end 2140 \
         --out data/ephem.bin                        # one file
 """
@@ -234,15 +237,22 @@ def pack_range(args, year0, year1, exe, base_file, base_sections):
         offset += len(blob)
     table = header + index + b"".join(blobs)
     if base_sections:
-        info = ("DE440 residual table %d-%d, %g\" (base: %s)"
-                % (year0, year1, args.target,
+        info = ("%s residual table %d-%d, %g\" (base: %s)"
+                % (args.prefix.upper(), year0, year1, args.target,
                    next(p for t, _, p in base_sections if t == 7).decode())).encode()
         sections = [(7, 0, info)] + [s for s in base_sections if s[0] != 7]
     else:
-        info = ("DE440 table %d-%d, %g\"" % (year0, year1, args.target)).encode()
+        info = ("%s table %d-%d, %g\"" % (args.prefix.upper(), year0, year1,
+                                           args.target)).encode()
         sections = [(7, 0, info)]
     sections.append((6, 0, table))
     return write_sections(sections), "\n".join(log)
+
+
+def pack_job(job):
+    """pack_range for Pool.imap_unordered: ((year0, year1), result)."""
+    args, y0, y1 = job[:3]
+    return (y0, y1), pack_range(*job)
 
 
 def main():
@@ -256,6 +266,9 @@ def main():
     ap.add_argument("--end", type=int, default=2650)
     ap.add_argument("--chunk", type=int, default=100,
                     help="years per file (0: one file)")
+    ap.add_argument("--prefix", default="de440",
+                    help="chunk file names: PREFIX-YEAR.bin, the year astronomical "
+                         "with m for minus (de441-m3000.bin starts in 3001 BC)")
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "de440"),
                     help="directory for the de440-YEAR.bin chunks, or the "
                          "file with --chunk 0")
@@ -291,14 +304,19 @@ def main():
         if args.chunk:
             os.makedirs(args.out, exist_ok=True)
         jobs = [(args, y0, y1, exe, base_file, base_sections) for y0, y1 in ranges]
+        # Each file is written as soon as it is packed, with its progress.
         with multiprocessing.Pool(min(args.jobs, len(jobs))) as pool:
-            for (y0, _), (data, log) in zip(ranges, pool.starmap(pack_range, jobs)):
-                path = (os.path.join(args.out, "de440-%d.bin" % y0)
+            done = 0
+            for (y0, _), (data, log) in pool.imap_unordered(pack_job, jobs):
+                path = (os.path.join(args.out, "%s-%s.bin" % (
+                            args.prefix, ("m%d" % -y0) if y0 < 0 else y0))
                         if args.chunk else args.out)
                 with open(path, "wb") as f:
                     f.write(data)
-                sys.stderr.write("%s\nwrote %s (%.0f KB)\n"
-                                 % (log, path, len(data) / 1e3))
+                done += 1
+                sys.stderr.write("%s\nwrote %s (%.0f KB) [%d/%d]\n"
+                                 % (log, path, len(data) / 1e3, done, len(jobs)))
+                sys.stderr.flush()
 
 
 def read_sections(buf):
