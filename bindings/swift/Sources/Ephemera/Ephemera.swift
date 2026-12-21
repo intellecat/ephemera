@@ -354,13 +354,16 @@ extension Ephemera {
         return JulianDates(tt: tt, ut: ut)
     }
 
-    /// TT and UT Julian days of an instant.
+    /// TT and UT Julian days of an instant.  (The calendar is Julian before
+    /// 15 October 1582, as the library's; BC years become astronomical: 0 is 1 BC.)
     public static func julianDates(_ date: Date) -> JulianDates {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
-        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: date)
+        let c = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second, .nanosecond],
+                                        from: date)
         let second = Double(c.second ?? 0) + Double(c.nanosecond ?? 0) / 1e9
-        return utcToJD(c.year!, c.month!, c.day!, c.hour!, c.minute!, second)!
+        let year = c.era == 0 ? 1 - c.year! : c.year!
+        return utcToJD(year, c.month!, c.day!, c.hour!, c.minute!, second)!
     }
 
     /// TDB - TT, seconds.

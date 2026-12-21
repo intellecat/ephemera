@@ -2,6 +2,26 @@
 
 All notable changes to Ephemera are documented here.
 
+## Unreleased (1.1.0-rc.3)
+
+### Fixed
+
+- **Eclipse searches were slower in rc.2** for dates where they run through
+  many lunations: rc.2 located the true new or full moon of every lunation
+  before screening it (5x slower on the hostile-input test).  Meeus'
+  estimate now screens first, with a margin that grows with the distance
+  from 2000 (as its error does, to 0.15 at 12,900 BC) up to the end of
+  DE441; only the lunations it passes are refined.  The results are those
+  of rc.2 (the same 71,212 solar and 72,121 lunar eclipses over
+  13,000 BC – AD 17,000 as an unscreened search, all of NASA's canon for
+  2000 BC – AD 2800), at rc.1's speed.
+- **Swift `julianDates(Date)` and Kotlin `julianDates(epochMillis)`** read
+  the year without its era, so an instant in 585 BC became AD 585.  BC years
+  are now astronomical (0 is 1 BC).
+- **Python `utc_to_jd(datetime)`** before 15 October 1582 was 10 days late:
+  a `datetime` is proleptic Gregorian, the library's calendar Julian before
+  1582.  The datetime is now converted to the library's calendar.
+
 ## 1.1.0-rc.2
 
 ### Fixed
