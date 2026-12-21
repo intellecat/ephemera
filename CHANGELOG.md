@@ -17,6 +17,14 @@ All notable changes to Ephemera are documented here.
   2000 BC – AD 2800 (all found), and over 13,000 BC – AD 17,000 against an
   unscreened search (71,212 solar and 72,121 lunar eclipses, identical).
   Results over 1550–2650 move by at most 0.09 s.
+- **Uranian points: James Neely's elements** (*Matrix* VII, 1980), fitted to
+  Witte's and Sieggrün's ephemerides, replace P. Schlyter's 1994 fit.  Kronos
+  was 0.6° (about 35′) behind Witte's printed positions and the other
+  software that uses Neely's elements; now within 1′ of Witte's ephemeris.
+  Hades' latitude had the wrong sign (Schlyter's node is the descending
+  one).  The others move by up to 8′ (Cupido 8′, Hades 7′, Zeus 3.5′,
+  Admetos and Vulkanus 2.5′, Apollon and Poseidon under 1′ over 1600–2600).
+  Reported by Sidera.
 - **Saros numbers before about 1900 BC** (and far in the future) were
   wrapped into 1–223 (210 for NASA's series −13); they now follow NASA's
   numbering, negative for the oldest series.  `saros_member` stays 0

@@ -1,6 +1,9 @@
-/* The Uranian points: the heliocentric mean longitudes reproduce Schlyter's
- * table of Witte's ephemeris at 1900.0 and 1950.0, the geocentric positions are the heliocentric ones seen from the Earth, and
- * they work with the searches like the bodies. */
+/* The Uranian points against Witte's printed ephemeris (as reproduced in
+ * Neely's Table II, Matrix VII, 1980: the positions of the annual solar
+ * conjunctions, where heliocentric and geocentric longitude coincide, in
+ * the ecliptic of date), Neely's computed latitudes for the inclined
+ * Hades and Cupido; the geocentric positions are the heliocentric ones seen
+ * from the Earth, and they work with the searches like the bodies. */
 #include <cmath>
 #include <cstdio>
 #include <string_view>
@@ -24,36 +27,50 @@ void check(bool ok, const char* what) {
 
 int main(int argc, char** argv) {
     if (!load_data_args(argc, argv)) return 1;
-    /* Mean longitude (1900.0, 1950.0), e and perihelion from the table. */
-    static const struct {
-        const char* name;
-        double lon1900, lon1950, e, peri;
-    } kTable[8] = {{"Cupido", 105.026, 174.294, 0.0045, 300},
-                   {"Hades", 337.180, 27.790, 0.0024, 305},
-                   {"Zeus", 104.172, 144.375, 0.0011, 295},
-                   {"Kronos", 17.298, 52.495, 0.0028, 205},
-                   {"Apollon", 138.060, 169.297, 0, 0},
-                   {"Admetos", 351.334, 20.521, 0, 0},
-                   {"Vulkanus", 55.900, 83.104, 0, 0},
-                   {"Poseidon", 165.521, 189.739, 0, 0}};
     for (int k = 0; k < 8; ++k) {
-        const eph_body b = (eph_body)(EPH_CUPIDO + k);
-        check(std::string_view(eph_body_name(b)) == kTable[k].name, "name");
-        const double epochs[2] = {2415020.0, 2415020.0 + 18262.5};
-        const double table[2] = {kTable[k].lon1900, kTable[k].lon1950};
-        for (int t = 0; t < 2; ++t) {
-            double lon, lat, r;
-            if (eph_heliocentric_tt(b, epochs[t], &lon, &lat, &r) != 0) {
-                check(false, "heliocentric");
-                continue;
-            }
-            /* Remove the equation of centre to get the mean longitude. */
-            const double M = (table[t] - kTable[k].peri) / R2D;
-            const double mean = lon * R2D - 2 * kTable[k].e * std::sin(M) * R2D;
-            if (std::fabs(std::remainder(mean - table[t], 360.0)) > 0.0015) {
-                std::printf("%s at %.1f: %.4f vs %.3f\n", kTable[k].name, epochs[t], mean, table[t]);
-                check(false, "mean longitude vs the table");
-            }
+        static const char* kNames[8] = {"Cupido", "Hades", "Zeus", "Kronos",
+                                        "Apollon", "Admetos", "Vulkanus", "Poseidon"};
+        check(std::string_view(eph_body_name((eph_body)(EPH_CUPIDO + k))) == kNames[k], "name");
+    }
+    /* Witte's ephemeris: body, JD of the conjunction, printed position (to
+     * 1'), and Neely's latitude where the orbit is inclined (else 99).
+     * Neely's fit: within 0.035 deg; the printed values are rounded to 1'. */
+    static const struct {
+        int body;
+        double jd, lon, lat;
+    } kWitte[] = {
+        {EPH_KRONOS, 2217866.83, 358 + 8 / 60.0, 99},   /* 1360: 28 Pisces 08    */
+        {EPH_KRONOS, 2269102.45, 96 + 23 / 60.0, 99},   /* 1500: 06 Cancer 23    */
+        {EPH_KRONOS, 2305700.12, 167 + 1 / 60.0, 99},   /* 1600: 17 Virgo 01     */
+        {EPH_KRONOS, 2342295.69, 237 + 57 / 60.0, 99},  /* 1700: 27 Scorpio 57   */
+        {EPH_KRONOS, 2378523.48, 307 + 54 / 60.0, 99},  /* 1800: 07 Aquarius 54  */
+        {EPH_KRONOS, 2415117.97, 18 + 10 / 60.0, 99},   /* 1900: 18 Aries 10     */
+        {EPH_KRONOS, 2433416.08, 53 + 12 / 60.0, 99},   /* 1950: 23 Taurus 12    */
+        {EPH_CUPIDO, 2214282.34, 64 + 4 / 60.0, -0.92}, /* 1350: 04 Gemini 04    */
+        {EPH_CUPIDO, 2415209.08, 105 + 54 / 60.0, -0.44}, /* 1900: 15 Cancer 54  */
+        {EPH_CUPIDO, 2429876.20, 161 + 1 / 60.0, 0.55}, /* 1940: 11 Virgo 01     */
+        {EPH_HADES, 2214362.84, 141.02, -0.23},         /* 1350 (decimal column) */
+        {EPH_HADES, 2218025.71, 151.12, -0.05},         /* 1360                  */
+        {EPH_HADES, 2415076.99, 337.45, 0.07},          /* 1900                  */
+        {EPH_HADES, 2429727.67, 18.18, -0.62},          /* 1940                  */
+        {EPH_HADES, 2435588.18, 34.45, -0.83},          /* 1956                  */
+    };
+    for (const auto& w : kWitte) {
+        double lon, lat, r;
+        if (eph_heliocentric_tt(w.body, w.jd, &lon, &lat, &r) != 0) {
+            check(false, "heliocentric");
+            continue;
+        }
+        const double dl = std::remainder(lon * R2D - w.lon, 360.0);
+        if (std::fabs(dl) > 0.035 + 0.5 / 60) {
+            std::printf("%s at JD %.2f: %.4f vs Witte's %.4f\n", eph_body_name((eph_body)w.body),
+                        w.jd, lon * R2D, w.lon);
+            check(false, "longitude vs Witte's ephemeris");
+        }
+        if (w.lat != 99 && std::fabs(lat * R2D - w.lat) > 0.006) {
+            std::printf("%s at JD %.2f: latitude %.3f vs Neely's %.2f\n",
+                        eph_body_name((eph_body)w.body), w.jd, lat * R2D, w.lat);
+            check(false, "latitude vs Neely's table");
         }
     }
     /* Geocentric = heliocentric - Earth (geometric). */
