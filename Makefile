@@ -76,7 +76,7 @@ test: $(TESTS)
 	$(BUILD)/test_data data
 	$(BUILD)/test_lunar_points data/eph-full.bin
 	$(BUILD)/test_time data/eph-full.bin
-	$(BUILD)/test_long_term data/eph-full.bin
+	$(BUILD)/test_long_term data/eph-full.bin data/de441/de441-m2000.bin data/de441/de441-m1000.bin
 	$(BUILD)/test_search data/eph-full.bin
 	$(BUILD)/test_phenomena data/eph-full.bin data/eph-asteroids.bin
 	$(if $(NO_STARS),,$(BUILD)/test_stars data/eph-full.bin data/eph-stars.bin)

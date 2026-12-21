@@ -127,7 +127,8 @@ if(EPHEMERIS_BUILD_TESTS)
     add_executable(test_long_term tests/test_long_term.cpp)
     target_link_libraries(test_long_term PRIVATE ephemeris)
     target_include_directories(test_long_term PRIVATE src tests) # white-box frame check
-    add_test(NAME long_term COMMAND test_long_term ${DATA}/eph-full.bin)
+    add_test(NAME long_term COMMAND test_long_term ${DATA}/eph-full.bin
+             ${DATA}/de441/de441-m2000.bin ${DATA}/de441/de441-m1000.bin)
 
     add_executable(test_search tests/test_search.cpp)
     target_link_libraries(test_search PRIVATE ephemeris)
