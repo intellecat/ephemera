@@ -5,102 +5,35 @@
 
 namespace {
 
-/* Espenak & Meeus polynomial expressions for Delta-T = TT - UT (seconds),
- * used outside the tabulated range. */
+/* Espenak & Meeus' long-term extrapolation of Delta-T (seconds), used
+ * after the yearly table (offset there to join it). */
 double delta_t_polynomial(double y) {
-    double u, t;
-    if (y < -500.0) {
-        u = (y - 1820.0) / 100.0;
-        return -20.0 + 32.0 * u * u;
-    }
-    if (y < 500.0) {
-        u = y / 100.0;
-        return 10583.6 + u * (-1014.41 +
-               u * (33.78311 +
-               u * (-5.952053 +
-               u * (-0.1798452 +
-               u * (0.022174192 + u * 0.0090316521)))));
-    }
-    if (y < 1600.0) {
-        u = (y - 1000.0) / 100.0;
-        return 1574.2 + u * (-556.01 +
-               u * (71.23472 +
-               u * (0.319781 +
-               u * (-0.8503463 +
-               u * (-0.005050998 + u * 0.0083572073)))));
-    }
-    if (y < 1700.0) {
-        t = y - 1600.0;
-        return 120.0 + t * (-0.9808 + t * (-0.01532 + t / 7129.0));
-    }
-    if (y < 1800.0) {
-        t = y - 1700.0;
-        return 8.83 + t * (0.1603 +
-               t * (-0.0059285 +
-               t * (0.00013336 - t / 1174000.0)));
-    }
-    if (y < 1860.0) {
-        t = y - 1800.0;
-        return 13.72 + t * (-0.332447 +
-               t * (0.0068612 +
-               t * (0.0041116 +
-               t * (-0.00037436 +
-               t * (0.0000121272 +
-               t * (-0.0000001699 + t * 0.000000000875))))));
-    }
-    if (y < 1900.0) {
-        t = y - 1860.0;
-        return 7.62 + t * (0.5737 +
-               t * (-0.251754 +
-               t * (0.01680668 +
-               t * (-0.0004473624 + t / 233174.0))));
-    }
-    if (y < 1920.0) {
-        t = y - 1900.0;
-        return -2.79 + t * (1.494119 +
-               t * (-0.0598939 +
-               t * (0.0061966 - t * 0.000197)));
-    }
-    if (y < 1941.0) {
-        t = y - 1920.0;
-        return 21.20 + t * (0.84493 + t * (-0.076100 + t * 0.0020936));
-    }
-    if (y < 1961.0) {
-        t = y - 1950.0;
-        return 29.07 + t * (0.407 + t * (-1.0 / 233.0 + t / 2547.0));
-    }
-    if (y < 1986.0) {
-        t = y - 1975.0;
-        return 45.45 + t * (1.067 + t * (-1.0 / 260.0 - t / 718.0));
-    }
-    if (y < 2005.0) {
-        t = y - 2000.0;
-        return 63.86 + t * (0.3345 +
-               t * (-0.060374 +
-               t * (0.0017275 +
-               t * (0.000651814 + t * 0.00002373599))));
-    }
-    if (y < 2050.0) {
-        t = y - 2000.0;
-        return 62.92 + t * (0.32217 + t * 0.005589);
-    }
-    if (y < 2150.0) {
-        u = (y - 1820.0) / 100.0;
-        return -20.0 + 32.0 * u * u - 0.5628 * (2150.0 - y);
-    }
-    u = (y - 1820.0) / 100.0;
+    const double u = (y - 1820.0) / 100.0;
     return -20.0 + 32.0 * u * u;
 }
 
+/* Before the yearly table: Stephenson, Morrison & Hohenkerk's splines and
+ * long-term parabola (data/delta_t_data.h). */
+double delta_t_splines(double y) {
+    using namespace eph::delta_t;
+    if (y < kSplines[0].x0) {
+        const double u = (y - 1825.0) / 100.0;
+        return -320.0 + 32.5 * u * u;
+    }
+    int i = 0;
+    while (i + 1 < kSplineCount && y >= kSplines[i].x1) ++i;
+    const Spline& s = kSplines[i];
+    const double u = (y - s.x0) / (s.x1 - s.x0);
+    return s.a0 + u * (s.a1 + u * (s.a2 + u * s.a3));
+}
+
 /* Delta-T: yearly table (IERS observations, Stephenson et al. 2016) with
- * linear interpolation; outside it the polynomials, offset to join the
- * table continuously. */
+ * linear interpolation; before it the splines; after it Espenak & Meeus'
+ * parabola, offset to join the table continuously. */
 double delta_t_seconds(double y) {
     using namespace eph::delta_t;
     if (std::isnan(y)) return y; /* would index the table out of range */
-    if (y < kFirstYear)
-        return delta_t_polynomial(y) + kTable[0] * 0.01 -
-               delta_t_polynomial(kFirstYear);
+    if (y < kFirstYear) return delta_t_splines(y);
     if (y >= kLastYear)
         return delta_t_polynomial(y) + kTable[kLastYear - kFirstYear] * 0.01 -
                delta_t_polynomial(kLastYear);

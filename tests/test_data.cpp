@@ -231,6 +231,16 @@ int main(int argc, char** argv) {
     check(eph_position_tt(EPH_MOON, 2300000.0, &p) != 0, "outside both");
     eph_unload_data();
 
+    /* Up to 64 files and 64 tables load together (DE440 and DE441 side by
+     * side); the 65th is refused and the 64 stay usable. */
+    {
+        int loaded = 0;
+        while (loaded < 70 && eph_load_file(t2000.c_str()) == 0) ++loaded;
+        check(loaded == 64, "64 files and tables, then refused");
+        check(eph_position_tt(EPH_MOON, 2451545.0, &p) == 0, "usable when full");
+        eph_unload_data();
+    }
+
     /* Chiron three ways: in a series file, alone next to one, and with the
      * other minor bodies -- the same data each time. */
     {

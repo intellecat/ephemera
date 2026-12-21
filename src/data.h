@@ -106,7 +106,10 @@ struct SeriesSet {
     ElpCompactCoord elp_compact[3];
 };
 
-constexpr int kMaxTables = 32;
+/* Up to 64 tables and 64 files: the DE440 centuries (12), DE441's
+ * millennia outside them (31 over its whole span) and the series, star,
+ * asteroid and minor-planet files together. */
+constexpr int kMaxTables = 64;
 
 /* Legacy fixed star record (48 bytes). */
 struct StarRecord {

@@ -30,7 +30,7 @@ fun main(args: Array<String>) {
     check(Ephemera.bodyName(Body.MOON) == "Moon", "bodyName")
 
     val cusps = Ephemera.houses(jd, -0.1278, 51.5074, HouseSystem.PLACIDUS)!!
-    check(cusps.size == 12 && near(cusps[0], 25.536293992570464, 1e-9) && near(cusps[9], 280.137101405305, 1e-9),
+    check(cusps.size == 12 && near(cusps[0], 25.53629413873843, 1e-9) && near(cusps[9], 280.13710147203267, 1e-9),
           "Placidus cusps")
     check(near(Ephemera.housePosition(cusps, cusps[0] + 1e-9), 1.0, 1e-6), "housePosition")
     check(near(Ephemera.ayanamsa(Ayanamsa.LAHIRI, 2451545.0), 23.857092325, 1e-6), "Lahiri")

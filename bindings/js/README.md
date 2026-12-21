@@ -5,14 +5,14 @@
 
   <p>
     Natal charts, planetary positions, 14 house systems, 42 tropical &amp; Vedic ayanamsas, solar &amp; lunar eclipses,<br>
-    rise/set/twilight, 411 fixed stars, and 1,000+ asteroids — in a <strong>50 KB</strong> WebAssembly core with <strong>zero dependencies</strong>.
+    rise/set/twilight, 411 fixed stars, and 1,000+ asteroids — in a <strong>53 KB</strong> WebAssembly core with <strong>zero dependencies</strong>.
   </p>
 
   <p>
     <a href="https://www.npmjs.com/package/@astrologer/ephemera"><img src="https://img.shields.io/npm/v/@astrologer/ephemera?color=cb3837" alt="npm version"></a>
     <a href="https://github.com/intellecat/ephemera/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
     <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="Zero Dependencies">
-    <img src="https://img.shields.io/badge/wasm%20core-50%20KB%20brotli-informational" alt="50 KB brotli WASM">
+    <img src="https://img.shields.io/badge/wasm%20core-53%20KB%20brotli-informational" alt="53 KB brotli WASM">
     <a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md"><img src="https://img.shields.io/badge/stability-1.x%20SemVer-success" alt="1.x SemVer Stable"></a>
   </p>
 
@@ -74,7 +74,7 @@ Built as a drop-in, **MIT-licensed alternative to Swiss Ephemeris** for commerci
 | | **Ephemera** | **Swiss Ephemeris** (`@swisseph/browser`) |
 |---|---|---|
 | **License** | **MIT** (free for commercial & closed-source apps) | AGPL or paid commercial license |
-| **WASM core (brotli)** | **50 KB** (`0` runtime imports) | 174 KB |
+| **WASM core (brotli)** | **53 KB** (`0` runtime imports) | 174 KB |
 | **Built-in data (1550–2650)** | **83 KB** (~0.5″ planets, Sun, Moon, Pluto) | Moshier mode (up to 3.2″ Moon, 2.5″ Pluto error) |
 | **High-precision DE440** | **0.002″ median**, ~488 KB/century (`@astrologer/ephemera-de440`) | ~2 MB per 600 years (`.se1`) |
 | **WASM speed (DE440)** | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
@@ -156,10 +156,10 @@ const regulus = eph.starPosition(eph.starFind('Regulus'), jd); // 150.20° (0°1
 
 | `module` | Size (brotli) | Built-in data |
 |---|---|---|
-| `'1as'` *(default)* | **117 KB** | ~0.5″ planets, Sun, Moon, Pluto (1550–2650) |
-| `'1as-chiron'` | **142 KB** | the same + Chiron |
-| `'core'` | **50 KB** | none — pair with `data` or `@astrologer/ephemera-de440` |
-| `'lite'` | **42 KB** | none; omits eclipses & fixed stars |
+| `'1as'` *(default)* | **122 KB** | ~0.5″ planets, Sun, Moon, Pluto (1550–2650) |
+| `'1as-chiron'` | **147 KB** | the same + Chiron |
+| `'core'` | **53 KB** | none — pair with `data` or `@astrologer/ephemera-de440` |
+| `'lite'` | **45 KB** | none; omits eclipses & fixed stars |
 
 **Packaged `data` names:** `'1as'`, `'01as'` (~0.2″), `'chiron'`, `'1as-chiron'`, `'01as-chiron'`, `'asteroids'` (Ceres, Pallas, Juno, Vesta, Chiron; 1600–2500), `'stars'` (411 named stars + Galactic Center). Raw `Uint8Array` buffers work in `data` or `eph.loadData(bytes)`.
 

@@ -25,7 +25,7 @@ static_assert(sizeof(corr::Harmonic) == 16, "corr::Harmonic layout");
 
 namespace {
 
-constexpr int kMaxFiles = 32;
+constexpr int kMaxFiles = 64;
 
 struct File {
     const unsigned char* p;

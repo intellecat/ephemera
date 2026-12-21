@@ -116,7 +116,7 @@ extern "C" {
 int eph_asc_mc(double jd_ut, const eph_observer* obs, double* asc,
                double* mc) {
     if (!obs) return -1;
-    const double eps = true_obliquity(jd_ut);
+    const double eps = true_obliquity(eph_ut_to_tt(jd_ut));
     const double ramc = eph::normalize(eph::gast_degrees(jd_ut) * eph::DEG +
                                        obs->longitude);
     double lam_asc, lam_mc;
@@ -129,7 +129,7 @@ int eph_asc_mc(double jd_ut, const eph_observer* obs, double* asc,
 int eph_houses(double jd_ut, const eph_observer* obs, int sys,
                double cusps[12]) {
     if (!obs || !cusps) return -1;
-    const double eps = true_obliquity(jd_ut);
+    const double eps = true_obliquity(eph_ut_to_tt(jd_ut));
     const double ramc = eph::normalize(eph::gast_degrees(jd_ut) * eph::DEG +
                                        obs->longitude);
     const double phi = obs->latitude;
@@ -276,7 +276,7 @@ int eph_houses(double jd_ut, const eph_observer* obs, int sys,
 int eph_house_angles(double jd_ut, const eph_observer* obs, eph_angles* out) {
     if (!obs || !out) return -1;
     std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
-    const double eps = true_obliquity(jd_ut);
+    const double eps = true_obliquity(eph_ut_to_tt(jd_ut));
     const double ramc = eph::normalize(eph::gast_degrees(jd_ut) * eph::DEG +
                                        obs->longitude);
     const double phi = obs->latitude;

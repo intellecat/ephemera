@@ -107,8 +107,9 @@ double eph_julian_date(int year, int month, double day);
 void eph_calendar_date(double jd, int* year, int* month, double* day);
 
 /* Delta-T = TT - UT in seconds: a yearly table for 1620-2150 (IERS
- * observations, Stephenson, Morrison & Hohenkerk 2016 and their forecast),
- * Espenak & Meeus polynomials outside it. */
+ * observations, Stephenson, Morrison & Hohenkerk 2016 and their forecast);
+ * before 1620 their splines (Morrison et al. 2021, from 720 BC) and
+ * long-term parabola; after 2150 Espenak & Meeus' extrapolation. */
 double eph_delta_t(double year);
 
 /* TDB - TT in seconds (Fairhead & Bretagnon periodic series, ~1 us).

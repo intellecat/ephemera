@@ -12,5 +12,16 @@ constexpr int kLastYear = 2150;
 /* Delta-T in hundredths of a second (0.01 s) at 1 January of each year. */
 extern const int16_t kTable[kLastYear - kFirstYear + 1];
 
+/* Before kFirstYear: cubic splines in u = (y - x0) / (x1 - x0), seconds:
+ * the cubic joining the long-term parabola (Stephenson, Morrison &
+ * Hohenkerk 2016) to Table S15 (Morrison, Stephenson, Hohenkerk &
+ * Zawilski 2021), then Table S15.  Before the first x0, the parabola
+ * -320 + 32.5 ((y - 1825) / 100)^2. */
+struct Spline {
+    double x0, x1, a0, a1, a2, a3;
+};
+constexpr int kSplineCount = 9;
+extern const Spline kSplines[kSplineCount];
+
 }  // namespace delta_t
 }  // namespace eph

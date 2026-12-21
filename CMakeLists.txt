@@ -124,6 +124,11 @@ if(EPHEMERIS_BUILD_TESTS)
     target_link_libraries(test_time PRIVATE ephemeris)
     add_test(NAME time COMMAND test_time ${DATA}/eph-full.bin)
 
+    add_executable(test_long_term tests/test_long_term.cpp)
+    target_link_libraries(test_long_term PRIVATE ephemeris)
+    target_include_directories(test_long_term PRIVATE src tests) # white-box frame check
+    add_test(NAME long_term COMMAND test_long_term ${DATA}/eph-full.bin)
+
     add_executable(test_search tests/test_search.cpp)
     target_link_libraries(test_search PRIVATE ephemeris)
     add_test(NAME search COMMAND test_search ${DATA}/eph-full.bin)

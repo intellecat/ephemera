@@ -1,0 +1,134 @@
+/* Long-term precession and Delta-T (outside 1550-2650), against ERFA and
+ * Skyfield (tests/long_term_ref.h), and continuity where the models meet.
+ *
+ * The frame check is white-box (src/internal.h): no public function
+ * rotates a fixed vector into the ecliptic of date.  The rest uses the
+ * public API.
+ *
+ * Usage: test_long_term data/eph-full.bin */
+#include <cmath>
+#include <cstdio>
+#include <initializer_list>
+
+#include "../src/internal.h"
+#include "ephemeris/ephemeris.h"
+#include "long_term_ref.h"
+
+static int failures = 0;
+static void check(bool ok, const char* what, double year, double value) {
+    if (!ok) {
+        std::printf("FAIL: %s at %g: %g\n", what, year, value);
+        ++failures;
+    }
+}
+
+static const double MAS = eph::ARCSEC / 1000.0;
+static double year_of(double jd) { return 2000.0 + (jd - eph::J2000) / 365.25; }
+
+/* The ICRF axes in the ecliptic of date, through the library's chain:
+ * ecliptic J2000 (IAU 1980 obliquity, the data's frame) -> IAU 1976
+ * ecliptic of date -> IAU 2006 / long-term ecliptic of date. */
+static void frame_axes(double jd, double axes[3][3]) {
+    const double e0 = 84381.448 * eph::ARCSEC, c = std::cos(e0), s = std::sin(e0);
+    const eph::Vec3 u[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    for (int i = 0; i < 3; ++i) {
+        const eph::Vec3 v = {u[i].x, c * u[i].y + s * u[i].z, -s * u[i].y + c * u[i].z};
+        const eph::Vec3 w =
+            eph::frame_1976_to_2006(jd, eph::precess_j2000_to_date_vec(jd, v));
+        axes[i][0] = w.x;
+        axes[i][1] = w.y;
+        axes[i][2] = w.z;
+    }
+}
+
+int main(int argc, char** argv) {
+    /* 1. Frame, obliquity and general precession: 0.05 mas (the models
+     * agree to < 0.001 mas; the margin covers rounding in the chain). */
+    for (const FrameRef& r : kFrameRef) {
+        const double y = year_of(r.jd_tt);
+        double axes[3][3];
+        frame_axes(r.jd_tt, axes);
+        double worst = 0.0;
+        for (int i = 0; i < 3; ++i) {
+            const double* a = axes[i];
+            const double* b = r.axes[i];
+            const double cx = a[1] * b[2] - a[2] * b[1], cy = a[2] * b[0] - a[0] * b[2],
+                         cz = a[0] * b[1] - a[1] * b[0];
+            worst = std::fmax(worst, std::sqrt(cx * cx + cy * cy + cz * cz));
+        }
+        check(worst < 0.05 * MAS, "ecliptic of date (mas)", y, worst / MAS);
+        const double de = eph_mean_obliquity(r.jd_tt) - r.obliquity;
+        check(std::fabs(de) < 0.05 * MAS, "mean obliquity (mas)", y, de / MAS);
+        /* p_A through the public API: a zero ayanamsa at J2000, carried. */
+        const double dp = std::remainder(
+            eph_ayanamsa_custom(eph::J2000, 0.0, r.jd_tt) - r.precession, 2.0 * eph::PI);
+        check(std::fabs(dp) < 0.05 * MAS, "general precession (mas)", y, dp / MAS);
+    }
+
+    /* 2. Delta-T before 1620: Skyfield's splines and parabola, 1 ms. */
+    for (const DeltaTRef& r : kDeltaTRef)
+        check(std::fabs(eph_delta_t(r.year) - r.seconds) < 0.001, "Delta-T (s)", r.year,
+              eph_delta_t(r.year) - r.seconds);
+    /* And it joins the yearly table at 1620 (stored to 0.01 s). */
+    check(std::fabs(eph_delta_t(1620.0 - 1e-9) - eph_delta_t(1620.0)) < 0.02,
+          "Delta-T step at 1620 (s)", 1620.0,
+          eph_delta_t(1620.0 - 1e-9) - eph_delta_t(1620.0));
+
+    /* 3. The blends: obliquity and precession move smoothly where the long-term
+     * model starts (1550, 2650) and where it takes over (1450, 2750). */
+    const double edges[] = {2287185.5, 2287185.5 - 36525.0, 2688952.5, 2688952.5 + 36525.0};
+    for (double b : edges) {
+        const double h = 1e-3;
+        for (int k = 0; k < 2; ++k) {
+            double (*f)(double) =
+                k == 0 ? eph_mean_obliquity
+                       : [](double jd) { return eph_ayanamsa_custom(eph::J2000, 0.0, jd); };
+            const double left = (f(b) - f(b - h)) / h, right = (f(b + h) - f(b)) / h;
+            /* Across 2e-7 days, beyond the expected motion. */
+            const double jump = std::fabs(f(b + 1e-7) - f(b - 1e-7) - (left + right) * 1e-7);
+            check(jump < 1e-6 * MAS, k ? "precession step (mas)" : "obliquity step (mas)",
+                  year_of(b), jump / MAS);
+            check(std::fabs(left - right) < 1e-3 * MAS,
+                  k ? "precession rate step (mas/day)" : "obliquity rate step (mas/day)",
+                  year_of(b), (left - right) / MAS);
+        }
+    }
+
+    /* 4. Positions and speeds through the blends (series data): the speed
+     * matches the numerical derivative to 0.01"/day and nothing jumps. */
+    if (argc < 2 || eph_load_file(argv[1]) != 0) {
+        std::printf("usage: test_long_term data/eph-full.bin\n");
+        return 1;
+    }
+    const double points[] = {2287185.5 - 36525.0 * 0.5, 2287185.5 - 36525.0,
+                             2688952.5 + 36525.0 * 0.5, 2688952.5 + 36525.0,
+                             eph::J2000 - 5000.0 * 365.25};
+    for (double p : points) {
+        for (int body : {EPH_SUN, EPH_MOON, EPH_MERCURY, EPH_VENUS, EPH_MARS, EPH_JUPITER,
+                         EPH_SATURN, EPH_URANUS, EPH_NEPTUNE}) {
+            for (double dt = -1.0; dt <= 1.0; dt += 0.5) {
+                const double jd = p + dt, h = 0.01;
+                eph_position a, m, q;
+                if (eph_position_apparent_tt(body, jd, &a) ||
+                    eph_position_apparent_tt(body, jd - h, &m) ||
+                    eph_position_apparent_tt(body, jd + h, &q)) {
+                    check(false, "position", year_of(jd), body);
+                    continue;
+                }
+                const double num =
+                    std::remainder(q.longitude - m.longitude, 2.0 * eph::PI) / (2.0 * h);
+                check(std::fabs(num - a.longitude_speed) < 0.01 * eph::ARCSEC,
+                      "longitude speed vs derivative (\"/day)", year_of(jd),
+                      (num - a.longitude_speed) / eph::ARCSEC);
+            }
+        }
+    }
+
+    if (failures) {
+        std::printf("%d long-term checks failed.\n", failures);
+        return 1;
+    }
+    std::printf("All long-term checks passed (%zu frames, %zu Delta-T values).\n",
+                sizeof kFrameRef / sizeof kFrameRef[0], sizeof kDeltaTRef / sizeof kDeltaTRef[0]);
+    return 0;
+}
