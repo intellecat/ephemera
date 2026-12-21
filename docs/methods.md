@@ -19,10 +19,13 @@ Internally it evaluates:
   and DE440 corrections for VSOP87D and ELP2000-82B over 1550-2650.
 * **IAU 2000B** nutation (77 terms), a rotation from the series' native
   IAU-1976 frame to the **IAU-2006** ecliptic of date (the frame Swiss
-  Ephemeris and JPL Horizons use), and a yearly ΔT table for UT↔TT
-  (IERS observations; Stephenson, Morrison & Hohenkerk 2016 before 1973
-  and as the forecast to 2150; Espenak–Meeus polynomials outside
-  1620–2150).
+  Ephemeris and JPL Horizons use), with the long-term precession of
+  **Vondrák, Capitaine & Wallace (2011)** outside 1550–2650 (blended over
+  the century beyond each end), and ΔT for UT↔TT: a yearly table over
+  1620–2150 (IERS observations; Stephenson, Morrison & Hohenkerk 2016
+  before 1973 and as the forecast to 2150), their splines before 1620
+  (Morrison et al. 2021, from 720 BC) and long-term parabola before
+  that, and Espenak–Meeus' extrapolation after 2150.
 
 Angles are radians, distances are AU, and time is Julian Date (TT or UT).
 
@@ -30,6 +33,11 @@ Angles are radians, distances are AU, and time is Julian Date (TT or UT).
 
 * P. Bretagnon, G. Francou, *Astron. Astrophys.* **202**, 309 (1988).
 * J. Meeus, *Astronomical Algorithms*, 2nd ed. (Willmann-Bell, 1998).
+* J. Vondrák, N. Capitaine, P. Wallace, *Astron. Astrophys.* **534**, A22
+  (2011); erratum **541**, C1 (2012).
+* F. R. Stephenson, L. V. Morrison, C. Y. Hohenkerk, *Proc. R. Soc. A*
+  **472**, 20160404 (2016); L. V. Morrison, F. R. Stephenson,
+  C. Y. Hohenkerk, M. Zawilski, *Proc. R. Soc. A* **477**, 20200776 (2021).
 * F. Espenak, J. Meeus, *Five Millennium Canon of Solar Eclipses*, NASA/TP-2006-214141;
   *Five Millennium Canon of Lunar Eclipses*, NASA/TP-2009-214172 (the
   catalogues are the eclipse test reference, `tools/make_nasa_eclipse_reference.py`).

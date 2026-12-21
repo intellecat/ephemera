@@ -41,7 +41,7 @@ TESTS = $(BUILD)/test_ephemeris $(BUILD)/test_compressed $(BUILD)/test_topocentr
         $(BUILD)/test_phenomena $(if $(NO_STARS),,$(BUILD)/test_stars) \
         $(if $(NO_ECLIPSES),,$(BUILD)/test_eclipses) $(BUILD)/test_orbits \
         $(BUILD)/test_uranian $(BUILD)/test_minor $(BUILD)/test_horizon \
-        $(BUILD)/test_threads $(BUILD)/test_hostile
+        $(BUILD)/test_threads $(BUILD)/test_hostile $(BUILD)/test_long_term
 
 all: $(LIB) $(BUILD)/ephcliapp $(TESTS)
 
@@ -76,6 +76,7 @@ test: $(TESTS)
 	$(BUILD)/test_data data
 	$(BUILD)/test_lunar_points data/eph-full.bin
 	$(BUILD)/test_time data/eph-full.bin
+	$(BUILD)/test_long_term data/eph-full.bin
 	$(BUILD)/test_search data/eph-full.bin
 	$(BUILD)/test_phenomena data/eph-full.bin data/eph-asteroids.bin
 	$(if $(NO_STARS),,$(BUILD)/test_stars data/eph-full.bin data/eph-stars.bin)
@@ -107,6 +108,10 @@ $(BUILD)/test_lunar_points: tests/test_lunar_points.cpp tests/lunar_points_ref.h
 
 $(BUILD)/test_time: tests/test_time.cpp $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
+
+# White-box for the frame check: needs src/internal.h.
+$(BUILD)/test_long_term: tests/test_long_term.cpp tests/long_term_ref.h $(LIB)
+	$(CXX) $(CXXFLAGS) -Iinclude -Isrc -Itests $< $(LIB) -lm -o $@
 
 $(BUILD)/test_search: tests/test_search.cpp $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@

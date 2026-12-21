@@ -51,7 +51,9 @@ their maximum grows to ~0.03" with the nutation model (below).  The 1″
 file is comparable to Swiss Ephemeris' Moshier mode in size and better
 for the Moon and the outer planets (Moshier, 1850–2140: Moon 3.2",
 Neptune 2.1", Pluto 2.5" max).  Outside 1550–2650 positions come from the
-series alone and degrade gradually (Pluto has no data there).
+series alone and degrade gradually (Pluto has no data there); the frame
+there follows the long-term precession of Vondrák et al. (2011), checked
+against ERFA to < 0.001 mas from 13,000 BC to AD 17,000.
 
 ### Where the remaining error comes from
 
@@ -68,7 +70,7 @@ series alone and degrade gradually (Pluto has no data there).
   matching the reference to ~0.001".
 * **Frame.**  The series are evaluated in their native IAU-1976 frame and
   rotated to the IAU-2006 ecliptic of date (`frame_1976_to_2006`, checked
-  against ERFA to <0.001 mas).  Without it longitudes drift by 0.3"/century
+  against ERFA to <0.001 mas; Vondrák et al. 2011 outside 1550–2650).  Without it longitudes drift by 0.3"/century
   and the ecliptic is tilted by 0.04".  Nutation is IAU 2000B, within
   ~1 mas of IAU 2000A near J2000, ~3 mas at 1850/2140 and ~30 mas at
   1550/2650 (IAU 1980 was off by up to 18 mas over 1850–2140).

@@ -4,14 +4,9 @@
 
 namespace {
 
-/* General precession in longitude since J2000 (IAU 2006), radians. */
-double precession(double jd_tt) {
-    const double T = (jd_tt - eph::J2000) / eph::DAYS_PER_CENTURY;
-    return T * (5028.796195 +
-                T * (1.1054348 +
-                     T * (0.00007964 + T * (-0.000023857 - T * 0.0000000383)))) *
-           eph::ARCSEC;
-}
+/* General precession in longitude since J2000 (IAU 2006; long-term outside
+ * 1550-2650), radians. */
+double precession(double jd_tt) { return eph::general_precession(jd_tt); }
 
 /* Each system's mean ayanamsa at J2000 (degrees): its definition (a value
  * at a reference date) carried to J2000, as commonly used in astrological

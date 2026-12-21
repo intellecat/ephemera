@@ -208,7 +208,9 @@ Vec3 spherical_to_cartesian(double lon, double lat, double r);
 void cartesian_to_spherical(const Vec3& v, double& lon, double& lat, double& r);
 void precess_ecliptic_j2000_to_date(double jd_tt, double& lon, double& lat);
 double obliquity_iau1980(double jd_tt); /* native frame of the series */
-double mean_obliquity(double jd_tt);    /* IAU 2006, output frame       */
+double mean_obliquity(double jd_tt);    /* IAU 2006 (long-term outside
+                                           1550-2650), output frame    */
+double general_precession(double jd_tt); /* p_A since J2000, likewise  */
 double true_obliquity(double jd_tt);    /* mean obliquity + deps        */
 void nutation(double jd_tt, double& dpsi, double& deps);
 void nutation_with_rate(double jd_tt, double& dpsi, double& deps,

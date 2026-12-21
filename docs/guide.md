@@ -60,10 +60,10 @@ runtime: `WebAssembly.instantiate(bytes, {})` is enough):
 
 | Module                                 | Size   | brotli | Data built in               |
 |----------------------------------------|--------|--------|-----------------------------|
-| `build/wasm/ephemeris.wasm`            | 126 KB | 50 KB  | none: load a file           |
-| `build/wasm/ephemeris-lite.wasm`       | 101 KB | 42 KB  | none; no eclipses or stars  |
-| `build/wasm/ephemeris-1as.wasm`        | 207 KB | 117 KB | `eph-1as.bin`               |
-| `build/wasm/ephemeris-1as-chiron.wasm` | 232 KB | 142 KB | `eph-1as-chiron.bin`        |
+| `build/wasm/ephemeris.wasm`            | 131 KB | 53 KB  | none: load a file           |
+| `build/wasm/ephemeris-lite.wasm`       | 107 KB | 45 KB  | none; no eclipses or stars  |
+| `build/wasm/ephemeris-1as.wasm`        | 215 KB | 122 KB | `eph-1as.bin`               |
+| `build/wasm/ephemeris-1as-chiron.wasm` | 240 KB | 147 KB | `eph-1as-chiron.bin`        |
 
 They ship as the npm package **`@astrologer/ephemera`** (`bindings/js/`:
 the wrapper `ephemeris.mjs`, `createEphemera()`, TypeScript types and a
@@ -257,7 +257,10 @@ evaluated at the limb altitude so upper-limb sunrise occurs near the standard
 ## Conventions
 
 * Outputs are referred to the **ecliptic and equinox of date** in the
-  IAU-2006 frame, which is the tropical frame used in astrology.  The
+  IAU-2006 frame, which is the tropical frame used in astrology.  Outside
+  1550–2650 the precession and obliquity follow Vondrák et al. (2011),
+  valid for ±200,000 years (IAU 2006 drifts by 12" at 3000 BC and 0.4° at
+  13,000 BC); the two are blended over the century beyond each end.  The
   `_apparent_` functions additionally apply light-time (iterated), solar
   light deflection, annual aberration and nutation in longitude.
 * The Moon uses the mean-equinox-of-date series; nutation is applied for
@@ -267,7 +270,12 @@ evaluated at the limb altitude so upper-limb sunrise occurs near the standard
   data and a forecast after it (a few seconds off within a decade, tens
   of seconds by 2100); each second of ΔT error moves the Moon ~0.5" in
   UT-based positions.  Re-run `tools/gen_delta_t.py`
-  occasionally to pick up new IERS data.
+  occasionally to pick up new IERS data.  Before 1620 ΔT follows
+  Stephenson, Morrison & Hohenkerk's splines (from 720 BC) and long-term
+  parabola.  ΔT itself is uncertain by minutes before about 500 BC and by
+  hours at 10,000 BC, so UT-based positions, houses and event times there
+  are approximate whatever the ephemeris; TT-based positions are not
+  affected.
 
 ## Sidereal zodiac and houses
 
@@ -306,7 +314,8 @@ Aryabhata (true and mean Sun, SS Revati/Citra, Aryabhata 522), Vettius
 Valens, Skydram, Fiorenza's galactic equator and J2000/J1900/B1950, and
 seven star-based ones (see Fixed stars) -- plus user-defined ones
 (`eph_ayanamsa_custom`).  Each is its defining value
-carried by the IAU-2006 general precession (exactly ERFA's `p06e`).  The
+carried by the IAU-2006 general precession (exactly ERFA's `p06e`;
+Vondrák et al. 2011 outside 1550–2650).  The
 J2000 values are the common realisations used in astrological software:
 J2000, J1900 and B1950 match their definitions within 0.001".  Lahiri
 matches the official tables of the *Indian Astronomical Ephemeris*

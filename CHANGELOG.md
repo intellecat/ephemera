@@ -2,6 +2,40 @@
 
 All notable changes to Ephemera are documented here.
 
+## Unreleased (1.1.0)
+
+Groundwork for dates far outside 1550–2650 (the DE441 tables come next).
+
+### Changed results
+
+- **ΔT before 1620** now follows Stephenson, Morrison & Hohenkerk (2016):
+  Morrison et al.'s splines (2021 update) from 720 BC and their long-term
+  parabola before that, instead of Espenak & Meeus (2006).  UT-based results
+  before 1620 move: by up to 60 s of ΔT over 1550–1620 (the Moon by up to
+  36″), 1–3 minutes over AD 500–1550, and more further back (17 minutes at
+  3000 BC).  From 1620 on ΔT is unchanged.
+- **Sidereal time** evaluates its precession term, nutation and obliquity at
+  TT (it used UT), as IAU 2006 specifies; houses use the obliquity at TT
+  too.  Results move by ~0.0001″ today and up to 0.008″ where ΔT is large.
+
+### Added
+
+- **Long-term precession and obliquity** outside 1550–2650: Vondrák,
+  Capitaine & Wallace (2011), valid for ±200,000 years, replaces the IAU 2006
+  polynomials there (which drift by 12″ at 3000 BC and 0.4° at 13,000 BC),
+  for the ecliptic of date, the obliquity and its rate, and the ayanamsas.
+  The two are blended over the century beyond each end; inside 1550–2650
+  every TT-based result is unchanged to the last digit.
+- Up to 64 data files and 64 DE440-style tables can be loaded at once (was 32).
+- `tests/test_long_term.cpp`: the frame, obliquity and general precession
+  against ERFA (13,000 BC – AD 17,000), ΔT against Skyfield, and continuity
+  through the blends.
+
+### Sizes
+
+- The WebAssembly core is 131 KB (53 KB brotli); the coefficient tables
+  add 1.8 KB brotli.
+
 ## 1.0.2
 
 ### Documentation

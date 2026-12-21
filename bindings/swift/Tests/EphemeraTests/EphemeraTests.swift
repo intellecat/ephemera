@@ -37,8 +37,8 @@ final class EphemeraTests: XCTestCase {
     func testHousesAndAyanamsa() throws {
         let cusps = try XCTUnwrap(Ephemera.houses(jdUT: jd, longitude: -0.1278, latitude: 51.5074, system: .placidus))
         XCTAssertEqual(cusps.count, 12)
-        XCTAssertEqual(cusps[0], 25.536293992570464, accuracy: 1e-9)
-        XCTAssertEqual(cusps[9], 280.137101405305, accuracy: 1e-9)
+        XCTAssertEqual(cusps[0], 25.53629413873843, accuracy: 1e-9)
+        XCTAssertEqual(cusps[9], 280.13710147203267, accuracy: 1e-9)
         XCTAssertEqual(Ephemera.housePosition(cusps: cusps, longitude: cusps[0] + 1e-9), 1.0, accuracy: 1e-6)
         XCTAssertEqual(Ephemera.ayanamsa(.lahiri, jdTT: 2451545.0), 23.857092325, accuracy: 1e-6)
         XCTAssertEqual(Ephemera.name(of: Ephemera.Ayanamsa.faganBradley), "Fagan/Bradley")

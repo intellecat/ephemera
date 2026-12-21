@@ -1,5 +1,7 @@
 #include "internal.h"
 
+#include "../include/ephemeris/ephemeris.h"
+
 #include <cstdint>
 
 namespace eph {
@@ -22,15 +24,6 @@ double obliquity_iau1980(double jd_tt) {
     return seconds * ARCSEC;
 }
 
-double mean_obliquity(double jd_tt) {
-    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
-    const double seconds =
-        84381.406 +
-        T * (-46.836769 +
-             T * (-0.0001831 +
-                  T * (0.00200340 + T * (-0.000000576 - T * 0.0000000434))));
-    return seconds * ARCSEC;
-}
 
 namespace {
 
@@ -201,6 +194,188 @@ Mat3 compute_j2000_to_date(double jd_tt) {
     return mul(compute_ecl76(jd_tt), kInvE0);
 }
 
+}  // namespace
+
+/* ---- Long-term precession ------------------------------------------------
+ * The IAU 2006 polynomials are fitted to a few centuries around J2000; over
+ * millennia they drift (the ecliptic of date by 12" at 3000 BC, 0.4 deg at
+ * 13,000 BC).  Outside 1550-2650 they give way to Vondrak, Capitaine &
+ * Wallace (2011, A&A 534, A22; erratum 2012, A&A 541, C1), fitted to
+ * +-200,000 years and within a few mas of IAU 2006 near J2000.  Inside
+ * 1550-2650 (the DE440 tables) only IAU 2006 is used, unchanged; over the
+ * century beyond each end the two are blended smoothly (they differ there
+ * by < 15 mas), so positions and speeds stay continuous. */
+namespace {
+
+constexpr double kModernFrom = 2287185.5; /* 1550-01-01 TT (Gregorian) */
+constexpr double kModernTo = 2688952.5;   /* 2650-01-01 TT (Gregorian) */
+
+/* Weight of the long-term model: 0 inside 1550-2650 (and for NaN), rising
+ * smoothly to 1 a century outside. */
+double long_term_weight(double jd_tt) {
+    double x;
+    if (jd_tt < kModernFrom)
+        x = (kModernFrom - jd_tt) / DAYS_PER_CENTURY;
+    else if (jd_tt > kModernTo)
+        x = (jd_tt - kModernTo) / DAYS_PER_CENTURY;
+    else
+        return 0.0;
+    return x >= 1.0 ? 1.0 : x * x * (3.0 - 2.0 * x);
+}
+
+/* Vondrak et al. (2011), Tables 1 and 2: periods (centuries) and cosine and
+ * sine amplitudes (arcsec) of P_A, Q_A (ecliptic pole) and X_A, Y_A
+ * (equator pole), and their polynomials in centuries since J2000. */
+struct LtTerm {
+    double period, c1, c2, s1, s2;
+};
+constexpr LtTerm kEclTerms[] = {
+    {708.15, -5486.751211, -684.661560, 667.666730, -5523.863691},
+    {2309.00, -17.127623, 2446.283880, -2354.886252, -549.747450},
+    {1620.00, -617.517403, 399.671049, -428.152441, -310.998056},
+    {492.20, 413.442940, -356.652376, 376.202861, 421.535876},
+    {1183.00, 78.614193, -186.387003, 184.778874, -36.776172},
+    {622.00, -180.732815, -316.800070, 335.321713, -145.278396},
+    {882.00, -87.676083, 198.296701, -185.138669, -34.744450},
+    {547.00, 46.140315, 101.135679, -120.972830, 22.885731}};
+constexpr double kEclPoly[2][4] = {
+    {5851.607687, -0.1189000, -0.00028913, 0.000000101},
+    {-1600.886300, 1.1689818, -0.00000020, -0.000000437}};
+constexpr LtTerm kEquTerms[] = {
+    {256.75, -819.940624, 75004.344875, 81491.287984, 1558.515853},
+    {708.15, -8444.676815, 624.033993, 787.163481, 7774.939698},
+    {274.20, 2600.009459, 1251.136893, 1251.296102, -2219.534038},
+    {241.45, 2755.175630, -1102.212834, -1257.950837, -2523.969396},
+    {2309.00, -167.659835, -2660.664980, -2966.799730, 247.850422},
+    {492.20, 871.855056, 699.291817, 639.744522, -846.485643},
+    {396.10, 44.769698, 153.167220, 131.600209, -1393.124055},
+    {288.90, -512.313065, -950.865637, -445.040117, 368.526116},
+    {231.10, -819.415595, 499.754645, 584.522874, 749.045012},
+    {1610.00, -538.071099, -145.188210, -89.756563, 444.704518},
+    {620.00, -189.793622, 558.116553, 524.429630, 235.934465},
+    {157.87, -402.922932, -23.923029, -13.549067, 374.049623},
+    {220.30, 179.516345, -165.405086, -210.157124, -171.330180},
+    {1200.00, -9.814756, 9.344131, -44.919798, -22.899655}};
+constexpr double kEquPoly[2][4] = {
+    {5453.282155, 0.4252841, -0.00037173, -0.000000152},
+    {-73750.930350, -0.7675452, -0.00018725, 0.000000231}};
+
+/* The two series (radians) at t Julian centuries since J2000. */
+template <size_t N>
+void lt_series(const LtTerm (&terms)[N], const double (&poly)[2][4], double t,
+               double& a, double& b) {
+    a = b = 0.0;
+    for (const LtTerm& k : terms) {
+        const double w = 2.0 * PI * t / k.period;
+        const double c = std::cos(w), s = std::sin(w);
+        a += c * k.c1 + s * k.s1;
+        b += c * k.c2 + s * k.s2;
+    }
+    double tn = 1.0;
+    for (int i = 0; i < 4; ++i, tn *= t) {
+        a += poly[0][i] * tn;
+        b += poly[1][i] * tn;
+    }
+    a *= ARCSEC;
+    b *= ARCSEC;
+}
+
+/* Poles of the mean ecliptic and equator of date, J2000 mean equator. */
+Vec3 lt_ecliptic_pole(double t) {
+    double p, q;
+    lt_series(kEclTerms, kEclPoly, t, p, q);
+    const double w = std::sqrt(std::fmax(0.0, 1.0 - p * p - q * q));
+    const double e0 = 84381.406 * ARCSEC, s = std::sin(e0), c = std::cos(e0);
+    return {p, -q * c - w * s, -q * s + w * c};
+}
+Vec3 lt_equator_pole(double t) {
+    double x, y;
+    lt_series(kEquTerms, kEquPoly, t, x, y);
+    return {x, y, std::sqrt(std::fmax(0.0, 1.0 - x * x - y * y))};
+}
+
+Vec3 cross(const Vec3& a, const Vec3& b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+Vec3 unit(const Vec3& v) {
+    const double r = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    return {v.x / r, v.y / r, v.z / r};
+}
+
+double lt_centuries(double jd_tt) { return (jd_tt - J2000) / DAYS_PER_CENTURY; }
+
+/* GCRS -> mean ecliptic and equinox of date: rows the equinox, the
+ * ecliptic's 90-degree point and pole, times the frame bias (IERS
+ * Conventions 2010, eqs. 5.21 and 5.33), like the IAU 2006 matrix. */
+Mat3 lt_ecliptic_matrix(double jd_tt) {
+    const double t = lt_centuries(jd_tt);
+    const Vec3 z = lt_ecliptic_pole(t);
+    const Vec3 x = unit(cross(lt_equator_pole(t), z));
+    const Vec3 y = cross(z, x);
+    const double dx = -0.016617 * ARCSEC, de = -0.0068192 * ARCSEC,
+                 dr = -0.0146 * ARCSEC;
+    const Vec3 r[3] = {x, y, z};
+    Mat3 m;
+    for (int i = 0; i < 3; ++i) {
+        m.m[i][0] = r[i].x - r[i].y * dr + r[i].z * dx;
+        m.m[i][1] = r[i].x * dr + r[i].y + r[i].z * de;
+        m.m[i][2] = -r[i].x * dx - r[i].y * de + r[i].z;
+    }
+    return m;
+}
+
+/* Mean obliquity: the angle between the two poles. */
+double lt_obliquity(double jd_tt) {
+    const double t = lt_centuries(jd_tt);
+    const Vec3 p = lt_equator_pole(t), z = lt_ecliptic_pole(t);
+    const Vec3 c = cross(p, z);
+    return std::atan2(std::sqrt(c.x * c.x + c.y * c.y + c.z * c.z),
+                      p.x * z.x + p.y * z.y + p.z * z.z);
+}
+
+/* General precession in longitude: how far the node of the ecliptic of date
+ * on the J2000 ecliptic moved in longitude (built from the IAU 2006 matrices,
+ * this gives the IAU 2006 p_A polynomial to within 14 micro-arcsec). */
+double lt_general_precession(double jd_tt) {
+    const Mat3 e0 = lt_ecliptic_matrix(J2000), e = lt_ecliptic_matrix(jd_tt);
+    const Vec3 pole0 = {e0.m[2][0], e0.m[2][1], e0.m[2][2]};
+    const Vec3 pole = {e.m[2][0], e.m[2][1], e.m[2][2]};
+    const Vec3 n = unit(cross(pole0, pole));
+    const Vec3 a = mat_vec(e, n), b = mat_vec(e0, n);
+    return std::remainder(std::atan2(a.y, a.x) - std::atan2(b.y, b.x), 2.0 * PI);
+}
+
+}  // namespace
+
+double mean_obliquity(double jd_tt) {
+    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
+    const double seconds =
+        84381.406 +
+        T * (-46.836769 +
+             T * (-0.0001831 +
+                  T * (0.00200340 + T * (-0.000000576 - T * 0.0000000434))));
+    const double w = long_term_weight(jd_tt);
+    if (w == 0.0) return seconds * ARCSEC;
+    return seconds * ARCSEC + w * (lt_obliquity(jd_tt) - seconds * ARCSEC);
+}
+
+/* General precession in longitude since J2000 (IAU 2006 p_A), radians. */
+double general_precession(double jd_tt) {
+    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
+    const double p =
+        T * (5028.796195 +
+             T * (1.1054348 +
+                  T * (0.00007964 + T * (-0.000023857 - T * 0.0000000383)))) *
+        ARCSEC;
+    const double w = long_term_weight(jd_tt);
+    if (w == 0.0) return p;
+    /* The long-term value is the same angle modulo a turn. */
+    const double lt = p + std::remainder(lt_general_precession(jd_tt) - p, 2.0 * PI);
+    return p + w * (lt - p);
+}
+
+namespace {
+
 Mat3 compute_frame_76_to_06(double jd_tt, const Mat3& ecl76) {
     const double t = (jd_tt - J2000) / DAYS_PER_CENTURY;
     const double gamb =
@@ -221,7 +396,14 @@ Mat3 compute_frame_76_to_06(double jd_tt, const Mat3& ecl76) {
               t * (1.5584175 +
                    t * (-0.00018522 + t * (-0.000026452 - t * 0.0000000148))))) *
         ARCSEC;
-    const Mat3 ecl06 = mul(rot3(-psib), mul(rot1(phib), rot3(gamb)));
+    Mat3 ecl06 = mul(rot3(-psib), mul(rot1(phib), rot3(gamb)));
+    const double w = long_term_weight(jd_tt);
+    if (w != 0.0) {
+        const Mat3 lt = lt_ecliptic_matrix(jd_tt);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                ecl06.m[i][j] += w * (lt.m[i][j] - ecl06.m[i][j]);
+    }
     return mul(ecl06, transpose(ecl76));
 }
 
@@ -399,12 +581,15 @@ void ecliptic_to_equatorial_speed(double lon, double lat, double lon_speed,
     double dpsi, deps, dpsi_dot, deps_dot;
     nutation_with_rates(jd_tt, dpsi, deps, dpsi_dot, deps_dot);
     const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
-    const double eps_mean_dot =
+    double eps_mean_dot =
         (-46.836769 +
          T * (-2.0 * 0.0001831 +
               T * (3.0 * 0.00200340 +
                    T * (-4.0 * 0.000000576 - 5.0 * 0.0000000434 * T)))) *
         ARCSEC / DAYS_PER_CENTURY;
+    if (long_term_weight(jd_tt) != 0.0 || long_term_weight(jd_tt - 1.0) != 0.0 ||
+        long_term_weight(jd_tt + 1.0) != 0.0)
+        eps_mean_dot = (mean_obliquity(jd_tt + 1.0) - mean_obliquity(jd_tt - 1.0)) * 0.5;
     const double eps = mean_obliquity(jd_tt) + deps;
     const double eps_dot = eps_mean_dot + deps_dot;
 
@@ -485,14 +670,16 @@ Vec3 frame_1976_to_2006(double jd_tt, const Vec3& v) {
     return mat_vec(fc.r76_06, v);
 }
 
-/* IAU 2006 GMST: the Earth rotation angle plus the accumulated precession
- * in right ascension (Capitaine et al. 2003).  The polynomial is in TT;
- * using UT for it changes the result by ~1e-4". */
+/* IAU 2006 GMST: the Earth rotation angle (from UT) plus the accumulated
+ * precession in right ascension (Capitaine et al. 2003, in TT).  Outside
+ * 1550-2650 the polynomial is kept: no long-term model of it exists, and
+ * its drift (tens of arcsec at 3000 BC) is far below Delta-T's uncertainty
+ * there. */
 double gmst_degrees(double jd_ut) {
     const double d = jd_ut - J2000;
     const double era = 0.7790572732640 + 0.00273781191135448 * d +
                        (d - std::floor(d)) + std::floor(d);
-    const double t = d / DAYS_PER_CENTURY;
+    const double t = (eph_ut_to_tt(jd_ut) - J2000) / DAYS_PER_CENTURY;
     const double p = 0.014506 +
                      t * (4612.156534 +
                           t * (1.3915817 +
@@ -502,9 +689,10 @@ double gmst_degrees(double jd_ut) {
 }
 
 double gast_degrees(double jd_ut) {
+    const double jd_tt = eph_ut_to_tt(jd_ut);
     double dpsi, deps;
-    nutation(jd_ut, dpsi, deps);
-    const double ee = dpsi * std::cos(mean_obliquity(jd_ut) + deps);
+    nutation(jd_tt, dpsi, deps);
+    const double ee = dpsi * std::cos(mean_obliquity(jd_tt) + deps);
     return gmst_degrees(jd_ut) + ee / DEG;
 }
 
