@@ -503,23 +503,28 @@ hypothetical points.  Cupido to Kronos were defined by Alfred Witte
 (1923–24) and the other four by Friedrich Sieggrün (1927, 1934).  They
 work with all the position, heliocentric and search functions.
 
-Their orbits are the elements Paul Schlyter fitted to the published
-Witte/Sieggrün ephemeris ("Hypothetical astrological planets",
-alt.astrology, 1994):
+Their orbits are James Neely's elements ("Orbital elements for the
+transneptunian planets", *Matrix* VII, 1980, Table I), fitted to the
+Witte and Sieggrün ephemerides themselves: Keplerian orbits in the
+ecliptic and mean equinox of date, with the node moving by the precession
+(1.3960° per Julian century).  Cupido and Hades are inclined (Witte's
+values: 1.0833° and 1.0500°); the others lie in the ecliptic, and
+Sieggrün's four move uniformly.  Neely reproduces the printed ephemerides
+within 0.035° (Kronos and Zeus 0.025°, Apollon, Admetos and Poseidon
+0.005°).  These are the elements most astrological software uses (Swiss
+Ephemeris among them); our positions agree with it within 0.7′ over
+1600–2600.
 
-* a mean longitude that moves uniformly in the tropical zodiac;
-* for the four inner points, the first term of the equation of centre;
-* for Cupido and Hades, their small inclinations.
+The tests compare the heliocentric longitudes with Witte's printed
+positions (as reproduced in Neely's Table II: Kronos, Cupido and Hades from
+1350 to 1956) and the latitudes of Cupido and Hades with Neely's.
+Geocentric positions add the Earth's position and the same aberration and
+nutation as the stars.
 
-Schlyter found that these fit the ephemeris to a few arcminutes, so that
-is the accuracy to expect against the printed *Transneptun-Ephemeride*
-(Witte-Verlag).  Our copy of the table was checked for its mean
-longitudes and rates (1900.0 to 1950.0) and its distances (Kepler's third
-law from the periods).  The small eccentricity, perihelion and node terms
-of Cupido to Kronos could not be cross-checked against a second copy; they
-move the positions by at most ~0.5°.  Other software may use revised element sets and can
-differ by a similar amount.  Geocentric positions add the Earth's position
-and the same aberration and nutation as the stars.
+Until 1.1 the library used P. Schlyter's 1994 fit of the same ephemerides,
+which put Kronos 0.6° behind Witte's positions and gave Hades' latitude
+the wrong sign (its node was the descending one); the other points
+moved by up to 8′ (Cupido) when the elements changed.
 
 ## Planetary nodes and apsides
 

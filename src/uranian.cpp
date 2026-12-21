@@ -4,40 +4,41 @@
 
 /* The Hamburg school's hypothetical "Uranian" points: Cupido, Hades, Zeus
  * and Kronos (A. Witte, 1923-24), Apollon, Admetos, Vulkanus and Poseidon
- * (F. Sieggrun, 1927 and 1934).  Their orbits are the elements P. Schlyter
- * derived from the published Witte/Sieggrun ephemeris ("Hypothetical
- * astrological planets", alt.astrology, 1994): a mean longitude moving
- * uniformly in the tropical zodiac (the rate includes precession), the
- * first term of the equation of centre for the four inner points, and the
- * inclination of Cupido and Hades; Schlyter found the ephemeris fitted to a
- * few arcminutes.  Checked here: the mean longitudes and rates (1900.0 to
- * 1950.0) and the distances (Kepler's third law); the e, perihelion and
- * node terms (< ~0.5 deg in position) are as transcribed, unverified.  The points are then seen from the Earth like a body. */
+ * (F. Sieggrun, 1927 and 1934).  Their orbits are James Neely's elements,
+ * fitted to the Witte and Sieggrun ephemerides themselves ("Orbital
+ * elements for the transneptunian planets", Matrix VII, 1980, Table I),
+ * which they reproduce within 0.035 deg (Kronos 0.025 deg): Keplerian
+ * orbits in the ecliptic and mean equinox of date, the node moving with
+ * the precession (1.3960 deg per Julian century), T in Julian centuries
+ * from JD 2415020.0; Cupido and Hades inclined (Witte's values), the
+ * others in the ecliptic.  The points are then seen from the Earth like a
+ * body. */
 
 namespace eph {
 
 namespace {
 
 struct Uranian {
-    double lon1900;  /* mean longitude at 1900.0 (JD 2415020.0), degrees */
-    double rate;     /* degrees per Julian century, tropical             */
-    double a;        /* AU                                               */
+    double a;      /* AU                                                  */
     double e;
-    double peri;     /* longitude of perihelion, degrees                 */
-    double inc;      /* degrees                                          */
-    double node;     /* longitude of the ascending node, degrees         */
+    double i;      /* inclination, degrees                                */
+    double omega;  /* argument of perihelion, degrees                     */
+    double node;   /* longitude of the ascending node at T = 0, degrees   */
+    double m0;     /* mean anomaly at T = 0, degrees                      */
+    double n;      /* mean motion, degrees per Julian century             */
 };
 
 const Uranian kUranian[8] = {
-    {105.026, 138.535, 40.99, 0.0045, 300.0, 1.08, 130.0}, /* Cupido   */
-    {337.180, 101.219, 50.67, 0.0024, 305.0, 1.05, 342.0}, /* Hades    */
-    {104.172, 80.406, 59.21, 0.0011, 295.0, 0.0, 0.0},     /* Zeus     */
-    {17.298, 70.394, 64.81, 0.0028, 205.0, 0.0, 0.0},      /* Kronos   */
-    {138.060, 62.474, 70.3, 0.0, 0.0, 0.0, 0.0},           /* Apollon  */
-    {351.334, 58.374, 73.6, 0.0, 0.0, 0.0, 0.0},           /* Admetos  */
-    {55.900, 54.407, 77.3, 0.0, 0.0, 0.0, 0.0},            /* Vulkanus */
-    {165.521, 48.435, 83.7, 0.0, 0.0, 0.0, 0.0},           /* Poseidon */
+    {40.99837, 0.00460, 1.0833, 171.4333, 129.8325, 163.7409, 137.13640}, /* Cupido   */
+    {50.66744, 0.00245, 1.0500, 148.1796, 161.3339, 27.6496, 99.81803},   /* Hades    */
+    {59.21436, 0.00120, 0.0, 299.0440, 0.0, 165.1232, 79.00633},          /* Zeus     */
+    {64.81690, 0.00305, 0.0, 208.8801, 0.0, 169.0193, 68.98746},          /* Kronos   */
+    {70.29949, 0.0, 0.0, 138.0533, 0.0, 0.0, 61.0765},                    /* Apollon  */
+    {73.62765, 0.0, 0.0, 351.3350, 0.0, 0.0, 56.98245},                   /* Admetos  */
+    {77.25568, 0.0, 0.0, 55.8983, 0.0, 0.0, 53.015987},                   /* Vulkanus */
+    {83.66907, 0.0, 0.0, 165.5163, 0.0, 0.0, 47.03868},                   /* Poseidon */
 };
+constexpr double kPrecession = 1.3960; /* degrees per Julian century, as Neely */
 
 }  // namespace
 
@@ -48,11 +49,19 @@ bool uranian_heliocentric(int body, double jd_tt, Vec3& v) {
     if (!is_uranian(body)) return false;
     const Uranian& u = kUranian[body - EPH_CUPIDO];
     const double T = (jd_tt - 2415020.0) / DAYS_PER_CENTURY;
-    const double L = (u.lon1900 + u.rate * T) * DEG;
-    const double M = L - u.peri * DEG;
-    const double lon = L + 2.0 * u.e * std::sin(M);
-    const double lat = u.inc * DEG * std::sin(lon - u.node * DEG);
-    v = spherical_to_cartesian(lon, lat, u.a * (1.0 - u.e * std::cos(M)));
+    const double node = (u.node + kPrecession * T) * DEG;
+    const double M = (u.m0 + u.n * T) * DEG;
+    /* Kepler's equation (e < 0.005: three iterations reach 1e-15). */
+    double E = M;
+    for (int k = 0; k < 3; ++k) E = M + u.e * std::sin(E);
+    const double nu = 2.0 * std::atan2(std::sqrt(1.0 + u.e) * std::sin(E / 2),
+                                       std::sqrt(1.0 - u.e) * std::cos(E / 2));
+    const double r = u.a * (1.0 - u.e * std::cos(E));
+    const double arg = u.omega * DEG + nu; /* argument of latitude */
+    const double ci = std::cos(u.i * DEG), si = std::sin(u.i * DEG);
+    const double lon = node + std::atan2(ci * std::sin(arg), std::cos(arg));
+    const double lat = std::asin(si * std::sin(arg));
+    v = spherical_to_cartesian(normalize(lon), lat, r);
     return true;
 }
 
