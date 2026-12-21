@@ -299,6 +299,7 @@ Vec3 cross(const Vec3& a, const Vec3& b) {
 }
 Vec3 unit(const Vec3& v) {
     const double r = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    if (!(r > 0.0)) return {0.0, 0.0, 0.0};
     return {v.x / r, v.y / r, v.z / r};
 }
 
@@ -335,14 +336,21 @@ double lt_obliquity(double jd_tt) {
 
 /* General precession in longitude: how far the node of the ecliptic of date
  * on the J2000 ecliptic moved in longitude (built from the IAU 2006 matrices,
- * this gives the IAU 2006 p_A polynomial to within 14 micro-arcsec). */
+ * this gives the IAU 2006 p_A polynomial to within 14 micro-arcsec).  The
+ * angle is unwrapped against the mean rate, which it stays within a few
+ * degrees of over +-200,000 years. */
 double lt_general_precession(double jd_tt) {
+    /* Not a function-local static: its thread-safe initialisation would need
+     * the C++ runtime, which C and WebAssembly callers don't link. */
     const Mat3 e0 = lt_ecliptic_matrix(J2000), e = lt_ecliptic_matrix(jd_tt);
     const Vec3 pole0 = {e0.m[2][0], e0.m[2][1], e0.m[2][2]};
     const Vec3 pole = {e.m[2][0], e.m[2][1], e.m[2][2]};
     const Vec3 n = unit(cross(pole0, pole));
+    const double mean = 5028.796195 * lt_centuries(jd_tt) * ARCSEC;
+    if (n.x == 0.0 && n.y == 0.0 && n.z == 0.0) return mean; /* the poles coincide */
     const Vec3 a = mat_vec(e, n), b = mat_vec(e0, n);
-    return std::remainder(std::atan2(a.y, a.x) - std::atan2(b.y, b.x), 2.0 * PI);
+    return mean + std::remainder(std::atan2(a.y, a.x) - std::atan2(b.y, b.x) - mean,
+                                 2.0 * PI);
 }
 
 }  // namespace
@@ -356,27 +364,29 @@ double mean_obliquity(double jd_tt) {
                   T * (0.00200340 + T * (-0.000000576 - T * 0.0000000434))));
     const double w = long_term_weight(jd_tt);
     if (w == 0.0) return seconds * ARCSEC;
+    if (w == 1.0) return lt_obliquity(jd_tt);
     return seconds * ARCSEC + w * (lt_obliquity(jd_tt) - seconds * ARCSEC);
 }
 
 /* General precession in longitude since J2000 (IAU 2006 p_A), radians. */
 double general_precession(double jd_tt) {
+    const double w = long_term_weight(jd_tt);
+    if (w == 1.0) return lt_general_precession(jd_tt);
     const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
     const double p =
         T * (5028.796195 +
              T * (1.1054348 +
                   T * (0.00007964 + T * (-0.000023857 - T * 0.0000000383)))) *
         ARCSEC;
-    const double w = long_term_weight(jd_tt);
     if (w == 0.0) return p;
-    /* The long-term value is the same angle modulo a turn. */
-    const double lt = p + std::remainder(lt_general_precession(jd_tt) - p, 2.0 * PI);
-    return p + w * (lt - p);
+    return p + w * (lt_general_precession(jd_tt) - p);
 }
 
 namespace {
 
 Mat3 compute_frame_76_to_06(double jd_tt, const Mat3& ecl76) {
+    const double w = long_term_weight(jd_tt);
+    if (w == 1.0) return mul(lt_ecliptic_matrix(jd_tt), transpose(ecl76));
     const double t = (jd_tt - J2000) / DAYS_PER_CENTURY;
     const double gamb =
         (-0.052928 +
@@ -397,7 +407,6 @@ Mat3 compute_frame_76_to_06(double jd_tt, const Mat3& ecl76) {
                    t * (-0.00018522 + t * (-0.000026452 - t * 0.0000000148))))) *
         ARCSEC;
     Mat3 ecl06 = mul(rot3(-psib), mul(rot1(phib), rot3(gamb)));
-    const double w = long_term_weight(jd_tt);
     if (w != 0.0) {
         const Mat3 lt = lt_ecliptic_matrix(jd_tt);
         for (int i = 0; i < 3; ++i)
