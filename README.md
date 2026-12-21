@@ -68,13 +68,18 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 | Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | Moshier mode needs no files, but is up to 3.2″ off for the Moon and 2.5″ for Pluto (1850–2140) |
 | High-precision data | 0.03″ max, 0.002″ median: 5.3 MB for 1550–2650 (~488 KB/century, `@astrologer/ephemera-de440`) | about 2 MB per 600 years (1800–2400) |
 | WASM speed (DE440) | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
-| Date range at full accuracy | 1550–2650 | **13,000 BC – AD 17,000** |
+| Date range | 1550–2650 at 0.002″ (DE440); **13,000 BC – AD 17,000 at 0.1″** (DE441 tables: 14 MB on npm for 3000 BC – AD 3000, 83 MB in all) | 13,000 BC – AD 17,000 at 0.002″ (118 MB) |
 | House systems | 14 | **~25** |
 | Asteroids | 1,083 pre-built (1900–2100) | **any numbered asteroid** from its own files |
 | Verification | tested against JPL, NASA and IAE in this repository | long track record in astrology software |
 
-Swiss Ephemeris remains the reference for ancient and far-future dates.
-Ephemera covers what modern astrology apps need, at a fraction of the size.
+For ancient and far-future dates Swiss Ephemeris' files are more precise
+(0.002″ against our 0.1″), while ours are 25% smaller.  At those dates both
+are far finer than what limits accuracy: ΔT (uncertain by minutes before
+about 500 BC) and the long-term precession model.  Ephemera follows the
+current standards for both (Vondrák et al. 2011 as in ERFA; Stephenson,
+Morrison & Hohenkerk's ΔT, 2021 update); the two libraries differ by 6″ at
+2000 BC and 36″ at 11,000 BC from these choices alone.
 
 ## Quick start
 
@@ -83,6 +88,7 @@ Ephemera covers what modern astrology apps need, at a fraction of the size.
 ```sh
 npm install @astrologer/ephemera                    # built-in 1" planetary data
 npm install @astrologer/ephemera-de440              # optional 0.002" JPL DE440 tables
+npm install @astrologer/ephemera-de441              # optional DE441, 3000 BC - AD 3000
 ```
 
 ```js
@@ -156,6 +162,7 @@ Load one planetary file; everything else is optional.
 | `eph-01as.bin` | 160 KB | ~0.2″ | the same |
 | `eph-full.bin` | 323 KB | ~0.15″ | the same |
 | `de440/de440-YEAR.bin` (`@astrologer/ephemera-de440`) | ~488 KB per century | 0.03″ (0.002″ median) | pure-Chebyshev DE440, per century |
+| `de441/de441-YEAR.bin` (`@astrologer/ephemera-de441`) | ~2.8 MB per millennium | 0.09″ (0.005–0.023″ median) | DE441 outside 1550–2650: 3000 BC – AD 3000 on npm, 13,000 BC – AD 17,000 in the release |
 | `eph-chiron.bin`, `eph-asteroids.bin` | 26 KB, 254 KB | 0.02″ | Chiron; Ceres to Vesta and Chiron, 1600–2500 |
 | `eph-stars.bin` | 21 KB | 0.015″ | 411 named stars |
 | `eph-minor.bin`, `eph-minor-1000.bin` | 5.7 MB, 17 MB | 0.25″ | 180 popular minor planets; numbered 1–1000, 1900–2100 |
