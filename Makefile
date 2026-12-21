@@ -290,8 +290,14 @@ npm-de441:
 	   LICENSE $(BUILD)/npm-de441/
 	cp data/de441/de441-*.bin $(BUILD)/npm-de441/data/
 
-npm-de441-test: npm npm-de441
+npm-de441-test: npm npm-de440 npm-de441
 	node tests/test_npm_de441.mjs $(BUILD)/npm $(BUILD)/npm-de441
+	# The core and both table packages install together (peer dependencies).
+	rm -rf $(BUILD)/npm-peer441 && mkdir -p $(BUILD)/npm-peer441
+	cd $(BUILD)/npm-peer441 && npm init -y >/dev/null && \
+	    npm pack ../npm ../npm-de440 ../npm-de441 --silent >/dev/null && \
+	    npm install --no-audit --no-fund --silent ./astrologer-ephemera-*.tgz && \
+	    echo "All three npm packages install together."
 
 # The Python package pyephemera, staged in build/python with the C sources
 # it compiles (build a wheel with `pip wheel build/python`; release wheels

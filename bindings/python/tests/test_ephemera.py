@@ -125,5 +125,7 @@ def test_nan_input_does_not_crash():
 
 
 def test_version():
-    assert eph.native_version() == eph.__version__
+    # SemVer 1.1.0-rc.1 in the library is PEP 440 1.1.0rc1 in the package.
+    import re
+    assert re.sub(r"-(a|b|rc)\.(\d+)$", r"\1\2", eph.native_version()) == eph.__version__
     assert eph.__version__.startswith("1.")
