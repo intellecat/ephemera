@@ -143,8 +143,8 @@ int main(int argc, char** argv) {
             std::printf("cannot load %s\n", argv[i]);
             return 1;
         }
-    const double points[] = {2287185.5 - 36525.0 * 0.5, 2287185.5 - 36525.0,
-                             2688952.5 + 36525.0 * 0.5, 2688952.5 + 36525.0,
+    const double points[] = {2287185.5, 2287185.5 - 36525.0 * 0.5, 2287185.5 - 36525.0,
+                             2688952.5, 2688952.5 + 36525.0 * 0.5, 2688952.5 + 36525.0,
                              eph::J2000 - 5000.0 * 365.25};
     for (double p : points) {
         for (int body : {EPH_SUN, EPH_MOON, EPH_MERCURY, EPH_VENUS, EPH_MARS, EPH_JUPITER,
@@ -203,6 +203,40 @@ int main(int argc, char** argv) {
             check(saros == r.saros, "ancient eclipse saros", year_of(r.jd), saros);
             check(std::fabs(gamma - r.gamma) < 0.005, "ancient eclipse gamma", year_of(r.jd), gamma);
             ++ancient;
+        }
+    }
+
+    /* 8. Outside 1550-2650: heliocentric positions come from the DE441 tables
+     * (they came from the uncorrected series: Uranus 17 deg off, Pluto
+     * missing), and the series alone degrade gradually (the DE440
+     * corrections, extrapolated, put Uranus 10 deg off ten years out).
+     * References: DE441 in Vondrak's ecliptic of date (ERFA). */
+    if (argc > 2) {
+        struct Ref {
+            int body;
+            bool helio;
+            double jd, lon_deg, tol_arcsec;
+        };
+        const Ref refs[] = {
+            {EPH_URANUS, true, 1538310.425, 3.362488, 0.1},     /* 500 BC, DE441 table  */
+            {EPH_PLUTO, true, 1282489.325, 236.360862, 0.1},    /* 1200 BC, DE441 table */
+            {EPH_URANUS, false, 2268993.05, 327.446524, 30.0},  /* 1500, series only    */
+            {EPH_URANUS, false, 2707439.15, 82.741693, 30.0},   /* 2700, series only    */
+            {EPH_SATURN, false, 2232541.1, 276.504199, 30.0},   /* 1400, series only    */
+        };
+        for (const Ref& r : refs) {
+            double lon = NAN;
+            if (r.helio) {
+                double l, b, d;
+                if (eph_heliocentric_tt(r.body, r.jd, &l, &b, &d) == 0) lon = l;
+            } else {
+                eph_position p;
+                if (eph_position_tt(r.body, r.jd, &p) == 0) lon = p.longitude;
+            }
+            const double d = std::remainder(lon * 180.0 / eph::PI - r.lon_deg, 360.0) * 3600.0;
+            check(std::fabs(d) < r.tol_arcsec, r.helio ? "heliocentric from the tables (\")"
+                                                     : "series outside 1550-2650 (\")",
+                  year_of(r.jd), d);
         }
     }
 

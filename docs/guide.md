@@ -370,7 +370,10 @@ date, distance 0, no parallax; the apparent functions add nutation):
   apparent diameter and visual magnitude (Mallama & Hilton 2018 for the
   planets, Allen for the Moon to phase angle ~150°, the H-G system for the
   minor bodies); against DE440 with Skyfield's Mallama & Hilton
-  magnitudes: within 0.05" in angle and 0.002 mag for the planets.
+  magnitudes: within 0.05" in angle and 0.002 mag for the planets.  The
+  Moon's magnitude formula is fitted to phase angles below about 150°;
+  nearer new Moon it is an extrapolation (as in other software, which can
+  differ by several magnitudes there).
 * `eph_utc_to_jd` (leap seconds; exact TT from 1972), `eph_sidereal_time`
   (IAU 2006), `eph_equation_of_time`, `eph_midpoint` and
   `eph_split_longitude`.

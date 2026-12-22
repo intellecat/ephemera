@@ -51,7 +51,11 @@ their maximum grows to ~0.03" with the nutation model (below).  The 1″
 file is comparable to Swiss Ephemeris' Moshier mode in size and better
 for the Moon and the outer planets (Moshier, 1850–2140: Moon 3.2",
 Neptune 2.1", Pluto 2.5" max).  Outside 1550–2650 positions come from the
-series alone and degrade gradually (Pluto has no data there); the frame
+series alone and degrade gradually (Pluto has no data there): against
+DE441, the planets are within 4" at 1500, 16" at 2700 and 21" at AD 1000
+and AD 3000 (Uranus and Neptune 42" at AD 0; Jupiter, Saturn and Neptune
+2–6' at 3000 BC), the Moon within 15" at 1500 and 2' at AD 1000; load the
+DE441 tables there.  The frame
 there follows the long-term precession of Vondrák et al. (2011), checked
 against ERFA to < 0.001 mas from 13,000 BC to AD 17,000.
 
@@ -65,7 +69,10 @@ against ERFA to < 0.001 mas from 13,000 BC to AD 17,000.
   slowly varying amplitudes of each body's fundamental arguments
   (harmonics of a planet's mean longitude; 20 combinations of the Moon's
   Delaunay arguments).  The corrections leave 0.01–0.07" heliocentric and
-  0.16" for the Moon, and are clamped to 1550–2650.  The Moon's apparent
+  0.16" for the Moon.  Outside 1550–2650 the planets' corrections fade out
+  over a century (extrapolated, their harmonics would beat to degrees:
+  Uranus 10° ten years out, as in versions before 1.1); the Moon's keeps its
+  edge amplitudes.  The Moon's apparent
   place applies light-time (~0.7") and nutation but no annual aberration,
   matching the reference to ~0.001".
 * **Frame.**  The series are evaluated in their native IAU-1976 frame and
