@@ -4,9 +4,9 @@
 
 **NASA JPL DE441** tables for **3000 BC – AD 3000** for [`@astrologer/ephemera`](https://www.npmjs.com/package/@astrologer/ephemera) 1.1.0-rc.4 or later: the Sun, Moon, planets and Pluto for dates outside the 1550–2650 range of [`@astrologer/ephemera-de440`](https://www.npmjs.com/package/@astrologer/ephemera-de440). MIT licensed, zero dependencies.
 
-- **Accurate:** within 0.002″ of DE441 (median 0.0002″), speeds within 0.01″/day: the precision of the DE440 tables. Checked through the library against DE441 itself on 12,000 random dates (speeds on 120,000).
-- **Six files, 17.7 MB:** one per millennium, 3.5 MB each (`-3000`, `-2000`, `-1000`, `0`), plus 1000–1550 (1.9 MB) and 2650–3000 (1.2 MB). Load only the ones you need.
-- **Fast:** Chebyshev polynomials, like the DE440 tables; the Moon is stored in its orbital plane and Mercury relative to a Kepler ellipse, which is what keeps the files this small.
+- **Accurate:** within 0.002″ of DE441, as the DE440 tables are of DE440.
+- **Six files, 17.7 MB:** 3.6 MB per millennium (`-3000`, `-2000`, `-1000`, `0`), plus 1000–1550 (2.0 MB) and 2650–3000 (1.2 MB). Load only the ones you need.
+- **Fast:** Chebyshev polynomials, like the DE440 tables.
 
 ## Install
 

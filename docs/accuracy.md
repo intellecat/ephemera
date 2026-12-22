@@ -8,7 +8,8 @@ Every figure here comes from a test or tool in this repository; see also the per
 
 | What | Checked against | Agreement |
 |---|---|---|
-| Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.03″ (DE440 tables), 0.15″ (full series), 0.6″ (83 KB file) |
+| Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.002″ (DE440 tables, geometric), 0.03″ (apparent); 0.15″ (full series), 0.6″ (83 KB file) |
+| Planets, Sun, Moon (13,000 BC – AD 17,000) | JPL DE441 | 0.002″ (DE441 tables, geometric), speeds 0.01″/day |
 | Houses (14 systems) and angles | independent geometric implementation with ERFA | 0.011″ |
 | Ayanamsas | IAU 2006 precession (ERFA); *Indian Astronomical Ephemeris* (Lahiri) | exact; 0.05″ |
 | Lunar nodes, Lilith | ELP2000-82B mean elements; DE440 osculating orbit | 0.12″ / 0.54″ (mean); 0.15″ / 1.9″ (true, DE440 tables) |
@@ -94,6 +95,51 @@ against ERFA to < 0.001 mas from 13,000 BC to AD 17,000.
   cancel to first order for a body moving with the Earth).
   `eph_tdb_minus_tt()` is provided for callers that want the TDB timescale
   used by the dynamical theories.
+
+### The DE440 and DE441 tables themselves
+
+How faithfully the tables reproduce the kernel, apart from the apparent-place
+model: geometric positions through the library against the kernel in the
+same frame.  The DE440 tables are within 0.0017″ of DE440 (median
+0.00024″, 6,000 dates over 1550–2650).  The DE441 tables are within
+0.0017″ of DE441 (median 0.0002″, 12,000 dates over 13,000 BC – AD 17,000),
+speeds within 0.0085″/day (120,000 dates, against DE441's own velocities),
+the Moon's distance within 9 m.  In 1450–1550 and 2650–2750 the frame
+blends Vondrák's precession into IAU 2006 and differs from either by up to
+0.009″, the amount the two models differ by there.  Details and the commands
+in [data files](data.md).
+
+In the apparent-position table above, a planet behind the solar disc can
+be off by a few arcseconds: the light deflection there is faded to zero on
+purpose (see below).
+
+## Compared with Swiss Ephemeris
+
+Ephemera 1.1 against Swiss Ephemeris 2.10.04 with its full `.se1` files,
+December 2026: 1,500 random dates over 13,000 BC – AD 17,000 at random
+places, about 60 quantities (positions, houses, sidereal time, ayanamsas,
+stars, eclipses, crossings, rise and set), with Swiss Ephemeris given our
+ΔT so that UT results compare like for like.  Where the two disagreed, an
+independent reference decided: JPL DE441 (via Skyfield), ERFA's long-term
+precession with the CIO locator integrated along its pole, and NASA's Five
+Millennium Canon.  Swiss Ephemeris was a test oracle only: none of its code
+or data is in Ephemera.  Elsewhere the two agree within the differences of
+frame and ΔT model.
+
+| | Ephemera | Swiss Ephemeris | Reference |
+|---|---|---|---|
+| Data for 13,000 BC – AD 17,000 at 0.002″ | 112 MB (107 MB DE441 + 5.5 MB DE440) | 118 MB | |
+| Long-term precession | Vondrák et al. 2011: within 0.001 mas | 6″ off at 2000 BC, 36″ at 11,000 BC | ERFA |
+| Sidereal time | 0.38″ at AD 0, 10.5″ at 3000 BC, 0.06″ at AD 3000 | 323″, 2,404″, 133″ | ERFA, CIO locator integrated |
+| Eclipses | all 1,225 solar and 496 lunar of 2000 BC – AD 2800 found, saros exact | misses central eclipses at AD 12,339, 13,506 and 14,814 | NASA canon |
+| True node, 3000 BC – AD 1000 | 0.11″ max, 0.02″ median | 71″ max, 5.4″ median | DE441 osculating orbit |
+| Osculating Lilith, 3000 BC – AD 1000 | 1.2″ max, 0.19″ median | 0.8″ max, 0.13″ median | DE441 osculating orbit |
+| Osculating Lilith, 1900–2100 | 1.8″ max, 0.015″ median | 0.6″ max, 0.11″ median | DE441 osculating orbit |
+
+Far from 2000 both libraries are much finer than what limits accuracy
+there: ΔT, uncertain by minutes before about 500 BC and by hours at
+10,000 BC.  Ephemera follows the current standards for it (Stephenson,
+Morrison & Hohenkerk, 2021 update) and for the frame (Vondrák et al. 2011).
 
 ## Performance
 
