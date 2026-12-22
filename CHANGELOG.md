@@ -2,6 +2,44 @@
 
 All notable changes to Ephemera are documented here.
 
+## 1.1.0-rc.4
+
+### Changed
+
+- **The DE441 tables are now as precise as the DE440 tables**: within
+  0.002″ of DE441 (median 0.0002″) and 0.01″/day in speed, instead of
+  0.1″.  To keep them small they are a new table format, 5, which stores
+  the Moon in its rotating mean orbital plane and Mercury relative to a
+  fitted Kepler ellipse.  The 30 files for 13,000 BC – AD 17,000 take
+  107 MB (Swiss Ephemeris: 118 MB at the same precision); the npm package
+  `@astrologer/ephemera-de441` holds 17.7 MB (was 13.9 MB).  Format 5 is read
+  from this release on: `loadDe441` refuses an older core, and the package's
+  peer range is `^1.1.0-rc.4`.  The DE440 tables are unchanged.
+- STABILITY.md: a 1.x library reads every data file published up to its
+  own release (files published later may need a later 1.x).
+
+### Fixed
+
+- **Nutation drifted far from 2000**: IAU 2000B's Delaunay arguments are
+  linear in time, which put the nutation 1.4″ off at 3000 BC and 7.8″ at
+  12,000 BC (against IAU 2000A).  The arguments now carry their full
+  polynomials (IERS Conventions 2003): within 0.01″ of IAU 2000A over
+  13,000 BC – AD 17,000, unchanged near 2000 (below 0.0001″).  Apparent
+  positions, the true node, osculating Lilith and sidereal time far from
+  2000 improve with it: the true node over 3000 BC – AD 1000 is within
+  0.11″ of DE441 (was 1.4″), osculating Lilith within 1.2″ (median 0.19″;
+  was 55″ with the 0.1″ tables).
+- `tools/pack_ephemeris.py`: the speed check now bounds the jump of the
+  derivative where segments meet.  A high-degree fit could match every
+  sample and still swing at a segment's ends (the Moon's speed was up to
+  0.018″/day off in format 4 at 0.002″).
+
+### Notes
+
+- One of NASA's 496 lunar eclipses over 2000 BC – AD 2800 is penumbral here
+  and partial in NASA's canon: 15 May 519 BC, where the Moon grazes the
+  umbra (umbral magnitude −0.0002 against NASA's +0.0004).
+
 ## 1.1.0-rc.3
 
 ### Fixed
