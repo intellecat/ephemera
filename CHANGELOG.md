@@ -2,9 +2,29 @@
 
 All notable changes to Ephemera are documented here.
 
-## 1.1.0-rc.4
+## 1.1.0
 
-### Changed
+Dates far from 2000.  Since 1.0.2 (details under the release candidates
+below):
+
+- **DE441 tables** for 13,000 BC – AD 17,000 at the precision of the DE440
+  tables (0.002″): 107 MB in 30 files attached to the GitHub release, and
+  3000 BC – AD 3000 on npm as `@astrologer/ephemera-de441` (17.7 MB).  With
+  the DE440 tables, the whole span takes 112 MB (Swiss Ephemeris: 118 MB).
+- **Long-term precession** (Vondrák et al. 2011) outside 1550–2650, **ΔT**
+  from Stephenson, Morrison & Hohenkerk before 1620, sidereal time at TT,
+  and nutation that holds far from 2000.
+- **Eclipses** found over DE441's whole span, with NASA's saros numbers.
+- **Uranian points** from James Neely's elements (Kronos was 36′ off).
+- **Fixes:** the series no longer extrapolate their corrections outside
+  1550–2650 (Uranus was 10° off ten years out); heliocentric positions use
+  the tables; BC dates in Swift and Kotlin; Python `datetime` before 1582.
+
+Inside 1550–2650 geometric positions are unchanged; apparent ones move
+towards IAU 2000A nutation, by up to 0.0001″ near 2000 and 0.03″ at 2650.
+The DE441 tables need this release (`loadDe441` refuses an older core).
+
+### Changes since 1.1.0-rc.3
 
 - **The DE441 tables are now as precise as the DE440 tables**: within
   0.002″ of DE441 (median 0.0002″) and 0.01″/day in speed, instead of
@@ -14,17 +34,19 @@ All notable changes to Ephemera are documented here.
   107 MB (Swiss Ephemeris: 118 MB at the same precision); the npm package
   `@astrologer/ephemera-de441` holds 17.7 MB (was 13.9 MB).  Format 5 is read
   from this release on: `loadDe441` refuses an older core, and the package's
-  peer range is `^1.1.0-rc.4`.  The DE440 tables are unchanged.
+  peer range is `^1.1.0`.  The DE440 tables are unchanged.
 - STABILITY.md: a 1.x library reads every data file published up to its
   own release (files published later may need a later 1.x).
+- `@astrologer/ephemera-de440`'s peer range is `^0.6.0 || ^1.0.0` again.
 
-### Fixed
+### Fixed (since rc.3)
 
 - **Nutation drifted far from 2000**: IAU 2000B's Delaunay arguments are
   linear in time, which put the nutation 1.4″ off at 3000 BC and 7.8″ at
   12,000 BC (against IAU 2000A).  The arguments now carry their full
   polynomials (IERS Conventions 2003): within 0.01″ of IAU 2000A over
-  13,000 BC – AD 17,000, unchanged near 2000 (below 0.0001″).  Apparent
+  13,000 BC – AD 17,000; the change is below 0.0001″ near 2000, 0.014″ at
+  1550 and 0.03″ at 2650.  Apparent
   positions, the true node, osculating Lilith and sidereal time far from
   2000 improve with it: the true node over 3000 BC – AD 1000 is within
   0.11″ of DE441 (was 1.4″), osculating Lilith within 1.2″ (median 0.19″;
@@ -34,7 +56,7 @@ All notable changes to Ephemera are documented here.
   sample and still swing at a segment's ends (the Moon's speed was up to
   0.018″/day off in format 4 at 0.002″).
 
-### Notes
+### Notes (since rc.3)
 
 - One of NASA's 496 lunar eclipses over 2000 BC – AD 2800 is penumbral here
   and partial in NASA's canon: 15 May 519 BC, where the Moon grazes the

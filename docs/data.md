@@ -47,14 +47,14 @@ Regenerate with `python3 tools/pack_ephemeris.py` (needs numpy + skyfield
 accuracy, `--chunk` the years per file).
 
 **DE441 tables.**  JPL DE441 outside 1550–2650 at the precision of the
-DE440 tables, one file per millennium (3.5–3.9 MB), named after the
+DE440 tables, one file per millennium (3.6–4.0 MB), named after the
 astronomical start year with `m` for minus: `de441-m3000.bin` covers
 3001 BC – 2001 BC, `de441-1000.bin` 1000–1550, `de441-2650.bin` 2650–3000.
 `data/de441/` holds 3000 BC – AD 3000 (six files, 17.7 MB, also on npm as
 `@astrologer/ephemera-de441`); the 30 files for 13,000 BC – AD 17,000
 (107 MB) are attached to the GitHub release.  They are table format 5,
 which stores two bodies differently (below) and is read from library
-1.1.0-rc.4 on.
+1.1 on.
 
 Measured through the library against DE441 itself (positions on 12,000
 random dates, speeds against DE441's velocities on 120,000): every body
