@@ -138,14 +138,13 @@ eph_position_apparent_ut(EPH_MOON, jd, &moon);         /* radians, AU, per day *
 
 ## Features
 
-| Positions | Astrology | Astronomy | Time |
-|---|---|---|---|
-| ✅ Sun, Moon, planets, Pluto | ✅ 22 house systems | ✅ Solar eclipses (global, local, path width, horizon) | ✅ UTC with leap seconds, ΔT |
-| ✅ Geocentric, topocentric, heliocentric | ✅ Vertex, co-ascendants, polar ascendant | ✅ Lunar eclipses with saros & member | ✅ Sidereal time (IAU 2006) |
-| ✅ Ceres, Pallas, Juno, Vesta, Chiron | ✅ 42 ayanamsas and custom ones | ✅ Rise, set, transit & refraction | ✅ Equation of time |
-| ✅ 1,083 more asteroids, centaurs, TNOs | ✅ Mean and true node, Lilith | ✅ Azimuth & altitude (bodies & stars) | ✅ Nutation, mean & true obliquity |
-| ✅ Speeds, retrograde motion | ✅ Uranian points (Hamburg School) | ✅ Phase, elongation, magnitude, 411 stars | ✅ Ecliptic ↔ equatorial (+ speeds) |
-| ✅ Apparent places (light-time, aberration) | ✅ Returns, ingresses, stations, sidereal returns | ✅ Planetary orbits, nodes & apsides | ✅ Midpoints, sign/degree split |
+| | |
+|---|---|
+| **Positions** | Sun, Moon, planets and Pluto: geocentric, topocentric or heliocentric, apparent places, speeds and retrogrades. Ceres, Pallas, Juno, Vesta, Chiron and 1,083 more asteroids, centaurs and TNOs |
+| **Astrology** | 22 house systems, the Vertex and co-ascendants, 42 ayanamsas and custom ones, nodes and Lilith, Uranian points, returns, ingresses and stations, midpoints |
+| **Eclipses** | Solar (global, local, path width, horizon) and lunar, with saros numbers |
+| **Sky** | Rise, set and transit with refraction, azimuth and altitude, phase, elongation and magnitude, 411 named stars, planetary orbits, nodes and apsides |
+| **Time and frames** | UTC with leap seconds, ΔT, sidereal time, equation of time, nutation and obliquity, ecliptic ↔ equatorial |
 
 All features are covered in the [guide](docs/guide.md).
 
