@@ -34,7 +34,7 @@ or mismatched file is rejected rather than giving wrong positions.
 **DE440 tables.**  `data/de440/` holds one file per century (1550–1600,
 1600–1700, …, 2600–2650; 5.3 MB in all, also published on npm as
 `@astrologer/ephemera-de440`): load the ones you need, side by side.
-Each stores **pure Chebyshev polynomials** fitted directly to JPL DE440 in
+Each (table format 4) stores **pure Chebyshev polynomials** fitted directly to JPL DE440 in
 fixed-length segments with one absolute quantization step per body and a fixed
 bit width per coefficient — zero VSOP87D or ELP2000-82B terms are evaluated when
 a DE440 table covers the requested date, making DE440 evaluation 6–10× faster
@@ -46,27 +46,53 @@ Regenerate with `python3 tools/pack_ephemeris.py` (needs numpy + skyfield
 + pyerfa, the DE440 kernel, and `make && make tools`; `--target` sets the
 accuracy, `--chunk` the years per file).
 
-**DE441 tables.**  The same format for JPL DE441 outside 1550–2650, one
-file per millennium at 0.1″ (speeds to 0.5″/day), named after the
+**DE441 tables.**  JPL DE441 outside 1550–2650 at the precision of the
+DE440 tables, one file per millennium (3.5–3.9 MB), named after the
 astronomical start year with `m` for minus: `de441-m3000.bin` covers
 3001 BC – 2001 BC, `de441-1000.bin` 1000–1550, `de441-2650.bin` 2650–3000.
-`data/de441/` holds 3000 BC – AD 3000 (six files, 13.9 MB, also on npm as
+`data/de441/` holds 3000 BC – AD 3000 (six files, 17.7 MB, also on npm as
 `@astrologer/ephemera-de441`); the 30 files for 13,000 BC – AD 17,000
-(83 MB) are attached to the GitHub release.  Measured against DE441 rotated
-with ERFA's long-term precession on 6,000 random dates, the error is at
-most 0.09″ (median 0.005–0.023″ by body); speeds are within 0.03″/day for
-the planets, 0.2″/day for Mercury and 1.5″/day for the Moon.  They need
-library 1.1 or later, whose long-term precession they rely on: an older
-one loads them but drifts by arcseconds at ancient dates.  Where they meet
-DE440 the Moon steps by 0.34″ at 1550 (the two ephemerides differ by that
-much there) and every other body by less than 0.07″.  Regenerate with
+(107 MB) are attached to the GitHub release.  They are table format 5,
+which stores two bodies differently (below) and is read from library
+1.1.0-rc.4 on.
 
-    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 \
-        --start -13000 --end 1550 --chunk 1000 --target 0.1 --speed-target 0.5 --jobs 12 --out build/de441
-    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 \
-        --start 2650 --end 17000 --chunk 1000 --target 0.1 --speed-target 0.5 --jobs 12 --out build/de441
+Measured through the library against DE441 itself (positions on 12,000
+random dates, speeds against DE441's velocities on 120,000): every body
+within 0.0017″ and 0.0085″/day, the Moon's distance within 9 m and its
+rate within 90 m/day.  The reference frame is ERFA's Vondrák precession;
+in the century where ours blends it into IAU 2006 (1450–1550 and
+2650–2750) the two models differ by up to 0.009″, and so do we from
+either.  Where the tables meet DE440 the Moon steps by 0.34″ at 1550 (the
+two ephemerides differ by that much there) and every other body by less
+than 0.07″.  Regenerate with
 
-(about 2 hours on 12 cores; more jobs than physical cores is slower).
+    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 --format 5 \
+        --start -13000 --end 1550 --chunk 1000 --speed-target 0.02 --jobs 7 --out build/de441
+    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 --format 5 \
+        --start 2650 --end 17000 --chunk 1000 --speed-target 0.02 --jobs 5 --out build/de441
+
+(1 h 40 min on 12 cores; each job needs up to 5 GB).  `--speed-target 0.02`
+bounds the jump of the derivative where segments meet, and so holds the
+speeds to 0.01″/day.
+
+**Table format 5.**  A table record (256 bytes instead of 160) adds a
+representation per body and 12 parameters:
+
+- *Cartesian* (most bodies), as format 4.
+- *The Moon in its rotating mean orbital plane.*  The plane's node moves
+  linearly and its inclination is fixed, both fitted to the millennium;
+  the channels are the argument of latitude minus a linear mean one, the
+  latitude above the plane (each to 0.002″), and the distance (to 50 m).
+  The Moon's three Cartesian coordinates each swing by its whole orbit;
+  these channels vary by a few degrees, so they take fewer bits (the
+  Moon is 2.4 MB per millennium instead of 3.4 MB).
+- *A Kepler ellipse plus a Cartesian residual* (Mercury): mean elements
+  with linearly moving perihelion and node, fitted to the millennium; the
+  residual is 0.00004 AU instead of 0.47 AU (0.58 MB instead of 1.2 MB).
+
+The rest is format 4: Chebyshev segments, quantized coefficients with a
+bit width per coefficient.  A file per millennium of DE441 is 3.6 MB in
+format 5 and 5.5 MB in format 4, at the same precision.
 The format is our own, built from public-domain JPL data, so no
 third-party license applies.
 

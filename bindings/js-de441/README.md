@@ -2,11 +2,11 @@
 
 # @astrologer/ephemera-de441
 
-**NASA JPL DE441** tables for **3000 BC – AD 3000** for [`@astrologer/ephemera`](https://www.npmjs.com/package/@astrologer/ephemera) 1.1 or later: the Sun, Moon, planets and Pluto for dates outside the 1550–2650 range of [`@astrologer/ephemera-de440`](https://www.npmjs.com/package/@astrologer/ephemera-de440). MIT licensed, zero dependencies.
+**NASA JPL DE441** tables for **3000 BC – AD 3000** for [`@astrologer/ephemera`](https://www.npmjs.com/package/@astrologer/ephemera) 1.1.0-rc.4 or later: the Sun, Moon, planets and Pluto for dates outside the 1550–2650 range of [`@astrologer/ephemera-de440`](https://www.npmjs.com/package/@astrologer/ephemera-de440). MIT licensed, zero dependencies.
 
-- **Accurate:** within 0.09″ of DE441 everywhere (median 0.005–0.023″ by body), checked on 6,000 random dates against DE441 rotated to the ecliptic of date with ERFA's long-term precession.
-- **Six files, 13.9 MB:** one per millennium, 2.8 MB each (`-3000`, `-2000`, `-1000`, `0`), plus 1000–1550 (1.6 MB) and 2650–3000 (1.0 MB). Load only the ones you need.
-- **Fast:** pure Chebyshev polynomials, like the DE440 tables.
+- **Accurate:** within 0.002″ of DE441 (median 0.0002″), speeds within 0.01″/day: the precision of the DE440 tables. Checked through the library against DE441 itself on 12,000 random dates (speeds on 120,000).
+- **Six files, 17.7 MB:** one per millennium, 3.5 MB each (`-3000`, `-2000`, `-1000`, `0`), plus 1000–1550 (1.9 MB) and 2650–3000 (1.2 MB). Load only the ones you need.
+- **Fast:** Chebyshev polynomials, like the DE440 tables; the Moon is stored in its orbital plane and Mercury relative to a Kepler ellipse, which is what keeps the files this small.
 
 ## Install
 
@@ -66,7 +66,7 @@ DE440's away from the present). Every other body steps by less than 0.07″.
 
 ## Full span: 13,000 BC – AD 17,000
 
-The same tables for DE441's whole span (30 files, 83 MB) are attached to the
+The same tables for DE441's whole span (30 files, 107 MB) are attached to the
 [GitHub release](https://github.com/intellecat/ephemera/releases). Load any
 of them with `eph.loadData(bytes)`, in any binding. They are named after
 their start year: `de441-m13000.bin` starts in 13,001 BC, `de441-16000.bin`
@@ -83,8 +83,8 @@ readDe441(start): Promise<Uint8Array>
 readDe441Sync(start): Uint8Array
 ```
 
-`loadDe441` throws for a core older than 1.1: it would load the tables but
-rotate them with the IAU 2006 precession, which drifts by 12″ at 3000 BC.
+`loadDe441` throws for a core older than 1.1.0-rc.4, which cannot read these
+tables (table format 5).
 
 ## Licence
 

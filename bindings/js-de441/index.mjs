@@ -1,6 +1,6 @@
 // @astrologer/ephemera-de441 -- JPL DE441 millennium tables for 3000 BC -
-// AD 3000 outside DE440's 1550-2650 (~0.1" accuracy), for
-// @astrologer/ephemera >= 1.1 (whose long-term precession they need).
+// AD 3000 outside DE440's 1550-2650 (0.002" accuracy), for
+// @astrologer/ephemera >= 1.1.0-rc.4 (format 5 tables, long-term precession).
 //
 // Years are astronomical: 0 is 1 BC, -500 is 501 BC.
 //
@@ -36,13 +36,21 @@ function assetUrl(start) {
   return ASSETS[start]();
 }
 
-/* The tables need the long-term precession of @astrologer/ephemera 1.1: an
- * older core loads them but drifts by arcseconds at ancient dates. */
+/* The tables are table format 5 (the Moon in its orbital plane, Mercury
+ * minus a Kepler ellipse), read from @astrologer/ephemera 1.1.0-rc.4 on, and
+ * they need its long-term precession. */
 function checkCore(eph) {
   const v = typeof eph.version === 'function' ? eph.version() : '';
-  const m = /^(\d+)\.(\d+)/.exec(v);
-  if (!m || Number(m[1]) < 1 || (Number(m[1]) === 1 && Number(m[2]) < 1))
-    throw new Error(`@astrologer/ephemera-de441 needs @astrologer/ephemera >= 1.1 (this core is ${v || 'unknown'})`);
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?/.exec(v);
+  const key = m ? [Number(m[1]), Number(m[2]), Number(m[3]),
+                   m[4] === undefined ? Infinity : Number(m[4])] : null;
+  const min = [1, 1, 0, 4];
+  let ok = !!key && !/-(?!rc\.)/.test(v);
+  for (let i = 0; ok && i < 4; ++i) {
+    if (key[i] !== min[i]) { ok = key[i] > min[i]; break; }
+  }
+  if (!ok)
+    throw new Error(`@astrologer/ephemera-de441 needs @astrologer/ephemera >= 1.1.0-rc.4 (this core is ${v || 'unknown'})`);
 }
 
 export async function readDe441(start) {

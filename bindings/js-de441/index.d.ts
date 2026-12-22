@@ -26,13 +26,13 @@ export declare function readDe441(start: De441Start): Promise<Uint8Array>;
 /** Synchronously read one DE441 file (Node >= 20.16 / 22.3 or Deno). */
 export declare function readDe441Sync(start: De441Start): Uint8Array;
 
-/** Load DE441 tables into an Ephemera instance (needs @astrologer/ephemera >= 1.1). */
+/** Load DE441 tables into an Ephemera instance (needs @astrologer/ephemera >= 1.1.0-rc.4). */
 export declare function loadDe441(
   eph: EphemerisLoader,
   options?: De441LoadOptions,
 ): Promise<De441Start[]>;
 
-/** Synchronously load DE441 tables (Node/Deno; needs @astrologer/ephemera >= 1.1). */
+/** Synchronously load DE441 tables (Node/Deno; needs @astrologer/ephemera >= 1.1.0-rc.4). */
 export declare function loadDe441Sync(
   eph: EphemerisLoader,
   options?: De441LoadOptions,

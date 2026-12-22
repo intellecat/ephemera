@@ -75,6 +75,95 @@ BODIES = [
 LENGTHS = [2.0 ** k for k in range(2, 12)]
 MAX_COEF = 32
 
+# Format 5 representations (src/compressed.cpp): 0 Cartesian (as format 4),
+# 1 the Moon in its rotating mean orbital plane, 2 a Kepler ellipse plus a
+# Cartesian residual (Mercury).
+REP_CARTESIAN, REP_MOON_PLANE, REP_KEPLER = 0, 1, 2
+MOON_R_METRES = 50.0    # distance tolerance; its rate sets osculating Lilith
+AU_METRES = 1.495978707e11
+GM_SUN_MERCURY = 2.9591220828559115e-4 * (1.0 + 1.0 / 6023657.33)  # AU^3/day^2
+
+
+def unwrap(a):
+    """np.unwrap without its drift: np.unwrap sums the 2 pi corrections, and
+    over a millennium of lunar orbits the rounding grows into a drift that
+    is linear in time (0.003" for the Moon).  Each angle here is a single
+    sum of a and an integer number of turns."""
+    turns = np.round((np.unwrap(a) - a) / (2.0 * np.pi))
+    return a + turns * (2.0 * np.pi)
+
+
+def moon_plane(R, jds, k):
+    """The Moon (n x 3, AU, ecliptic of date) in its rotating mean orbital
+    plane: channels du (argument of latitude minus a linear mean one), beta
+    (latitude above the plane) and r * k, and the plane's parameters
+    (t_ref, node, node rate, inclination, u0, mean rate; radians, days)."""
+    tref = 0.5 * (jds[0] + jds[-1])
+    t = jds - tref
+    h = np.cross(R[:-1], np.diff(R, axis=0))
+    node = unwrap(np.arctan2(h[:, 0], -h[:, 1]))
+    inc = np.arccos(h[:, 2] / np.linalg.norm(h, axis=1))
+    om_rate, om0 = np.polyfit(t[:-1], node, 1)
+    i_mean = float(inc.mean())
+    om = om0 + om_rate * t
+    c, s = np.cos(om), np.sin(om)
+    x1 = c * R[:, 0] + s * R[:, 1]
+    y1 = -s * R[:, 0] + c * R[:, 1]
+    ci, si = np.cos(i_mean), np.sin(i_mean)
+    y2 = ci * y1 + si * R[:, 2]
+    z2 = -si * y1 + ci * R[:, 2]
+    r = np.linalg.norm(R, axis=1)
+    u = unwrap(np.arctan2(y2, x1))
+    u_rate, u0 = np.polyfit(t, u, 1)
+    du = u - (u0 + u_rate * t)
+    chans = np.stack([du, np.arcsin(z2 / r), r * k], axis=1)
+    return chans, [tref, om0, om_rate, i_mean, u0, u_rate, k]
+
+
+def kepler_position(p, jds):
+    """Kepler ellipse with linearly moving perihelion and node:
+    p = (t_ref, L0, n, varpi0, varpi_rate, e, i, node0, node_rate, a);
+    angles radians, rates per day, a AU.  Mirrors src/compressed.cpp."""
+    tref, L0, n, w0, wd, e, inc, om0, omd, a = p
+    t = np.asarray(jds) - tref
+    M = L0 + n * t - (w0 + wd * t)
+    E = M.copy()
+    for _ in range(30):
+        dE = (E - e * np.sin(E) - M) / (1.0 - e * np.cos(E))
+        E -= dE
+        if np.max(np.abs(dE)) < 1e-15:
+            break
+    xo, yo = a * (np.cos(E) - e), a * np.sqrt(1.0 - e * e) * np.sin(E)
+    om = om0 + omd * t
+    w = (w0 + wd * t) - om
+    cw, sw, co, so = np.cos(w), np.sin(w), np.cos(om), np.sin(om)
+    ci, si = np.cos(inc), np.sin(inc)
+    x1, y1 = cw * xo - sw * yo, sw * xo + cw * yo
+    return np.stack([co * x1 - so * ci * y1, so * x1 + co * ci * y1, si * y1], axis=1)
+
+
+def kepler_fit(R, jds):
+    """Mean elements (as kepler_position) fitted to heliocentric R."""
+    from scipy.optimize import least_squares
+    tref = 0.5 * (jds[0] + jds[-1])
+    t = jds - tref
+    lon = np.unwrap(np.arctan2(R[:, 1], R[:, 0]))
+    n0, L00 = np.polyfit(t, lon, 1)
+    a0 = float(np.mean(np.linalg.norm(R, axis=1)))
+    h = np.cross(R[len(R) // 2], R[len(R) // 2 + 1])
+    i0 = float(np.arccos(h[2] / np.linalg.norm(h)))
+    om0 = float(np.arctan2(h[0], -h[1]))
+    rr = np.linalg.norm(R, axis=1)
+    k = int(np.argmin(rr[: int(2 * np.pi / abs(n0) / (jds[1] - jds[0])) + 2]))
+    w0 = float(np.arctan2(R[k, 1], R[k, 0]))
+    e0 = float((rr.max() - rr.min()) / (rr.max() + rr.min()))
+    p0 = [tref, L00, n0, w0, 0.0, e0, i0, om0, 0.0, a0]
+    step = max(1, int(round(10.0 / (jds[1] - jds[0]))))
+    def f(q):
+        return (kepler_position([tref] + list(q), jds[::step]) - R[::step]).ravel()
+    best = least_squares(f, p0[1:], x_scale="jac", max_nfev=5000)
+    return [tref] + list(best.x)
+
 
 def build_helper(tmp):
     exe = os.path.join(tmp, "residual")
@@ -109,7 +198,10 @@ def fit(R, t0, dt, lo, hi, quantum_au, speed_au):
     covering lo..hi (on the sample grid), or None.  The segments start at
     lo, or end at the last sample if that is too close.  The position error
     must stay within quantum_au and the rounding error of the derivative
-    (velocities come from it; it grows as N^2) within speed_au per day."""
+    (velocities come from it; it grows as N^2) within speed_au per day.  So
+    must the jump of the derivative where segments meet: a high-degree fit
+    can match every sample and still swing at a segment's ends, and two
+    independent swings show as a jump."""
     best = None
     for L in LENGTHS:
         m = int(round(L / dt))
@@ -143,6 +235,13 @@ def fit(R, t0, dt, lo, hi, quantum_au, speed_au):
                                       axis=-1).max() * 2.0 / L
                 if err > quantum_au or derr > speed_au:
                     continue
+                if nseg > 1:
+                    Qq = Q * q
+                    jump = np.linalg.norm(np.einsum("j,jsc->sc", D[-1], Qq[:, :-1])
+                                          - np.einsum("j,jsc->sc", D[0], Qq[:, 1:]),
+                                          axis=-1).max() * 2.0 / L
+                    if jump > speed_au:
+                        continue
                 bits = widths(Q)
                 nbytes = nseg * bits.sum() / 8.0
                 if best is None or nbytes < best[0]:
@@ -200,6 +299,11 @@ def pack_range(args, year0, year1, exe, base_file, base_sections):
     jd1 = float(ts.tt(year1, 1, 1).tt)
     records, blobs, log = [], [], []
     for body, key, center, dmin, dt, thr in BODIES:
+        if args.format == 5 and body == 10:
+            # Degree 31 over 32 days: at 6-hour samples the fit swings
+            # between the last two samples of a segment (0.004"); 3-hour
+            # samples hold the edges.
+            dt = 0.125
         # Segments cover jd0 - 0.5 .. jd1 + 0.5; sample as far as the
         # longest segment could reach, within the kernel.
         lo, hi = jd0 - 0.5, jd1 + 0.5
@@ -209,31 +313,45 @@ def pack_range(args, year0, year1, exe, base_file, base_sections):
         R = residual(exe, body, base_file if thr is not None else None,
                      jds, reference(eph, ts, key, center, jds))
         quantum = args.target * ARCSEC * dmin
-        nbytes, L, N, q, Q, err, start = fit(R, t0, dt, lo, hi, quantum,
-                                             args.speed_target * ARCSEC * dmin)
+        speed = args.speed_target * ARCSEC * dmin
+        rep, params, scale = REP_CARTESIAN, [], dmin
+        if args.format == 5 and body == 10:
+            quantum, speed = args.target * ARCSEC, args.speed_target * ARCSEC
+            k = quantum / (MOON_R_METRES / AU_METRES)
+            R, params = moon_plane(R, jds, k)
+            rep, scale = REP_MOON_PLANE, 1.0
+        elif args.format == 5 and body == 0:
+            params = kepler_fit(R, jds)
+            R = R - kepler_position(params, jds)
+            rep = REP_KEPLER
+        nbytes, L, N, q, Q, err, start = fit(R, t0, dt, lo, hi, quantum, speed)
         bits = widths(Q)
         records.append((body, thr, Q.shape[1], N + 1, start, L, q,
-                        int(bits.sum()), bits))
+                        int(bits.sum()), bits, rep, params))
         blobs.append(pack_bits(Q, bits))
-        log.append("  %d body %2d: L=%5gd N=%2d %5d segs %7.1f KB  max %.4f\""
-                   % (year0, body, L, N, Q.shape[1], len(blobs[-1]) / 1e3,
-                      err / dmin / ARCSEC))
+        log.append("  %d body %2d: rep %d L=%5gd N=%2d %5d segs %7.1f KB  max %.4f\""
+                   % (year0, body, rep, L, N, Q.shape[1], len(blobs[-1]) / 1e3,
+                      err / scale / ARCSEC))
 
     base_crc = 0
     for t, _, payload in base_sections:
         if t in (1, 2):  # base VSOP and ELP sections, in file order
             base_crc = zlib.crc32(payload, base_crc)
-    header = b"EPHP" + struct.pack("<IIddII", 4, len(records), jd0, jd1,
+    header = b"EPHP" + struct.pack("<IIddII", args.format, len(records), jd0, jd1,
                                    base_crc, 0)
-    offset = len(header) + 160 * len(records)
+    record_size = 256 if args.format == 5 else 160
+    offset = len(header) + record_size * len(records)
     index = b""
-    for (body, thr, nseg, ncoef, start, L, q, segbits, bits), blob in zip(
+    for (body, thr, nseg, ncoef, start, L, q, segbits, bits, rep, params), blob in zip(
             records, blobs):
         b = np.zeros((3, MAX_COEF), np.uint8)
         b[:, :ncoef] = bits
-        index += struct.pack("<IIIIddddQII", body, thr is not None, nseg,
+        flags = int(thr is not None) | (rep << 8)
+        index += struct.pack("<IIIIddddQII", body, flags, nseg,
                              ncoef, thr or 0.0, start, L, q, offset, segbits, 0)
         index += b.tobytes()
+        if args.format == 5:  # 12 representation parameters
+            index += struct.pack("<12d", *(list(params) + [0.0] * (12 - len(params))))
         offset += len(blob)
     table = header + index + b"".join(blobs)
     if base_sections:
@@ -272,6 +390,9 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "de440"),
                     help="directory for the de440-YEAR.bin chunks, or the "
                          "file with --chunk 0")
+    ap.add_argument("--format", type=int, default=4, choices=(4, 5),
+                    help="table format: 4 (DE440, Cartesian) or 5 (the Moon in its "
+                         "orbital plane, Mercury minus a Kepler ellipse)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4,
                     help="chunks packed in parallel (default: one per CPU)")
     args = ap.parse_args()
