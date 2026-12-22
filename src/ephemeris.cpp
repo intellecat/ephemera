@@ -4,6 +4,12 @@
 #include "data.h"
 
 namespace eph {
+
+/* Body states computed by this thread (for the tests' work budgets). */
+uint64_t& work_counter() {
+    thread_local uint64_t n = 0;
+    return n;
+}
 namespace {
 
 bool planet_heliocentric(int planet, double jd, Vec3& out) {
@@ -135,6 +141,7 @@ bool cached_state(int body, double jd, bool table, State& s) {
 }
 
 bool state(int body, double jd, bool table, State& s) {
+    ++work_counter();
     if (table && body != EPH_SUN) {
         bool has_base;
         Vec3 p, v, a;

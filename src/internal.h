@@ -203,6 +203,10 @@ bool compressed_residual(int body, double jd, Vec3& p, Vec3& v, Vec3& a,
                          bool& base);
 bool compressed_covers(double jd);
 
+/* Body states computed by this thread: a deterministic measure of work,
+ * for the tests' budgets (src/ephemeris.cpp). */
+uint64_t& work_counter();
+
 /* Frame helpers (src/frames.cpp). */
 Vec3 spherical_to_cartesian(double lon, double lat, double r);
 void cartesian_to_spherical(const Vec3& v, double& lon, double& lat, double& r);
