@@ -97,6 +97,22 @@ export declare const HouseSystem: {
   readonly EqualAries: 11;
   readonly Meridian: 12;
   readonly Morinus: 13;
+  /** Carter's poli-equatorial: equal steps of right ascension from the Ascendant's. */
+  readonly Carter: 14;
+  /** Azimuthal: equal steps of azimuth from the east point. */
+  readonly Horizon: 15;
+  /** Krusinski-Pisa-Goelzer. */
+  readonly Krusinski: 16;
+  /** Knegt's APC: the Ascendant's parallel, its semi-arcs trisected. */
+  readonly APC: 17;
+  /** Midpoints of the Porphyry cusps. */
+  readonly Sripati: 18;
+  /** Pullen sinusoidal delta ("Neo-Porphyry"). */
+  readonly PullenSD: 19;
+  /** Pullen sinusoidal ratio. */
+  readonly PullenSR: 20;
+  /** Makransky's Sunshine houses: needs a data file; undefined where the Sun does not rise or set. */
+  readonly Sunshine: 21;
 };
 export type HouseSystem = (typeof HouseSystem)[keyof typeof HouseSystem];
 

@@ -2,6 +2,25 @@
 
 All notable changes to Ephemera are documented here.
 
+## Unreleased (1.2)
+
+### Added
+
+- **Eight house systems** (22 in all): Carter's poli-equatorial, Horizon
+  (azimuthal), Krusinski–Pisa–Goelzer, APC (Knegt), Sripati, Pullen's
+  sinusoidal delta and sinusoidal ratio, and Makransky's Sunshine.  Checked
+  against an independent implementation of their published definitions
+  (`tools/make_houses_reference.py`, 0.017″) and against Swiss Ephemeris
+  (10⁻⁶° at all latitudes).  Sunshine needs a data file for the Sun and is
+  undefined where the Sun does not rise or set (Porphyry, return code 1).
+  New values in `eph_house_system` and in each binding's `HouseSystem`;
+  the existing values are unchanged.
+
+### Changed
+
+- README: the comparison table no longer lists osculating Lilith (0.8″
+  against 1.2″ far from 2000; the figures stay in docs/accuracy.md).
+
 ## 1.1.0
 
 Dates far from 2000.  Since 1.0.2 (details under the release candidates

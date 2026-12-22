@@ -71,7 +71,7 @@ test: $(TESTS)
 	$(BUILD)/test_ephemeris data/eph-full.bin
 	$(BUILD)/test_compressed $(DE440_1800_2200)
 	$(BUILD)/test_topocentric data/eph-full.bin
-	$(BUILD)/test_houses
+	$(BUILD)/test_houses data/eph-full.bin
 	$(BUILD)/test_asteroids data/eph-full.bin data/eph-asteroids.bin
 	$(BUILD)/test_data data
 	$(BUILD)/test_lunar_points data/eph-full.bin

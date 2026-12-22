@@ -289,16 +289,26 @@ eph_houses(jd_ut, &obs, EPH_HOUSES_PORPHYRY, cusps);
 
 House systems: Whole Sign, Equal (from the Ascendant, the MC or 0°
 Aries), Vehlow, Porphyry, Placidus, Koch, Regiomontanus, Campanus,
-Alcabitius, Topocentric (Polich–Page), Meridian (axial rotation) and
-Morinus, from their standard definitions; no data file is needed.
+Alcabitius, Topocentric (Polich–Page), Meridian (axial rotation),
+Morinus, and since 1.2 Carter's poli-equatorial, Horizon (azimuthal),
+Krusinski–Pisa–Goelzer, APC (Knegt), Sripati, Pullen's sinusoidal delta
+and sinusoidal ratio, and Makransky's Sunshine, from their published
+definitions; only Sunshine needs a data file (for the Sun).
 `eph_house_angles` adds the Vertex, the equatorial Ascendant (East
 point), Koch's and Munkasey's co-Ascendants and the polar Ascendant.  They
 match an independent geometric implementation (ERFA sidereal time and
-IAU 2000A nutation; `tools/make_houses_reference.py`) to 0.011" for
+IAU 2000A nutation; `tools/make_houses_reference.py`) to 0.017" for
 1900–2030 at latitudes up to ±65° and in the polar cases, and Asc/MC use
 the IAU 2006 sidereal time.  Placidus and Koch are undefined inside the
-polar circles (|latitude| > 90° − obliquity): `eph_houses` then returns
-Porphyry cusps and 1.  There the great-circle systems (Regiomontanus,
+polar circles (|latitude| > 90° − obliquity), Sunshine wherever the Sun
+does not rise or set that day: `eph_houses` then returns Porphyry cusps
+and 1.  The 1.2 systems also match Swiss Ephemeris (2.10, used as a test
+oracle) to 10⁻⁶° at all latitudes given the same sidereal time,
+obliquity and Sun; for Sunshine its "I" variant, while its "i" variant
+picks the other ecliptic intersection for a cusp or two between 60° and
+66°, where a house circle grazes the ecliptic.  In the Horizon system
+cusp 1 is due east and cusp 10 on the MC; Pullen's sinusoidal delta gives
+a house of 0° where a quadrant is under 30°.  There the great-circle systems (Regiomontanus,
 Campanus, Topocentric) may run backwards around the ecliptic, the MC
 taking the opposite meridian point so the houses stay in order (as Swiss
 Ephemeris does; for Topocentric, which has no accepted polar form, other

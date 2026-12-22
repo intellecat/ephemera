@@ -353,14 +353,32 @@ typedef enum {
     EPH_HOUSES_EQUAL_MC,    /* equal from the MC (house 10)                */
     EPH_HOUSES_EQUAL_ARIES, /* equal from 0 Aries                          */
     EPH_HOUSES_MERIDIAN,    /* axial rotation: equal steps of RA from RAMC */
-    EPH_HOUSES_MORINUS      /* equator steps, projected through the
+    EPH_HOUSES_MORINUS,     /* equator steps, projected through the
                                ecliptic poles                              */
+    /* Since 1.2: */
+    EPH_HOUSES_CARTER,      /* poli-equatorial: equal steps of right
+                               ascension from the Ascendant's              */
+    EPH_HOUSES_HORIZON,     /* azimuthal: equal steps of azimuth from the
+                               east point (cusp 1), through the zenith      */
+    EPH_HOUSES_KRUSINSKI,   /* Krusinski-Pisa-Goelzer: the great circle
+                               through the Ascendant and the zenith in 30
+                               degree steps, through the celestial poles   */
+    EPH_HOUSES_APC,         /* Knegt: the Ascendant's parallel of
+                               declination, its semi-arcs trisected        */
+    EPH_HOUSES_SRIPATI,     /* midpoints of the Porphyry cusps             */
+    EPH_HOUSES_PULLEN_SD,   /* Pullen sinusoidal delta ("Neo-Porphyry")    */
+    EPH_HOUSES_PULLEN_SR,   /* Pullen sinusoidal ratio                     */
+    EPH_HOUSES_SUNSHINE     /* Makransky: the Sun's semi-arcs trisected;
+                               needs the Sun (a data file); undefined where
+                               the Sun does not rise or set                */
 } eph_house_system;
 
 /* House cusps 1..12 as ecliptic longitudes (radians, tropical).  Returns
- * 0, -1 on bad arguments, or 1 where the system is undefined (Placidus,
- * Koch and Alcabitius near the poles, when a needed point never rises or
- * sets): the cusps are then Porphyry's.  Needs no data file. */
+ * 0; -1 on bad arguments, or for Sunshine without a data file covering the
+ * date; or 1 where the system is undefined, with Porphyry's cusps: Placidus,
+ * Koch and Alcabitius near the poles (when a needed point never rises or
+ * sets), Sunshine where the Sun does not rise or set.  Needs no data file,
+ * except Sunshine. */
 int eph_houses(double jd_ut, const eph_observer* observer,
                int system, double cusps[12]);
 

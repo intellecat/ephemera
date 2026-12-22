@@ -7,7 +7,7 @@
   <h3>A pocket-sized, MIT-licensed Swiss Ephemeris (<code>sweph</code>) alternative — with NASA JPL DE440 precision.</h3>
 
   <p>
-    Planetary positions, 14 house systems, 42 ayanamsas, solar &amp; lunar eclipses, rise/set/twilight,<br>
+    Planetary positions, 22 house systems, 42 ayanamsas, solar &amp; lunar eclipses, rise/set/twilight,<br>
     411 fixed stars, and 1,000+ asteroids — in a dependency-free C library and a <strong>53 KB</strong> WebAssembly core.
   </p>
 
@@ -52,7 +52,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 - **Runs anywhere.** C and C++, Python, Swift (iOS, macOS), Kotlin and
   Java (Android), WebAssembly, Node and browsers, from one codebase with no
   dependencies and no runtime imports.
-- **Complete for astrology.** 14 house systems, 42 ayanamsas, nodes and
+- **Complete for astrology.** 22 house systems, 42 ayanamsas, nodes and
   Lilith, Uranian points, fixed stars, eclipses, returns, stations and
   1,000+ asteroids.
 - **Independently verified.** Every feature is tested against JPL, NASA's
@@ -72,8 +72,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 | Sidereal time at AD 0 / 3000 BC | **0.4″ / 10″** | 5′ / 40′ |
 | Eclipses far from 2000 | **all of NASA's canon found** | skips some after AD 12,000 |
 | True node, 3000 BC – AD 1000 | **0.1″** | 71″ |
-| Osculating Lilith, 3000 BC – AD 1000 | 1.2″ | **0.8″** |
-| House systems | 14 | **~25** |
+| House systems | 22 | 24 (adds Gauquelin sectors) |
 | Asteroids | 1,083 pre-built (1900–2100) | **any numbered asteroid** |
 
 Errors are against JPL DE440/DE441, NASA's eclipse canon and ERFA; how we
@@ -141,7 +140,7 @@ eph_position_apparent_ut(EPH_MOON, jd, &moon);         /* radians, AU, per day *
 
 | Positions | Astrology | Astronomy | Time |
 |---|---|---|---|
-| ✅ Sun, Moon, planets, Pluto | ✅ 14 house systems | ✅ Solar eclipses (global, local, path width, horizon) | ✅ UTC with leap seconds, ΔT |
+| ✅ Sun, Moon, planets, Pluto | ✅ 22 house systems | ✅ Solar eclipses (global, local, path width, horizon) | ✅ UTC with leap seconds, ΔT |
 | ✅ Geocentric, topocentric, heliocentric | ✅ Vertex, co-ascendants, polar ascendant | ✅ Lunar eclipses with saros & member | ✅ Sidereal time (IAU 2006) |
 | ✅ Ceres, Pallas, Juno, Vesta, Chiron | ✅ 42 ayanamsas and custom ones | ✅ Rise, set, transit & refraction | ✅ Equation of time |
 | ✅ 1,083 more asteroids, centaurs, TNOs | ✅ Mean and true node, Lilith | ✅ Azimuth & altitude (bodies & stars) | ✅ Nutation, mean & true obliquity |

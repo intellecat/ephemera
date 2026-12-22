@@ -10,7 +10,7 @@ Every figure here comes from a test or tool in this repository; see also the per
 |---|---|---|
 | Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.002″ (DE440 tables, geometric), 0.03″ (apparent); 0.15″ (full series), 0.6″ (83 KB file) |
 | Planets, Sun, Moon (13,000 BC – AD 17,000) | JPL DE441 | 0.002″ (DE441 tables, geometric), speeds 0.01″/day |
-| Houses (14 systems) and angles | independent geometric implementation with ERFA | 0.011″ |
+| Houses (22 systems) and angles | independent geometric implementation with ERFA | 0.017″ |
 | Ayanamsas | IAU 2006 precession (ERFA); *Indian Astronomical Ephemeris* (Lahiri) | exact; 0.05″ |
 | Lunar nodes, Lilith | ELP2000-82B mean elements; DE440 osculating orbit | 0.12″ / 0.54″ (mean); 0.15″ / 1.9″ (true, DE440 tables) |
 | Fixed stars (411) | ERFA + DE440 | 0.015″ |

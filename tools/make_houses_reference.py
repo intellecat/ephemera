@@ -20,8 +20,10 @@ import erfa
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-POLAR_OK = (1, 2, 5, 6, 7, 9, 10, 11, 12, 13)  # defined in the polar circles
-SYSTEMS = range(1, 14)
+POLAR_OK = (1, 2, 5, 6, 7, 9, 10, 11, 12, 13,      # defined in the polar circles
+            14, 15, 16, 17, 18, 19, 20, 21)            # (Sunshine 21: if the Sun rises)
+SYSTEMS = range(1, 22)
+SUNSHINE = 21
 AYANAMSA_DATES = [2341972.5, 2415020.5, 2451545.0, 2469807.5, 2597641.5]
 DELTA_T = 69.0 / 86400.0  # days; only moves the obliquity by ~1e-6"
 TAU = 2 * math.pi
@@ -49,6 +51,7 @@ class Sky:
         self.eps = erfa.obl06(tt, 0.0) + deps
         self.ramc = norm(erfa.gst06a(jd_ut, 0.0, tt, 0.0) + math.radians(lon_deg))
         self.phi = math.radians(lat_deg)
+        self.jd_ut = jd_ut
         se, ce = math.sin(self.eps), math.cos(self.eps)
         self.pole = np.array([0.0, -se, ce])          # ecliptic north pole
 
@@ -114,6 +117,25 @@ class Sky:
     def semi_arc(self, lon):
         x = -math.tan(self.phi) * math.tan(self.declination(lon))
         return None if abs(x) >= 1 else math.acos(x)
+
+    def sun_declination(self):
+        """The Sun's apparent declination (true equator of date) from ERFA
+        alone: the Earth's heliocentric position (epv00), annual aberration
+        (ab), precession-nutation (pnm06a), at TT from Skyfield's Delta-T
+        (the fixed DELTA_T would move the Sun by arcseconds)."""
+        from skyfield.api import load
+        tt = load.timescale().ut1_jd(self.jd_ut).tt
+        pvh, pvb = erfa.epv00(tt, 0.0)
+        p = -np.array(pvh[0]); v = np.array(pvb[1]) / 173.1446326846693  # AU/day -> c
+        d = erfa.ab(unit(p), v, np.linalg.norm(p), math.sqrt(1 - v @ v))
+        x = erfa.pnm06a(tt, 0.0) @ d
+        return math.asin(x[2])
+
+    def zenith_now(self):
+        return equator_point(self.ramc, self.phi)
+
+    def north_now(self):
+        return self.north_point(self.phi, self.ramc)
 
 
 def east_of(sky, p, ramc):
@@ -250,6 +272,57 @@ def cusps_for(sky, system):
         return [sky.by_right_ascension(ramc + (i + 3) * third) for i in range(12)]
     if system == 13:                                  # Morinus
         return [sky.longitude(equator_point(ramc + (i + 3) * third)) for i in range(12)]
+    if system == 14:                                  # Carter: RA steps from the Asc's
+        ra = sky.right_ascension(asc)
+        return [sky.by_right_ascension(ra + i * third) for i in range(12)]
+    if system == 15:                                  # Horizon (azimuthal)
+        z, n = sky.zenith_now(), sky.north_now()
+        e = np.cross(n, z)
+        s = -1 if phi >= 0 else 1                     # cusp 10 towards the equator
+        out = []
+        for i in range(12):
+            az = math.pi / 2 + s * i * third
+            h = math.cos(az) * n + math.sin(az) * e
+            a, b = sky.meet(np.cross(z, h))
+            out.append(sky.longitude(a if np.dot(a - np.dot(a, z) * z, h) > 0 else b))
+        if abs(norm(out[9] - mc + math.pi) - math.pi) > math.pi / 2:
+            out = out[6:] + out[:6]                   # cusp 10 on the MC
+        return out
+    if system == 16:                                  # Krusinski-Pisa-Goelzer
+        z, a = sky.zenith_now(), sky.ecliptic(asc)
+        return [sky.by_right_ascension(math.atan2(*reversed(
+            (math.cos(-i * third) * a + math.sin(-i * third) * z)[:2]))) for i in range(12)]
+    if system in (17, SUNSHINE):                      # APC, Sunshine
+        dec = sky.declination(asc) if system == 17 else sky.sun_declination()
+        x = -math.tan(phi) * math.tan(dec)
+        sa = math.pi if x <= -1 else 0.0 if x >= 1 else math.acos(x)
+        na = math.pi - sa
+        n = sky.north_now()
+        hour = [-sa, -sa - na / 3, -sa - 2 * na / 3, -math.pi, sa + 2 * na / 3, sa + na / 3,
+                sa, 2 * sa / 3, sa / 3, 0.0, -sa / 3, -2 * sa / 3]
+        out = []
+        for h in hour:
+            q = equator_point(ramc - h, dec)
+            a, b = sky.meet(np.cross(n, q))
+            qp = q - np.dot(q, n) * n
+            out.append(sky.longitude(a if np.dot(a - np.dot(a, n) * n, qp) > 0 else b))
+        return out
+    if system == 18:                                  # Sripati: Porphyry midpoints
+        p = cusps_for(sky, 2)
+        return [norm(p[i - 1] + norm(p[i] - p[i - 1]) / 2) for i in range(12)]
+    if system in (19, 20):                            # Pullen SD, SR
+        q = math.degrees(norm(asc - mc))
+        if system == 19:
+            nn = (90 - q) / 4; x = (q - 2 * nn) / 3
+            a, b, c, d = x + nn, x, x + 3 * nn, x + 4 * nn
+            if b < 0: a, b = q / 2, 0.0
+            if d < 0: c, d = (180 - q) / 2, 0.0
+        else:
+            r = bisect(lambda r: q * r ** 3 * (2 + r) - (180 - q) * (1 + 2 * r), 0.0, 1e4)
+            x = q / (1 + 2 * r)
+            a, b, c, d = r * x, x, r ** 3 * x, r ** 4 * x
+        a, b, c, d = (math.radians(v) for v in (a, b, c, d))
+        return complete(asc, mc, mc + a, mc + a + b, asc + c, asc + c + d)
     raise ValueError(system)
 
 
@@ -289,6 +362,8 @@ def main():
         for system in SYSTEMS:
             if polar and system not in POLAR_OK:
                 continue
+            if system == SUNSHINE and abs(math.tan(sky.phi) * math.tan(sky.sun_declination())) >= 1:
+                continue                              # undefined: the Sun does not rise or set
             rows.append((jd, lat, lon, system) +
                         tuple(math.degrees(c) for c in cusps_for(sky, system)))
     # General precession in longitude (IAU 2006, ERFA p06e) since J2000.

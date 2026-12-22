@@ -105,7 +105,7 @@ if(EPHEMERIS_BUILD_TESTS)
 
     add_executable(test_houses tests/test_houses.cpp)
     target_link_libraries(test_houses PRIVATE ephemeris)
-    add_test(NAME houses COMMAND test_houses)
+    add_test(NAME houses COMMAND test_houses ${DATA}/eph-full.bin)
 
     add_executable(test_asteroids tests/test_asteroids.cpp)
     target_link_libraries(test_asteroids PRIVATE ephemeris)

@@ -28,6 +28,7 @@ const core = await fromWasm(readFileSync(`${build}/wasm/ephemeris.wasm`));
 check(core.positionTT(Body.Sun, 2451545.0) === null, 'core without data');
 check(Math.abs(core.julianDate(2000, 1, 1.5) - 2451545.0) < 1e-9, 'julian date');
 check(core.houses(2451545.0, 10, 50) !== null, 'houses without data');
+check(core.houses(2451545.0, 10, 50, HouseSystem.Sunshine) === null, 'Sunshine needs data');
 {
   const c = core.houses(2451545.0, 10, 50, HouseSystem.Placidus);
   check(c !== null && Math.abs(core.housePosition(c, c[4] + 1e-7) - 5) < 1e-6,
@@ -122,6 +123,14 @@ compare(withChiron, 'ephemeris-1as-chiron.wasm');
   check(polar?.fallback === true && temperate?.fallback === false &&
         temperate.cusps.every((c, i) => c === core.houses(2460000.5, 25, 50, HouseSystem.Placidus)[i]),
         'housesInfo fallback flag');
+  // Every system gives twelve cusps in zodiacal order (house sizes sum to 360).
+  for (const [name, sys] of Object.entries(HouseSystem)) {
+    const c = core.houses(2460000.5, 25, 50, sys);
+    const sum = c && c.reduce((s, x, i) => s + ((c[(i + 1) % 12] - x + 360) % 360), 0);
+    check(c && c.length === 12 && near(sum, 360, 1e-6), `${name}: 12 cusps in order`);
+  }
+  const winter = core.housesInfo(2451545.0, 25, 70, HouseSystem.Sunshine);  // the Sun does not rise
+  check(winter?.fallback === true, 'Sunshine undefined where the Sun does not rise');
   check(core.heliocentricCrossing(Body.Mars, 0, 2451545.0) > 2451545.0, 'heliocentricCrossing');
   // Sidereal solar return (Lahiri), UT in and out.
   const natalUt = core.julianDate(1990, 6, 15 + 18.5 / 24);

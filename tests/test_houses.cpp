@@ -17,8 +17,10 @@ static double wrap180(double d) {
     return (d < 0.0 ? d + 360.0 : d) - 180.0;
 }
 
-int main() {
+int main(int argc, char** argv) {
     int fails = 0;
+    /* Sunshine needs the Sun: optional data file. */
+    const bool have_data = argc > 1 && eph_load_file(argv[1]) == 0;
     const double jd = 2451545.0; /* 2000-01-01 12h UT */
 
     /* Table ayanamsas: each moves with the IAU 2006 general precession in
@@ -123,8 +125,9 @@ int main() {
     /* All systems vs the reference (tools/make_houses_reference.py, an
      * independent implementation): 1900-2030, |latitude| <= 65 degrees and
      * polar cases for the systems defined there. */
-    double worst[14] = {0};
+    double worst[22] = {0};
     for (const HouseRef& r : kHouseRef) {
+        if (r.system == EPH_HOUSES_SUNSHINE && !have_data) continue;
         eph_observer ob = {r.lon * D2R, r.lat * D2R, 0.0};
         double c[12];
         if (eph_houses(r.jd_ut, &ob, (eph_house_system)r.system, c) != 0) {
@@ -138,13 +141,18 @@ int main() {
                 worst[r.system],
                 std::fabs(wrap180(c[i] * R2D - r.cusp[i])) * 3600.0);
     }
-    static const char* kNames[14] = {
+    static const char* kNames[22] = {
         "Whole Sign", "Equal",    "Porphyry",    "Placidus",   "Koch",
         "Regiomontanus", "Campanus", "Alcabitius", "Topocentric", "Vehlow",
-        "Equal (MC)", "Equal (Aries)", "Meridian", "Morinus"};
-    for (int s = 1; s < 14; ++s) {
+        "Equal (MC)", "Equal (Aries)", "Meridian", "Morinus", "Carter",
+        "Horizon", "Krusinski", "APC", "Sripati", "Pullen SD", "Pullen SR",
+        "Sunshine"};
+    for (int s = 1; s < 22; ++s) {
+        if (s == EPH_HOUSES_SUNSHINE && !have_data) continue;
         std::printf("%-14s max %.4f\"\n", kNames[s], worst[s]);
-        if (worst[s] > 0.02) {
+        /* Sunshine: within what the Sun's declination allows (the series
+         * file's Sun against ERFA's). */
+        if (worst[s] > (s == EPH_HOUSES_SUNSHINE ? 0.05 : 0.02)) {
             std::printf("FAIL: %s\n", kNames[s]);
             fails++;
         }
@@ -181,6 +189,23 @@ int main() {
                 std::printf("FAIL: polar fallback for system %d (rc %d)\n", s, rc);
                 fails++;
             }
+        }
+    }
+
+    /* Sunshine: undefined where the Sun does not rise (70 N in December)
+     * and without data. */
+    {
+        eph_observer ob = {0.0, 70.0 * D2R, 0.0};
+        double c[12], p[12];
+        eph_houses(jd, &ob, EPH_HOUSES_PORPHYRY, p);
+        const int rc = eph_houses(jd, &ob, EPH_HOUSES_SUNSHINE, c);
+        if (have_data && (rc != 1 || std::fabs(wrap180((c[1] - p[1]) * R2D)) > 1e-9)) {
+            std::printf("FAIL: Sunshine where the Sun does not rise (rc %d)\n", rc);
+            fails++;
+        }
+        if (!have_data && rc != -1) {
+            std::printf("FAIL: Sunshine without data (rc %d)\n", rc);
+            fails++;
         }
     }
 
