@@ -8,7 +8,10 @@
  * Usage: test_long_term data/eph-full.bin [data/de441/de441-m2000.bin
  *        data/de441/de441-m1000.bin]  (the DE441 files add the eclipse checks) */
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <vector>
 #include <initializer_list>
 
 #include "../src/internal.h"
@@ -240,7 +243,43 @@ int main(int argc, char** argv) {
         }
     }
 
-    /* 9. Work budgets: body states computed (deterministic, unlike time) by
+    /* 9. The DE441 tables (format 5: the Moon in its orbital plane, Mercury
+     * minus a Kepler ellipse) reproduce DE441 to 0.002" and 0.01"/day:
+     * geometric positions, Vondrak's ecliptic of date (ERFA), the speed from
+     * DE441's own velocity.  2000-1000 BC, random dates. */
+    if (argc > 3) {
+        struct Ref {
+            int body;
+            double jd, lon_deg, lat_deg, speed_deg;
+        };
+        const Ref refs[] = {
+            {EPH_MOON, 1056164.387, 40.182886050, -0.121398047, 12.848259223},
+            {EPH_MOON, 1224196.528, 101.250844684, 3.355471260, 14.574794677},
+            {EPH_MOON, 1161265.439, 341.063018352, -4.979918831, 14.430387666},
+            {EPH_MERCURY, 1125992.388, 172.237354691, 2.430176264, 0.953982324},
+            {EPH_MERCURY, 1120312.127, 331.614085488, -2.329327389, 0.626829378},
+            {EPH_MERCURY, 1279093.887, 245.225331668, -1.030908359, 1.558354118},
+            {EPH_SUN, 1320876.290, 40.470218278, 0.000200528, 0.951742219},
+            {EPH_SUN, 1055587.867, 281.275240558, 0.000006048, 1.002239770},
+            {EPH_SUN, 1228888.394, 91.066079052, -0.000021392, 0.961368023},
+            {EPH_MARS, 1099675.438, 36.807471498, -0.796239934, -0.080601573},
+            {EPH_MARS, 1343409.826, 294.857925614, -1.098055901, 0.783746025},
+            {EPH_MARS, 1326236.922, 292.376573845, -1.103808867, 0.784149154},
+        };
+        for (const Ref& r : refs) {
+            eph_position p;
+            const bool ok = eph_position_tt(r.body, r.jd, &p) == 0;
+            const double k = 180.0 / eph::PI * 3600.0;
+            const double dl = ok ? std::remainder(p.longitude * k - r.lon_deg * 3600.0, 1296000.0) : NAN;
+            const double db = ok ? p.latitude * k - r.lat_deg * 3600.0 : NAN;
+            const double ds = ok ? p.longitude_speed * k - r.speed_deg * 3600.0 : NAN;
+            check(std::hypot(dl * std::cos(r.lat_deg * eph::PI / 180.0), db) < 0.002,
+                  "DE441 table position (\")", year_of(r.jd), std::hypot(dl, db));
+            check(std::fabs(ds) < 0.01, "DE441 table speed (\"/day)", year_of(r.jd), ds);
+        }
+    }
+
+    /* 10. Work budgets: body states computed (deterministic, unlike time) by
      * eclipse searches near 2000, far from it and from hostile dates, about
      * 25% above today's.  1.1.0-rc.2 refined every lunation before
      * screening it and needed 1.6-1.8x these (5x the time on long searches). */
@@ -279,6 +318,65 @@ int main(int argc, char** argv) {
         check(modern < 95, "work per eclipse, 1900-2100", 2000, modern);
         check(ancient < 102, "work per eclipse, 2000 BC", -2000, ancient);
         check(hostile < 81000, "work for hostile dates", 0, hostile);
+    }
+
+    /* 11. Damaged format 5 records are rejected (with a valid CRC, so the
+     * table checks are what catch them): an unknown representation, the
+     * orbital plane on a body other than the Moon, a non-finite or
+     * impossible parameter.  Last: a rejected load unloads everything. */
+    if (argc > 2) {
+        std::vector<unsigned char> f;
+        if (FILE* fp = std::fopen(argv[2], "rb")) {
+            int c;
+            while ((c = std::fgetc(fp)) != EOF) f.push_back((unsigned char)c);
+            std::fclose(fp);
+        }
+        auto u32 = [&](const std::vector<unsigned char>& b, size_t o) {
+            uint32_t v;
+            std::memcpy(&v, &b[o], 4);
+            return v;
+        };
+        /* The table section (type 6) and its Moon and Mercury records. */
+        size_t table = 0;
+        for (uint32_t i = 0; f.size() > 16 && i < u32(f, 8); ++i)
+            if (u32(f, 16 + 24 * i) == 6) {
+                uint64_t off;
+                std::memcpy(&off, &f[16 + 24 * i + 8], 8);
+                table = (size_t)off;
+            }
+        check(table && u32(f, table + 4) == 5, "DE441 file has a format 5 table", 0, 0);
+        size_t moon = 0, mercury = 0;
+        for (uint32_t i = 0; table && i < u32(f, table + 8); ++i) {
+            const size_t r = table + 36 + 256 * i;
+            if (u32(f, r) == EPH_MOON) moon = r;
+            if (u32(f, r) == EPH_MERCURY) mercury = r;
+        }
+        auto loads = [&](std::vector<unsigned char> b) {
+            uint32_t crc = 0xFFFFFFFFu;
+            for (size_t i = 16; i < b.size(); ++i) {
+                crc ^= b[i];
+                for (int k = 0; k < 8; ++k) crc = (crc & 1) ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+            }
+            crc ^= 0xFFFFFFFFu;
+            std::memcpy(&b[12], &crc, 4);
+            const bool ok = eph_load_data(b.data(), b.size()) == 0;
+            eph_unload_data();
+            return ok;
+        };
+        auto with = [&](size_t at, const void* v, size_t n) {
+            std::vector<unsigned char> b = f;
+            std::memcpy(&b[at], v, n);
+            return b;
+        };
+        const uint32_t rep3 = 3u << 8, plane_on_mercury = 1u << 8;
+        const double nan = NAN, e_bad = 0.95, k_bad = -1.0;
+        check(moon && mercury && loads(f), "the DE441 file itself loads", 0, 0);
+        check(!loads(with(moon + 4, &rep3, 4)), "unknown representation rejected", 0, 0);
+        check(!loads(with(mercury + 4, &plane_on_mercury, 4)), "orbital plane on Mercury rejected", 0, 0);
+        check(!loads(with(moon + 160 + 8 * 6, &k_bad, 8)), "Moon distance scale <= 0 rejected", 0, 0);
+        check(!loads(with(moon + 160 + 8 * 3, &nan, 8)), "non-finite plane parameter rejected", 0, 0);
+        check(!loads(with(mercury + 160 + 8 * 5, &e_bad, 8)), "eccentricity 0.95 rejected", 0, 0);
+        check(!loads(with(mercury + 160 + 8 * 9, &nan, 8)), "non-finite Kepler parameter rejected", 0, 0);
     }
 
     if (failures) {
