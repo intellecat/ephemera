@@ -30,7 +30,9 @@ actually linked; `EPH_VERSION_*` give the version of the header.
 
 The same rules apply to the JavaScript, Python, Swift and Kotlin APIs: no
 function, parameter or result field is removed or renamed within 1.x.
-Functions, optional parameters and result fields may be added.
+Functions, optional parameters and result fields may be added, and enums
+may gain cases in a minor release (1.2 added eight house systems): in
+Swift and Kotlin, switch over them with a `default` (or `else`) branch.
 
 ## Data files
 
