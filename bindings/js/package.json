@@ -1,6 +1,6 @@
 {
   "name": "@astrologer/ephemera",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "MIT-licensed Swiss Ephemeris (sweph) alternative in 56 KB WebAssembly with zero dependencies. NASA JPL DE440 planetary positions, 22 house systems, 42 ayanamsas, eclipses, rise/set, 411 fixed stars, and 1,000+ asteroids.",
   "license": "MIT",
   "author": "Intellecat",

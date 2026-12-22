@@ -2,7 +2,7 @@
 
 All notable changes to Ephemera are documented here.
 
-## Unreleased (1.2)
+## 1.2.0
 
 ### Added
 
@@ -18,8 +18,12 @@ All notable changes to Ephemera are documented here.
 
 ### Changed
 
-- README: the comparison table no longer lists osculating Lilith (0.8″
-  against 1.2″ far from 2000; the figures stay in docs/accuracy.md).
+- STABILITY.md: enums may gain cases in a minor release; in Swift and
+  Kotlin, switch over them with a `default` (or `else`) branch.
+- The WebAssembly core is 139 KB (56 KB brotli; the house systems add
+  0.9 KB).
+- `@astrologer/ephemera-de440` and `-de441` are 1.2.0 with unchanged
+  tables.
 
 ## 1.1.0
 
