@@ -1,6 +1,9 @@
 # The Python package pyephemera: an sdist staged by `make python`, wheels
 # built from it by cibuildwheel on each platform and tested there, and on a
-# python-v* tag, published to PyPI (trusted publishing, no token).
+# python-v* tag, published to PyPI (trusted publishing, no token).  The macOS
+# wheels are built only for a release tag or a manual run (Actions > Python >
+# Run workflow, worth doing before tagging): macOS jobs on pull requests were
+# often cancelled waiting for a runner.
 name: Python
 
 on:
@@ -32,7 +35,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/python-v') || github.event_name == 'workflow_dispatch')
+          && '["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "windows-latest"]'
+          || '["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/download-artifact@v4
