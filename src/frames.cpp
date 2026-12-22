@@ -681,9 +681,11 @@ Vec3 frame_1976_to_2006(double jd_tt, const Vec3& v) {
 
 /* IAU 2006 GMST: the Earth rotation angle (from UT) plus the accumulated
  * precession in right ascension (Capitaine et al. 2003, in TT).  Outside
- * 1550-2650 the polynomial is kept: no long-term model of it exists, and
- * its drift (tens of arcsec at 3000 BC) is far below Delta-T's uncertainty
- * there. */
+ * 1550-2650 the polynomial is kept.  Against the sidereal time consistent
+ * with Vondrak's precession (ERFA's long-term matrix and the CIO locator
+ * integrated along its pole) it is within 0.5" over AD 0-3000, 12" at
+ * 3000 BC and AD 6000, 4' at 12,000 BC and 1 deg at AD 16,000: far below
+ * Delta-T's uncertainty at those dates (hours). */
 double gmst_degrees(double jd_ut) {
     const double d = jd_ut - J2000;
     const double era = 0.7790572732640 + 0.00273781191135448 * d +

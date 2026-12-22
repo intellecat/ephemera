@@ -7,23 +7,10 @@ namespace eph {
 namespace {
 
 /* Analytical 0th, 1st and 2nd time derivatives (per day) of the DE440
- * correction.  The amplitudes are clamped to the fitted window; outside it
- * du/dt = 0 while the harmonics keep running. */
-void apply_pva(const corr::Series& s, double jd_tt, double& lon, double& lon1,
-               double& lon2, double& lat, double& lat1, double& lat2, double& r,
-               double& r1, double& r2) {
-    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
-    double u = (2.0 * T - (s.tmin + s.tmax)) / (s.tmax - s.tmin);
-    double du = 2.0 / ((s.tmax - s.tmin) * DAYS_PER_CENTURY);
-    if (u < -1.0) {
-        u = -1.0;
-        du = 0.0;
-    } else if (u > 1.0) {
-        u = 1.0;
-        du = 0.0;
-    }
+ * correction inside its fitted window (u in [-1, 1]). */
+void eval_pva(const corr::Series& s, double T, double u, double du, double o0[3],
+              double o1[3], double o2[3]) {
     const double du2 = du * du;
-    double o0[3], o1[3], o2[3];
     const int stride = s.n0 + 2 * s.nharm * s.nh;
     for (int c = 0; c < 3; ++c) {
         double d1, d2;
@@ -49,6 +36,51 @@ void apply_pva(const corr::Series& s, double jd_tt, double& lon, double& lon1,
                      (b2 - 2.0 * w * a1 - w2 * b0) * st;
         }
     }
+}
+
+/* Centuries over which the correction fades out beyond its window. */
+constexpr double kFadeCenturies = 1.0;
+
+/* The correction and its 1st and 2nd time derivatives (per day).  Outside
+ * the fitted window the planets' corrections are not extrapolated: their
+ * harmonics nearly cancel inside the window and beat to many degrees outside
+ * it (Uranus: 10 deg ten years out), so their value at the window's edge
+ * fades smoothly to zero over a century, leaving the series alone.  The
+ * Moon's (fade = false) stays bounded (17-46") and mostly a steady offset
+ * from ELP, so it keeps its edge amplitudes with the harmonics running. */
+void apply_pva(const corr::Series& s, double jd_tt, bool fade, double& lon, double& lon1,
+               double& lon2, double& lat, double& lat1, double& lat2, double& r,
+               double& r1, double& r2) {
+    const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
+    double o0[3], o1[3], o2[3];
+    if (!fade) {
+        double u = (2.0 * T - (s.tmin + s.tmax)) / (s.tmax - s.tmin);
+        double du = 2.0 / ((s.tmax - s.tmin) * DAYS_PER_CENTURY);
+        if (u < -1.0 || u > 1.0) {
+            u = u < -1.0 ? -1.0 : 1.0;
+            du = 0.0;
+        }
+        eval_pva(s, T, u, du, o0, o1, o2);
+    } else if (T >= s.tmin && T <= s.tmax) {
+        const double u = (2.0 * T - (s.tmin + s.tmax)) / (s.tmax - s.tmin);
+        eval_pva(s, T, u, 2.0 / ((s.tmax - s.tmin) * DAYS_PER_CENTURY), o0, o1, o2);
+    } else if (T > s.tmin - kFadeCenturies && T < s.tmax + kFadeCenturies) {
+        const bool before = T < s.tmin;
+        const double edge = before ? s.tmin : s.tmax;
+        eval_pva(s, edge, before ? -1.0 : 1.0, 0.0, o0, o1, o2);
+        /* g(x) = 1 - smoothstep(x), x = centuries beyond the edge / fade. */
+        const double x = std::fabs(T - edge) / kFadeCenturies;
+        const double g = 1.0 - x * x * (3.0 - 2.0 * x);
+        const double dxdt = (before ? -1.0 : 1.0) / (kFadeCenturies * DAYS_PER_CENTURY);
+        const double g1 = -6.0 * x * (1.0 - x) * dxdt, g2 = -6.0 * (1.0 - 2.0 * x) * dxdt * dxdt;
+        for (int c = 0; c < 3; ++c) {
+            o1[c] = o0[c] * g1;
+            o2[c] = o0[c] * g2;
+            o0[c] *= g;
+        }
+    } else {
+        return;
+    }
     lon += o0[0];
     lon1 += o1[0];
     lon2 += o2[0];
@@ -72,7 +104,7 @@ void apply_correction_pva(int planet, double jd_tt, double& lon, double& lon1,
                           double& lon2, double& lat, double& lat1, double& lat2,
                           double& r, double& r1, double& r2) {
     if (planet >= 0 && planet < 8 && data().corr_ok[planet])
-        apply_pva(data().corr[planet], jd_tt, lon, lon1, lon2, lat, lat1, lat2,
+        apply_pva(data().corr[planet], jd_tt, true, lon, lon1, lon2, lat, lat1, lat2,
                   r, r1, r2);
 }
 
@@ -85,7 +117,7 @@ void apply_moon_correction_pva(double jd_tt, double& lon, double& lon1,
                                double& lon2, double& lat, double& lat1,
                                double& lat2, double& r, double& r1, double& r2) {
     if (data().corr_ok[10])
-        apply_pva(data().corr[10], jd_tt, lon, lon1, lon2, lat, lat1, lat2, r,
+        apply_pva(data().corr[10], jd_tt, false, lon, lon1, lon2, lat, lat1, lat2, r,
                   r1, r2);
 }
 

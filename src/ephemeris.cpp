@@ -13,7 +13,19 @@ bool planet_heliocentric(int planet, double jd, Vec3& out) {
     return true;
 }
 
+bool state(int body, double jd, bool table, State& s);
+
 bool body_heliocentric(int body, double jd, Vec3& out, double anchor) {
+    /* A loaded DE440/DE441 table covering the date gives the planets and
+     * Pluto, as for the geocentric positions; the series are the fallback
+     * (and away from 1550-2650 they are not corrected to DE440). */
+    if (body >= EPH_MERCURY && body <= EPH_PLUTO && tables_loaded() && compressed_covers(jd)) {
+        State s;
+        if (state(body, jd, true, s)) {
+            out = s.p;
+            return true;
+        }
+    }
     if (body == EPH_PLUTO) {
         double l, b, r;
         if (!pluto_heliocentric_j2000(jd, anchor, l, b, r)) return false;

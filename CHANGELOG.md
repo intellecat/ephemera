@@ -15,6 +15,17 @@ All notable changes to Ephemera are documented here.
   of rc.2 (the same 71,212 solar and 72,121 lunar eclipses over
   13,000 BC – AD 17,000 as an unscreened search, all of NASA's canon for
   2000 BC – AD 2800), at rc.1's speed.
+- **Heliocentric positions ignored the DE440 and DE441 tables**: they always
+  came from the series, so outside 1550–2650 they were uncorrected (Uranus
+  17° off at AD 1000) and Pluto had none.  A loaded table covering the date
+  now gives them, like the geocentric positions (within 0.1" of DE441).
+- **The series data outside 1550–2650** (`eph-1as`, `eph-01as`, `eph-full`
+  and the npm default module): the DE440 corrections were extrapolated
+  beyond their window, where their harmonics beat to many degrees (Uranus
+  10° at 1540 and 34° at 2700, Saturn 22').  The planets' corrections now
+  fade out over a century, leaving the series: Uranus within 3" at 1500 and
+  20" at AD 1000.  This also removes a 0.76" step at 1550-01-01 and speed
+  spikes at 1550 and 2650.  Inside 1550–2650 nothing changes.
 - **Swift `julianDates(Date)` and Kotlin `julianDates(epochMillis)`** read
   the year without its era, so an instant in 585 BC became AD 585.  BC years
   are now astronomical (0 is 1 BC).
