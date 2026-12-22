@@ -78,9 +78,11 @@ against ERFA to < 0.001 mas from 13,000 BC to AD 17,000.
 * **Frame.**  The series are evaluated in their native IAU-1976 frame and
   rotated to the IAU-2006 ecliptic of date (`frame_1976_to_2006`, checked
   against ERFA to <0.001 mas; Vondrák et al. 2011 outside 1550–2650).  Without it longitudes drift by 0.3"/century
-  and the ecliptic is tilted by 0.04".  Nutation is IAU 2000B, within
-  ~1 mas of IAU 2000A near J2000, ~3 mas at 1850/2140 and ~30 mas at
-  1550/2650 (IAU 1980 was off by up to 18 mas over 1850–2140).
+  and the ecliptic is tilted by 0.04".  Nutation is IAU 2000B's 77 terms
+  with the full polynomials of their arguments, within 2 mas of IAU 2000A
+  over AD 0–3000, 4 mas at 3000 BC and 9 mas at 13,000 BC and AD 17,000
+  (IAU 2000B's linear arguments drift to 1.4" at 3000 BC; IAU 1980 was off
+  by up to 18 mas over 1850–2140).
 * **Apparent place.**  Iterated light-time, relativistic light deflection
   by the Sun (finite-distance form: up to ~1.7" at the solar limb for a body
   behind the Sun, ~0 for one in front of it; inside the unobservable solar disc
