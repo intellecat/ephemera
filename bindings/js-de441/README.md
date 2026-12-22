@@ -2,7 +2,7 @@
 
 # @astrologer/ephemera-de441
 
-**NASA JPL DE441** tables for **3000 BC – AD 3000** for [`@astrologer/ephemera`](https://www.npmjs.com/package/@astrologer/ephemera) 1.1.0-rc.4 or later: the Sun, Moon, planets and Pluto for dates outside the 1550–2650 range of [`@astrologer/ephemera-de440`](https://www.npmjs.com/package/@astrologer/ephemera-de440). MIT licensed, zero dependencies.
+**NASA JPL DE441** tables for **3000 BC – AD 3000** for [`@astrologer/ephemera`](https://www.npmjs.com/package/@astrologer/ephemera) 1.1 or later: the Sun, Moon, planets and Pluto for dates outside the 1550–2650 range of [`@astrologer/ephemera-de440`](https://www.npmjs.com/package/@astrologer/ephemera-de440). MIT licensed, zero dependencies.
 
 - **Accurate:** within 0.002″ of DE441, as the DE440 tables are of DE440.
 - **Six files, 17.7 MB:** 3.6 MB per millennium (`-3000`, `-2000`, `-1000`, `0`), plus 1000–1550 (2.0 MB) and 2650–3000 (1.2 MB). Load only the ones you need.
@@ -83,7 +83,7 @@ readDe441(start): Promise<Uint8Array>
 readDe441Sync(start): Uint8Array
 ```
 
-`loadDe441` throws for a core older than 1.1.0-rc.4, which cannot read these
+`loadDe441` throws for a core older than 1.1, which cannot read these
 tables (table format 5).
 
 ## Licence

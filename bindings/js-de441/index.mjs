@@ -1,6 +1,6 @@
 // @astrologer/ephemera-de441 -- JPL DE441 millennium tables for 3000 BC -
 // AD 3000 outside DE440's 1550-2650 (0.002" accuracy), for
-// @astrologer/ephemera >= 1.1.0-rc.4 (format 5 tables, long-term precession).
+// @astrologer/ephemera >= 1.1 (format 5 tables, long-term precession).
 //
 // Years are astronomical: 0 is 1 BC, -500 is 501 BC.
 //
@@ -37,7 +37,7 @@ function assetUrl(start) {
 }
 
 /* The tables are table format 5 (the Moon in its orbital plane, Mercury
- * minus a Kepler ellipse), read from @astrologer/ephemera 1.1.0-rc.4 on, and
+ * minus a Kepler ellipse), read from @astrologer/ephemera 1.1 on, and
  * they need its long-term precession. */
 function checkCore(eph) {
   const v = typeof eph.version === 'function' ? eph.version() : '';
@@ -50,7 +50,7 @@ function checkCore(eph) {
     if (key[i] !== min[i]) { ok = key[i] > min[i]; break; }
   }
   if (!ok)
-    throw new Error(`@astrologer/ephemera-de441 needs @astrologer/ephemera >= 1.1.0-rc.4 (this core is ${v || 'unknown'})`);
+    throw new Error(`@astrologer/ephemera-de441 needs @astrologer/ephemera >= 1.1.0 (this core is ${v || 'unknown'})`);
 }
 
 export async function readDe441(start) {

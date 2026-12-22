@@ -37,7 +37,7 @@ Functions, optional parameters and result fields may be added.
 - A 1.x library reads every data file published up to its own release,
   and the files of 0.6 (container version 3).  A file published later may
   need a later 1.x library: the DE441 tables of 1.1 (table format 5) are
-  read from 1.1.0-rc.4 on, and `loadDe441` says so for an older core.
+  read from 1.1 on, and `loadDe441` says so for an older core.
 - A library rejects a file it cannot use: one with an unknown container
   version, a bad checksum, or no section it recognises.  Loading then fails
   (`eph_load_file` returns -1, `loadData` returns false); it never succeeds
