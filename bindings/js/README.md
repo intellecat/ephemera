@@ -78,12 +78,12 @@ Built as a drop-in, **MIT-licensed alternative to Swiss Ephemeris** for commerci
 | **Built-in data (1550–2650)** | **83 KB** (~0.5″ planets, Sun, Moon, Pluto) | Moshier mode (up to 3.2″ Moon, 2.5″ Pluto error) |
 | **High-precision DE440** | **0.002″ median**, ~488 KB/century (`@astrologer/ephemera-de440`) | ~2 MB per 600 years (`.se1`) |
 | **WASM speed (DE440)** | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
-| **Date range** | 13,000 BC – AD 17,000 at 0.002″, 107 MB (`@astrologer/ephemera-de441`: 3000 BC – AD 3000, 17.7 MB; the full span on GitHub) | 13,000 BC – AD 17,000 at 0.002″, 118 MB |
-| **Far from 2000** | **frame and sidereal time per ERFA's long-term precession; every eclipse of NASA's canon (2000 BC – AD 2800) found** | its own long-term models (sidereal time 40′ apart at 3000 BC) |
+| **13,000 BC – AD 17,000 at 0.002″** | **112 MB** (`@astrologer/ephemera-de441`: 3000 BC – AD 3000, 17.7 MB) | 118 MB |
+| **Far from 2000** | **sidereal time 10″ at 3000 BC; all of NASA's eclipses found** | 40′; skips some after AD 12,000 |
 | **House systems** | 14 | **~25** |
-| **Verification** | Tested against JPL DE440/DE441, NASA Canon, ERFA & IAE, and compared function by function with Swiss Ephemeris over 13,000 BC – AD 17,000 | Long track record in astrology software |
+| **Verification** | Tested against JPL, NASA, ERFA & IAE | Long track record in astrology software |
 
-The [measured comparison](https://github.com/intellecat/ephemera#compared-with-swiss-ephemeris-swisseph--sweph) has the details, including where Swiss Ephemeris is ahead.
+How we measured, and where Swiss Ephemeris is ahead: [accuracy](https://github.com/intellecat/ephemera/blob/main/docs/accuracy.md#compared-with-swiss-ephemeris).
 
 ## Recipes
 

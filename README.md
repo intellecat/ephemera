@@ -65,36 +65,19 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 |---|---|---|
 | Licence | **MIT** | AGPL or paid commercial licence |
 | WebAssembly core | **131 KB (53 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
-| Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | Moshier mode needs no files, but is up to 3.2″ off for the Moon and 2.5″ for Pluto (1850–2140) |
-| High-precision data | 0.03″ max, 0.002″ median: 5.3 MB for 1550–2650 (~488 KB/century, `@astrologer/ephemera-de440`) | about 2 MB per 600 years (1800–2400) |
-| WASM speed (DE440) | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
-| Date range | 1550–2650 (DE440) and **13,000 BC – AD 17,000 (DE441) at 0.002″: 107 MB** (17.7 MB on npm for 3000 BC – AD 3000) | 13,000 BC – AD 17,000 at 0.002″: 118 MB |
-| Long-term precession | **Vondrák et al. (2011), within 0.001 mas of ERFA** | its own model: 6″ from ERFA's at 2000 BC, 36″ at 11,000 BC |
-| Sidereal time (houses, rise/set) far from 2000 | **within 0.5″ over AD 0–3000, 12″ at 3000 BC** | 5′ off at AD 0, 40′ at 3000 BC |
-| Eclipses | **all 1,721 of NASA's canon (2000 BC – AD 2800) found** | skips some central eclipses after AD 12,000 |
-| True lunar node, 3000 BC – AD 1000 | **0.1″ from DE441** | 71″ |
-| Osculating Lilith, 3000 BC – AD 1000 | 1.2″ (0.19″ median) | **0.8″ (0.13″ median)** |
+| Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | none (Moshier mode), but up to 3.2″ off |
+| High-precision data, 1550–2650 | 0.002″: 5.3 MB (`@astrologer/ephemera-de440`) | about 2 MB per 600 years |
+| WASM speed (DE440) | **~2 µs / position** | ~5.5 µs / position |
+| 13,000 BC – AD 17,000 at 0.002″ | **112 MB** (npm: 3000 BC – AD 3000, 17.7 MB) | 118 MB |
+| Sidereal time at AD 0 / 3000 BC | **0.4″ / 10″** | 5′ / 40′ |
+| Eclipses far from 2000 | **all of NASA's canon found** | skips some after AD 12,000 |
+| True node, 3000 BC – AD 1000 | **0.1″** | 71″ |
+| Osculating Lilith, 3000 BC – AD 1000 | 1.2″ | **0.8″** |
 | House systems | 14 | **~25** |
-| Asteroids | 1,083 pre-built (1900–2100) | **any numbered asteroid** from its own files |
-| Verification | tested against JPL, NASA, IAE and ERFA in this repository, and compared function by function with Swiss Ephemeris over 13,000 BC – AD 17,000 | long track record in astrology software |
+| Asteroids | 1,083 pre-built (1900–2100) | **any numbered asteroid** |
 
-**How we compared** (December 2026, Ephemera 1.1.0-rc.3, and rc.4 for the
-rows its DE441 tables and nutation changed, against Swiss Ephemeris 2.10.04
-with its full `.se1` files): 1,500 random dates over
-13,000 BC – AD 17,000 at random places, about 60 quantities (positions,
-houses, sidereal time, ayanamsas, stars, eclipses, crossings, rise and set),
-with Swiss Ephemeris given our ΔT so that UT results compare like for like.
-Each disagreement was settled against an independent reference: JPL DE441
-(via Skyfield), ERFA's long-term precession with the CIO locator integrated
-along its pole, and NASA's Five Millennium Canon.  The rows above are where
-one library was measurably closer to the reference; elsewhere the two agree
-within the differences of frame and ΔT model.  Swiss Ephemeris was used as a
-test oracle only: none of its code or data is in Ephemera.
-
-Far from 2000 both libraries are much finer than what limits accuracy
-there: ΔT, uncertain by minutes before about 500 BC and by hours at
-10,000 BC.  Ephemera follows the current standards for it (Stephenson,
-Morrison & Hohenkerk, 2021 update) and for the frame (Vondrák et al. 2011).
+Errors are against JPL DE440/DE441, NASA's eclipse canon and ERFA; how we
+measured, and more rows, in [accuracy](docs/accuracy.md#compared-with-swiss-ephemeris).
 
 ## Quick start
 
@@ -176,7 +159,7 @@ Load one planetary file; everything else is optional.
 | `eph-1as.bin` (built into the npm default) | 83 KB | ~0.5″ | planets, Sun, Moon, Pluto, 1550–2650 |
 | `eph-01as.bin` | 160 KB | ~0.2″ | the same |
 | `eph-full.bin` | 323 KB | ~0.15″ | the same |
-| `de440/de440-YEAR.bin` (`@astrologer/ephemera-de440`) | ~488 KB per century | 0.03″ (0.002″ median) | pure-Chebyshev DE440, per century |
+| `de440/de440-YEAR.bin` (`@astrologer/ephemera-de440`) | ~488 KB per century | 0.002″ (0.0002″ median) | pure-Chebyshev DE440, per century |
 | `de441/de441-YEAR.bin` (`@astrologer/ephemera-de441`) | ~3.6 MB per millennium | 0.002″ (0.0002″ median) | DE441 outside 1550–2650: 3000 BC – AD 3000 on npm, 13,000 BC – AD 17,000 in the release |
 | `eph-chiron.bin`, `eph-asteroids.bin` | 26 KB, 254 KB | 0.02″ | Chiron; Ceres to Vesta and Chiron, 1600–2500 |
 | `eph-stars.bin` | 21 KB | 0.015″ | 411 named stars |
