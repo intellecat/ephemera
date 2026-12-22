@@ -240,6 +240,47 @@ int main(int argc, char** argv) {
         }
     }
 
+    /* 9. Work budgets: body states computed (deterministic, unlike time) by
+     * eclipse searches near 2000, far from it and from hostile dates, about
+     * 25% above today's.  1.1.0-rc.2 refined every lunation before
+     * screening it and needed 1.6-1.8x these (5x the time on long searches). */
+    {
+        uint64_t& w = eph::work_counter();
+        auto per_eclipse = [&](double from, double to, bool lunar_too) {
+            w = 0;
+            int n = 0;
+            for (double jd = from;;) {
+                eph_solar_eclipse e;
+                if (eph_solar_eclipse_next(jd, 1, &e) || e.maximum > to) break;
+                jd = e.maximum + 1;
+                ++n;
+            }
+            for (double jd = from; lunar_too;) {
+                eph_lunar_eclipse e;
+                if (eph_lunar_eclipse_next(jd, 1, &e) || e.maximum > to) break;
+                jd = e.maximum + 1;
+                ++n;
+            }
+            return n ? (double)w / n : 1e9;
+        };
+        const double modern = per_eclipse(2415020.5, 2488070.5, true);   /* 1900-2100 */
+        const double ancient = per_eclipse(eph::J2000 - 4000 * 365.25,   /* 2000 BC   */
+                                           eph::J2000 - 3800 * 365.25, false);
+        w = 0;
+        eph_solar_eclipse se;
+        eph_lunar_eclipse le;
+        for (double jd : {1e7, -5e6, 3e7}) {
+            eph_solar_eclipse_next(jd, 1, &se);
+            eph_lunar_eclipse_next(jd, -1, &le);
+        }
+        const double hostile = (double)w;
+        std::printf("work: %.0f states per eclipse 1900-2100, %.0f at 2000 BC, %.0f for hostile dates\n",
+                    modern, ancient, hostile);
+        check(modern < 95, "work per eclipse, 1900-2100", 2000, modern);
+        check(ancient < 102, "work per eclipse, 2000 BC", -2000, ancient);
+        check(hostile < 81000, "work for hostile dates", 0, hostile);
+    }
+
     if (failures) {
         std::printf("%d long-term checks failed.\n", failures);
         return 1;
