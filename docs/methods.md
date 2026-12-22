@@ -17,7 +17,8 @@ Internally it evaluates:
   (Horizons' span for them).  Apparent positions match Horizons to ~0.02".
 * Chebyshev intervals for Pluto fitted to JPL DE440 (0.03" over 1550-2650),
   and DE440 corrections for VSOP87D and ELP2000-82B over 1550-2650.
-* **IAU 2000B** nutation (77 terms), a rotation from the series' native
+* **IAU 2000B** nutation (77 terms, with the full polynomials of the
+  Delaunay arguments, so it holds far from 2000), a rotation from the series' native
   IAU-1976 frame to the **IAU-2006** ecliptic of date (the frame Swiss
   Ephemeris and JPL Horizons use), with the long-term precession of
   **Vondrák, Capitaine & Wallace (2011)** outside 1550–2650 (blended over

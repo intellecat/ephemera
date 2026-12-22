@@ -459,18 +459,22 @@ void nutation_with_rates(double jd_tt, double& dpsi, double& deps,
     const double T = (jd_tt - J2000) / DAYS_PER_CENTURY;
     const double turn = 1296000.0; /* arcsec */
 
-    constexpr double kLRate = 1717915923.2178 * ARCSEC / DAYS_PER_CENTURY;
-    constexpr double kLpRate = 129596581.0481 * ARCSEC / DAYS_PER_CENTURY;
-    constexpr double kFRate = 1739527262.8478 * ARCSEC / DAYS_PER_CENTURY;
-    constexpr double kDRate = 1602961601.2090 * ARCSEC / DAYS_PER_CENTURY;
-    constexpr double kOmRate = -6962890.5431 * ARCSEC / DAYS_PER_CENTURY;
-
-    /* Delaunay arguments (Simon et al. 1994). */
-    const double l = std::fmod(485868.249036 + 1717915923.2178 * T, turn) * ARCSEC;
-    const double lp = std::fmod(1287104.79305 + 129596581.0481 * T, turn) * ARCSEC;
-    const double f = std::fmod(335779.526232 + 1739527262.8478 * T, turn) * ARCSEC;
-    const double d = std::fmod(1072260.70369 + 1602961601.2090 * T, turn) * ARCSEC;
-    const double om = std::fmod(450160.398036 - 6962890.5431 * T, turn) * ARCSEC;
+    /* Delaunay arguments with their full polynomials (Simon et al. 1994,
+     * IERS Conventions 2003 eq. 5.43).  IAU 2000B keeps only the linear
+     * terms, which is enough near 2000 but not far from it: the node's
+     * 7.5" T^2 alone put the nutation 1.4" off at 3000 BC and 7.8" at
+     * 12,000 BC (against IAU 2000A).  Near 2000 the difference is below
+     * 0.0001". */
+    auto arg = [&](double c0, double c1, double c2, double c3, double c4, double& rate) {
+        rate = (c1 + T * (2.0 * c2 + T * (3.0 * c3 + T * 4.0 * c4))) * ARCSEC / DAYS_PER_CENTURY;
+        return std::fmod(c0 + T * (c1 + T * (c2 + T * (c3 + T * c4))), turn) * ARCSEC;
+    };
+    double l_rate, lp_rate, f_rate, d_rate, om_rate;
+    const double l = arg(485868.249036, 1717915923.2178, 31.8792, 0.051635, -0.00024470, l_rate);
+    const double lp = arg(1287104.79305, 129596581.0481, -0.5532, 0.000136, -0.00001149, lp_rate);
+    const double f = arg(335779.526232, 1739527262.8478, -12.7512, -0.001037, 0.00000417, f_rate);
+    const double d = arg(1072260.70369, 1602961601.2090, -6.3706, 0.006593, -0.00003169, d_rate);
+    const double om = arg(450160.398036, -6962890.5431, 7.4722, 0.007702, -0.00005939, om_rate);
 
     CS tl[4], tlp[3], tf[3], td[5], tom[3];
     cs_table(l, tl, 3);
@@ -492,8 +496,8 @@ void nutation_with_rates(double jd_tt, double& dpsi, double& deps,
         const double ec = t.ec + t.ect * T;
         dp += ps * cs.s + t.pc * cs.c;
         de += ec * cs.c + t.es * cs.s;
-        const double rate = t.l * kLRate + t.lp * kLpRate + t.f * kFRate +
-                            t.d * kDRate + t.om * kOmRate;
+        const double rate = t.l * l_rate + t.lp * lp_rate + t.f * f_rate +
+                            t.d * d_rate + t.om * om_rate;
         dp_dot += (t.pst / DAYS_PER_CENTURY) * cs.s +
                   rate * (ps * cs.c - t.pc * cs.s);
         de_dot += (t.ect / DAYS_PER_CENTURY) * cs.c +
