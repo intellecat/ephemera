@@ -4,7 +4,7 @@
   <h3>The MIT-licensed Swiss Ephemeris (<code>sweph</code>) alternative — with NASA JPL DE440 precision.</h3>
 
   <p>
-    Natal charts, planetary positions, 14 house systems, 42 tropical &amp; Vedic ayanamsas, solar &amp; lunar eclipses,<br>
+    Natal charts, planetary positions, 22 house systems, 42 tropical &amp; Vedic ayanamsas, solar &amp; lunar eclipses,<br>
     rise/set/twilight, 411 fixed stars, and 1,000+ asteroids — in a <strong>53 KB</strong> WebAssembly core with <strong>zero dependencies</strong>.
   </p>
 
@@ -80,7 +80,7 @@ Built as a drop-in, **MIT-licensed alternative to Swiss Ephemeris** for commerci
 | **WASM speed (DE440)** | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
 | **13,000 BC – AD 17,000 at 0.002″** | **112 MB** (`@astrologer/ephemera-de441`: 3000 BC – AD 3000, 17.7 MB) | 118 MB |
 | **Far from 2000** | **sidereal time 10″ at 3000 BC; all of NASA's eclipses found** | 40′; skips some after AD 12,000 |
-| **House systems** | 14 | **~25** |
+| **House systems** | 22 | 24 (adds Gauquelin sectors) |
 | **Verification** | Tested against JPL, NASA, ERFA & IAE | Long track record in astrology software |
 
 How we measured, and where Swiss Ephemeris is ahead: [accuracy](https://github.com/intellecat/ephemera/blob/main/docs/accuracy.md#compared-with-swiss-ephemeris).
@@ -188,7 +188,7 @@ const regulus = eph.starPosition(eph.starFind('Regulus'), jd); // 150.20° (0°1
 <summary><strong>Supported Bodies (28 + 1,083 Minor Planets), House Systems (14) &amp; Ayanamsas (42)</strong></summary>
 
 - **Bodies (`Body`):** `Sun`, `Moon`, `Mercury`, `Venus`, `Earth`, `Mars`, `Jupiter`, `Saturn`, `Uranus`, `Neptune`, `Pluto`, `Ceres`, `Pallas`, `Juno`, `Vesta`, `Chiron`, `MeanNode`, `TrueNode`, `MeanLilith`, `OscuLilith`, plus Hamburg School Uranian points (`Cupido`, `Hades`, `Zeus`, `Kronos`, `Apollon`, `Admetos`, `Vulkanus`, `Poseidon`) and any loaded minor planet via `minorBody()`.
-- **House Systems (`HouseSystem`):** `WholeSign`, `Equal`, `Porphyry`, `Placidus`, `Koch`, `Regiomontanus`, `Campanus`, `Alcabitius`, `Topocentric`, `Vehlow`, `EqualMC`, `EqualAries`, `Meridian`, `Morinus` — plus `houseAngles()` (Ascendant, MC, ARMC, Vertex, Equatorial Ascendant, Koch/Munkasey Co-Ascendants, Polar Ascendant) and polar-safe fallback reporting in `housesInfo()`.
+- **House Systems (`HouseSystem`):** `WholeSign`, `Equal`, `Porphyry`, `Placidus`, `Koch`, `Regiomontanus`, `Campanus`, `Alcabitius`, `Topocentric`, `Vehlow`, `EqualMC`, `EqualAries`, `Meridian`, `Morinus`, `Carter`, `Horizon`, `Krusinski`, `APC`, `Sripati`, `PullenSD`, `PullenSR`, `Sunshine` — plus `houseAngles()` (Ascendant, MC, ARMC, Vertex, Equatorial Ascendant, Koch/Munkasey Co-Ascendants, Polar Ascendant) and polar-safe fallback reporting in `housesInfo()`.
 - **Ayanamsas (`Ayanamsa`):** `Lahiri` (plus `Lahiri1940`, `LahiriVp285`, `LahiriIcrc`), `FaganBradley`, `Raman`, `Krishnamurti` (KP + Senthilathiban), `Yukteshwar`, `DeLuce`, `UshaShashi`, `DjwhalKhul`, `JnBhasin`, Babylonian (`Kugler1–3`, `Huber`, `EtaPiscium`, `Aldebaran`, `Britton`), `Hipparchos`, `Sassanian`, `J2000`/`J1900`/`B1950`, `Suryasiddhanta` & `Aryabhata` variants, `VettiusValens`, `Skydram`, `GalacticEquatorFiorenza`, 7 star-anchored systems (`TrueCitra`, `TrueRevati`, `TruePushya`, `TrueMula`, `GalacticCenter`, `GalacticCenterBrand`, `GalacticCenterCochrane`), plus `ayanamsaCustom()`.
 
 </details>

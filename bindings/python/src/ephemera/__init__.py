@@ -130,6 +130,14 @@ class HouseSystem(IntEnum):
     EQUAL_ARIES = 11
     MERIDIAN = 12
     MORINUS = 13
+    CARTER = 14
+    HORIZON = 15
+    KRUSINSKI = 16
+    APC = 17
+    SRIPATI = 18
+    PULLEN_SD = 19
+    PULLEN_SR = 20
+    SUNSHINE = 21
 
 
 class OrbitMethod(IntEnum):

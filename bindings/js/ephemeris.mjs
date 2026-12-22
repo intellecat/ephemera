@@ -68,7 +68,8 @@ export const Ayanamsa = Object.freeze({
 export const HouseSystem = Object.freeze({
   WholeSign: 0, Equal: 1, Porphyry: 2, Placidus: 3, Koch: 4, Regiomontanus: 5,
   Campanus: 6, Alcabitius: 7, Topocentric: 8, Vehlow: 9, EqualMC: 10,
-  EqualAries: 11, Meridian: 12, Morinus: 13,
+  EqualAries: 11, Meridian: 12, Morinus: 13, Carter: 14, Horizon: 15,
+  Krusinski: 16, APC: 17, Sripati: 18, PullenSD: 19, PullenSR: 20, Sunshine: 21,
 });
 
 export const OrbitMethod = Object.freeze({ Mean: 0, Osculating: 1 });
