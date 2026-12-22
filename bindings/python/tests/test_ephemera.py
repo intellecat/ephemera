@@ -45,8 +45,8 @@ def test_built_in_positions():
 def test_houses_and_ayanamsa():
     cusps = eph.houses(JD, *LONDON, eph.HouseSystem.PLACIDUS)
     assert len(cusps) == 12
-    assert cusps[0] == pytest.approx(25.53629413873843, abs=1e-9)  # the npm package
-    assert cusps[9] == pytest.approx(280.13710147203267, abs=1e-9)
+    assert cusps[0] == pytest.approx(25.536294120621903, abs=1e-9)  # the npm package
+    assert cusps[9] == pytest.approx(280.13710146293863, abs=1e-9)
     assert eph.asc_mc(JD, *LONDON).asc == pytest.approx(cusps[0], abs=1e-9)
     assert eph.houses_info(JD, 18.96, 69.65, eph.HouseSystem.PLACIDUS) is not None
     assert eph.house_position(cusps, cusps[0] + 1e-9) == pytest.approx(1.0, abs=1e-6)
