@@ -1,18 +1,19 @@
 # The Python package pyephemera: an sdist staged by `make python`, wheels
 # built from it by cibuildwheel on each platform and tested there, and on a
 # python-v* tag, published to PyPI (trusted publishing, no token).  The macOS
-# wheels are built only for a release tag or a manual run (Actions > Python >
-# Run workflow, worth doing before tagging): macOS jobs on pull requests were
-# often cancelled waiting for a runner.
+# wheels are built on Linux with Zig (tools/mac_wheels.py), because macOS
+# runners often keep a job queued until it is cancelled.  They are tested on a
+# Mac after each merge to main, or in a manual run (Actions > Python > Run
+# workflow); no release waits for that.
 name: Python
 
 on:
   push:
     branches: [main]
     tags: ["python-v*"]
-    paths: ["src/**", "include/**", "data/**", "bindings/python/**", "Makefile", ".github/workflows/python.yml"]
+    paths: ["src/**", "include/**", "data/**", "bindings/python/**", "tools/mac_wheels.py", "Makefile", ".github/workflows/python.yml"]
   pull_request:
-    paths: ["src/**", "include/**", "data/**", "bindings/python/**", "Makefile", ".github/workflows/python.yml"]
+    paths: ["src/**", "include/**", "data/**", "bindings/python/**", "tools/mac_wheels.py", "Makefile", ".github/workflows/python.yml"]
   workflow_dispatch:
 
 jobs:
@@ -35,9 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/python-v') || github.event_name == 'workflow_dispatch')
-          && '["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "windows-latest"]'
-          || '["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest"]') }}
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/download-artifact@v4
@@ -49,17 +48,62 @@ jobs:
           python-version: "3.12"
       - name: Build and test the wheels
         shell: bash
-        env:
-          CIBW_ARCHS_MACOS: x86_64 arm64
         run: pipx run cibuildwheel==2.23.3 dist/pyephemera-*.tar.gz --output-dir wheelhouse
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
 
+  mac-wheels:
+    needs: wheels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: latest
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels-ubuntu-latest
+          path: linux
+      - run: make python
+      - run: python3 tools/mac_wheels.py build/python linux/*manylinux*x86_64.whl wheelhouse
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-macos
+          path: wheelhouse/*.whl
+
+  # Not needed by publish: a macOS runner may take hours to come.
+  test-mac:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    needs: mac-wheels
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.arch }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels-macos
+          path: wheels
+      - run: python -m pip install -q pytest && python -m pip install --no-index --find-links wheels pyephemera
+      - run: python -c "import platform, ephemera; print(platform.machine(), platform.mac_ver()[0], ephemera.__version__, ephemera.native_version())"
+      - run: python -m pytest bindings/python/tests -q
+      - name: Every value as on Linux
+        run: |
+          python tests/bindings/cases.py emit py > cases_py.py
+          python cases_py.py data/eph-stars.bin data/eph-minor.bin > out.txt
+          python tests/bindings/cases.py check py out.txt
+
   publish:
     if: startsWith(github.ref, 'refs/tags/python-v')
-    needs: [sdist, wheels]
+    needs: [sdist, wheels, mac-wheels]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

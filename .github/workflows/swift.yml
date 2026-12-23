@@ -1,5 +1,7 @@
-# The Swift package (Package.swift, bindings/swift): tests on macOS and
-# Linux, and a build for the iOS simulator.
+# The Swift package (Package.swift, bindings/swift): tests on Linux, and, only
+# after a merge to main or in a manual run, on macOS with a build for the iOS
+# simulator.  macOS runners often keep a job queued until it is cancelled, so
+# nothing waits for them; the code has no part that is specific to Apple.
 name: Swift
 
 on:
@@ -15,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +26,7 @@ jobs:
       - run: swift test
 
   ios:
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
