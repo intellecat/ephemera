@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipes: birth chart, transits, eclipses, sunrise | Ephemera</title>
+<meta name="description" content="Copy-ready programs in JavaScript, Python, Swift, Kotlin and C: birth and sidereal charts, transits, returns, eclipses, sunrise, twilight and retrogrades.">
+<link rel="canonical" href="https://ephemera.astrologer.com.br/docs/recipes/">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ephemera">
+<meta property="og:url" content="https://ephemera.astrologer.com.br/docs/recipes/">
+<meta property="og:title" content="Recipes: birth chart, transits, eclipses, sunrise | Ephemera">
+<meta property="og:description" content="Copy-ready programs in JavaScript, Python, Swift, Kotlin and C: birth and sidereal charts, transits, returns, eclipses, sunrise, twilight and retrogrades.">
+<meta property="og:image" content="https://ephemera.astrologer.com.br/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/docs.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Recipes: birth chart, transits, eclipses, sunrise","description":"Copy-ready programs in JavaScript, Python, Swift, Kotlin and C: birth and sidereal charts, transits, returns, eclipses, sunrise, twilight and retrogrades.","url":"https://ephemera.astrologer.com.br/docs/recipes/","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Ephemera","url":"https://ephemera.astrologer.com.br/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ephemera","item":"https://ephemera.astrologer.com.br/"},{"@type":"ListItem","position":2,"name":"Recipes","item":"https://ephemera.astrologer.com.br/docs/recipes/"}]}]}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.theme||'dark'}catch{}</script>
+</head>
+<body>
+<header class="nav"><div class="container nav-inner"><a class="brand" href="/" aria-label="Ephemera">
+      <svg class="brand-mark" viewBox="22 22 172 156" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="18">
+          <path d="M164 100 A64 64 0 1 0 141.14 149.03"/>
+          <line x1="36" y1="100" x2="146" y2="100"/>
+        </g>
+        <circle cx="164" cy="100" r="20" fill="var(--accent)"/>
+      </svg>
+      <svg class="brand-wordmark" viewBox="3 -36 339 37" aria-hidden="true">
+        <path fill="currentColor" d="M5.488529924665179 0.0H22.3427978515625V-2.5256312779017858H5.488529924665179ZM5.488529924665179 -31.474368722098212H22.3427978515625V-34.0H5.488529924665179ZM5.488529924665179 -17.369195033482143H21.37136928013393V-19.894826311383927H5.488529924665179ZM4.080011858258929 -34.0V0.0H6.77078125V-34.0ZM45.560011858258925 -34.0V0.0H48.250781249999996V-34.0ZM47.0656787109375 -31.474368722098212H53.525649065290175Q57.25596086774553 -31.474368722098212 59.60197806222098 -29.54606166294643Q61.94799525669643 -27.617754603794644 61.94799525669643 -23.93600830078125Q61.94799525669643 -20.283403669084823 59.60197806222098 -18.340525774274553Q57.25596086774553 -16.397647879464287 53.525649065290175 -16.397647879464287H47.0656787109375V-13.8720166015625H53.525649065290175Q56.731357421874996 -13.8720166015625 59.23278006417411 -15.081443394252233Q61.73420270647321 -16.290870186941966 63.18648367745536 -18.559153529575894Q64.6387646484375 -20.82743687220982 64.6387646484375 -23.93600830078125Q64.6387646484375 -27.093151157924108 63.18648367745536 -29.337148786272323Q61.73420270647321 -31.581146414620534 59.23278006417411 -32.79057320731027Q56.731357421874996 -34.0 53.525649065290175 -34.0H47.0656787109375ZM87.83653111049107 -17.233186732700894H110.76222167968749V-19.758818010602678H87.83653111049107ZM108.96513811383929 -34.0V0.0H111.65590750558036V-34.0ZM86.40858328683035 -34.0V0.0H89.09935267857142V-34.0ZM136.77710135323662 0.0H153.63136928013392V-2.5256312779017858H136.77710135323662ZM136.77710135323662 -31.474368722098212H153.63136928013392V-34.0H136.77710135323662ZM136.77710135323662 -17.369195033482143H152.65994070870536V-19.894826311383927H136.77710135323662ZM135.36858328683036 -34.0V0.0H138.05935267857143V-34.0ZM180.68567278180802 -26.8990966796875 192.63429757254463 -3.9343331473214285 204.58292236328123 -26.8990966796875 207.47780203683035 0.0H210.16857142857143L206.23429757254462 -35.31140485491071L192.63429757254463 -9.189599260602678L179.03429757254463 -35.31140485491071L175.10002371651785 0.0H177.79079310825892ZM233.53138706752233 0.0H250.38565499441964V-2.5256312779017858H233.53138706752233ZM233.53138706752233 -31.474368722098212H250.38565499441964V-34.0H233.53138706752233ZM233.53138706752233 -17.369195033482143H249.41422642299108V-19.894826311383927H233.53138706752233ZM232.12286900111607 -34.0V0.0H234.81363839285714V-34.0ZM279.3634214564732 -16.213109654017856 290.6319691685267 0.0H293.9638612583705L282.3650373186384 -16.213109654017856ZM273.60286900111606 -34.0V0.0H276.29363839285713V-34.0ZM275.01138706752226 -31.60064732142857H281.37420863560266Q283.96794782366067 -31.60064732142857 285.9545382254464 -30.745785435267855Q287.9411286272321 -29.890923549107143 289.07285417829235 -28.239483119419642Q290.20457972935264 -26.58804268973214 290.20457972935264 -24.13030587332589Q290.20457972935264 -21.691998814174106 289.0825690569196 -20.021128627232144Q287.96055838448655 -18.35025844029018 285.9642531040736 -17.495396554129464Q283.96794782366067 -16.64053466796875 281.37420863560266 -16.64053466796875H275.01138706752226V-14.260611746651785H281.37420863560266Q284.6770657784598 -14.260611746651785 287.265922328404 -15.421464146205356Q289.85477887834816 -16.58231654575893 291.37506399972096 -18.802025495256697Q292.8953491210937 -21.021734444754465 292.8953491210937 -24.13030587332589Q292.8953491210937 -27.28744873046875 291.37506399972096 -29.482871965680804Q289.85477887834816 -31.678295200892858 287.265922328404 -32.83914760044643Q284.6770657784598 -34.0 281.37420863560266 -34.0H275.01138706752226ZM317.258835797991 -11.404644949776786H334.7056609235491L333.83141078404014 -13.930276227678572H318.13308593749997ZM325.9142501395089 -29.16245884486607 332.6171606445312 -12.939447544642857 332.86972377232144 -12.29832484654018 337.92115827287944 0.0H340.9227741350446L325.9142501395089 -35.31140485491071L310.9057261439732 0.0H313.9073420061384L319.0364896065848 -12.473174874441964L319.289052734375 -13.075443987165178Z"/>
+      </svg>
+    </a>
+<nav class="nav-links" aria-label="Primary"><a href="/docs/getting-started/">Docs</a><a href="/docs/from-swiss-ephemeris/">From Swiss Ephemeris</a><a href="/#explorer">Explorer</a></nav>
+<div class="nav-actions"><button id="theme-toggle" class="nav-icon-btn" type="button" aria-label="Toggle color theme" title="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button><a class="nav-pill" href="https://github.com/intellecat/ephemera" target="_blank" rel="noopener">
+        <svg class="icon-gh" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+        </svg>
+        <span>GitHub</span>
+      </a></div></div></header>
+<div class="container docs"><nav class="side" aria-label="Documentation"><a href="/docs/getting-started/">Getting started</a><a href="/docs/from-swiss-ephemeris/">Coming from Swiss Ephemeris</a><a href="/docs/recipes/" aria-current="page">Recipes</a><a href="/docs/guide/">Guide</a><a href="/docs/data/">Data files</a><a href="/docs/accuracy/">Accuracy</a><a href="/docs/methods/">Methods</a></nav>
+<main class="prose"><details class="toc"><summary>On this page</summary><a href="#birth-chart-from-a-local-time">Birth chart from a local time</a><a href="#sidereal-vedic-chart">Sidereal (Vedic) chart</a><a href="#transits-and-returns">Transits and returns</a><a href="#the-next-eclipse-and-whether-you-can-see-it">The next eclipse, and whether you can see it</a><a href="#sunrise-sunset-and-twilight">Sunrise, sunset and twilight</a><a href="#retrograde-periods">Retrograde periods</a></details>
+<h1>Recipes</h1>
+<p>Complete programs for everyday tasks, in JavaScript, Python, Swift, Kotlin and C.
+Each one runs as it is and prints the output shown.  They need only the data
+built into the packages; the C programs load <code>data/eph-1as.bin</code> from the
+repository.  To install, see <a href="/docs/getting-started/">getting started</a>.</p>
+<h2 id="birth-chart-from-a-local-time"><a class="anchor" href="#birth-chart-from-a-local-time">Birth chart from a local time</a></h2>
+<p>Convert the local time to UTC with your platform&#39;s own time zone data, then to a
+Julian day.  Born in London on 15 June 1990 at 14:30, which is 13:30 UTC.</p>
+<pre tabindex="0"><code class="language-text">Sun 84.19 house 9
+Moon 346.19 house 5
+Mercury 65.80 house 8
+Ascendant 191.24</code></pre>
+<p><strong>JavaScript</strong></p>
+<pre tabindex="0"><code class="language-js">import { createEphemera, Body, HouseSystem } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const lon = -0.1278, lat = 51.5074;                       // east and north are positive
+
+const t = new Date('1990-06-15T14:30:00+01:00');          // with the UTC offset of that day
+const { jdUt } = eph.utcToJd(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(),
+                             t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds());
+
+const { cusps, fallback } = eph.housesInfo(jdUt, lon, lat, HouseSystem.Placidus);
+for (const body of [Body.Sun, Body.Moon, Body.Mercury]) {
+  const p = eph.position(body, jdUt);
+  console.log(eph.bodyName(body), p.longitude.toFixed(2), 'house', Math.floor(eph.housePosition(cusps, p.longitude)));
+}
+console.log('Ascendant', eph.houseAngles(jdUt, lon, lat).ascendant.toFixed(2));
+if (fallback) console.log('Placidus is undefined here: these are Porphyry houses');</code></pre>
+<p><strong>Python</strong></p>
+<pre tabindex="0"><code class="language-python">from datetime import datetime
+from zoneinfo import ZoneInfo
+import ephemera as eph
+
+lon, lat = -0.1278, 51.5074                               # east and north are positive
+
+t = datetime(1990, 6, 15, 14, 30, tzinfo=ZoneInfo(&quot;Europe/London&quot;))
+jd = eph.utc_to_jd(t).jd_ut
+
+cusps, fallback = eph.houses_info(jd, lon, lat, eph.HouseSystem.PLACIDUS)
+for body in (eph.Body.SUN, eph.Body.MOON, eph.Body.MERCURY):
+    p = eph.position(body, jd)
+    print(eph.body_name(body), f&quot;{p.longitude:.2f}&quot;, &quot;house&quot;, int(eph.house_position(cusps, p.longitude)))
+print(&quot;Ascendant&quot;, f&quot;{eph.house_angles(jd, lon, lat).ascendant:.2f}&quot;)
+if fallback:
+    print(&quot;Placidus is undefined here: these are Porphyry houses&quot;)</code></pre>
+<p><strong>Swift</strong></p>
+<pre tabindex="0"><code class="language-swift">import Ephemera
+import Foundation
+
+let lon = -0.1278, lat = 51.5074                          // east and north are positive
+
+var local = DateComponents(year: 1990, month: 6, day: 15, hour: 14, minute: 30)
+local.timeZone = TimeZone(identifier: &quot;Europe/London&quot;)
+let birth = Calendar(identifier: .gregorian).date(from: local)!
+let jd = Ephemera.julianDates(birth).ut
+
+let houses = Ephemera.housesInfo(jdUT: jd, longitude: lon, latitude: lat, system: .placidus)!
+for body in [Ephemera.Body.sun, .moon, .mercury] {
+    let p = Ephemera.position(body, jdUT: jd)!
+    let house = Int(Ephemera.housePosition(cusps: houses.cusps, longitude: p.longitude))
+    print(Ephemera.name(of: body), String(format: &quot;%.2f&quot;, p.longitude), &quot;house&quot;, house)
+}
+print(&quot;Ascendant&quot;, String(format: &quot;%.2f&quot;, Ephemera.houseAngles(jdUT: jd, longitude: lon, latitude: lat).ascendant))
+if houses.fallback { print(&quot;Placidus is undefined here: these are Porphyry houses&quot;) }</code></pre>
+<p><strong>Kotlin</strong></p>
+<pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+val lon = -0.1278                                         // east and north are positive
+val lat = 51.5074
+
+val birth = LocalDateTime.of(1990, 6, 15, 14, 30).atZone(ZoneId.of(&quot;Europe/London&quot;))
+val jd = Ephemera.julianDates(birth.toInstant().toEpochMilli()).ut
+
+val houses = Ephemera.housesInfo(jd, lon, lat, HouseSystem.PLACIDUS)!!
+for (body in listOf(Body.SUN, Body.MOON, Body.MERCURY)) {
+    val p = Ephemera.position(body, jd)!!
+    val house = Ephemera.housePosition(houses.cusps, p.longitude).toInt()
+    println(&quot;${Ephemera.bodyName(body)} ${&quot;%.2f&quot;.format(p.longitude)} house $house&quot;)
+}
+println(&quot;Ascendant ${&quot;%.2f&quot;.format(Ephemera.houseAngles(jd, lon, lat).ascendant)}&quot;)
+if (houses.fallback) println(&quot;Placidus is undefined here: these are Porphyry houses&quot;)</code></pre>
+<p><strong>C</strong></p>
+<pre tabindex="0"><code class="language-c">#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+#define DEG (180.0 / 3.14159265358979323846)      /* the C API uses radians */
+
+int main(void) {
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
+    eph_observer london = {-0.1278 / DEG, 51.5074 / DEG, 0};  /* east and north are positive */
+
+    double jd_tt, jd;
+    eph_utc_to_jd(1990, 6, 15, 13, 30, 0.0, &amp;jd_tt, &amp;jd);     /* C has no time zones: pass UTC */
+
+    double cusps[12];
+    int fallback = eph_houses(jd, &amp;london, EPH_HOUSES_PLACIDUS, cusps);
+    const int bodies[] = {EPH_SUN, EPH_MOON, EPH_MERCURY};
+    for (int i = 0; i &lt; 3; ++i) {
+        eph_position p;
+        if (eph_position_apparent_ut(bodies[i], jd, &amp;p) != 0) return 1;
+        printf(&quot;%s %.2f house %d\n&quot;, eph_body_name(bodies[i]), p.longitude * DEG,
+               (int)eph_house_position(cusps, p.longitude));
+    }
+    eph_angles a;
+    eph_house_angles(jd, &amp;london, &amp;a);
+    printf(&quot;Ascendant %.2f\n&quot;, a.ascendant * DEG);
+    if (fallback == 1) printf(&quot;Placidus is undefined here: these are Porphyry houses\n&quot;);
+    return 0;
+}</code></pre>
+<p>A negative <code>longitudeSpeed</code> means the body is retrograde.  Very old birth times
+need care: check that your time zone data covers the year.</p>
+<h2 id="sidereal-vedic-chart"><a class="anchor" href="#sidereal-vedic-chart">Sidereal (Vedic) chart</a></h2>
+<p>Subtract the ayanamsa and the nutation in longitude from each tropical longitude,
+cusp or angle.  Lahiri, for New Delhi on 1 January 2026 at 12:00 UT.</p>
+<pre tabindex="0"><code class="language-text">Moon Taurus 20.00
+Ascendant Gemini 16.58</code></pre>
+<p><strong>JavaScript</strong></p>
+<pre tabindex="0"><code class="language-js">import { createEphemera, Body, Ayanamsa } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const signs = 'Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces'.split(' ');
+const jd = eph.julianDate(2026, 1, 1.5);
+
+const tt = eph.utToTt(jd);
+const offset = eph.ayanamsa(Ayanamsa.Lahiri, tt) + eph.nutation(tt).longitude;
+const sidereal = (longitude) =&gt; (longitude - offset + 360) % 360;
+
+const show = (name, x) =&gt; console.log(name, signs[Math.floor(x / 30)], (x % 30).toFixed(2));
+show('Moon', sidereal(eph.position(Body.Moon, jd).longitude));
+show('Ascendant', sidereal(eph.houseAngles(jd, 77.209, 28.6139).ascendant));</code></pre>
+<p><strong>Python</strong></p>
+<pre tabindex="0"><code class="language-python">import ephemera as eph
+
+signs = &quot;Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces&quot;.split()
+jd = eph.julian_date(2026, 1, 1.5)
+
+tt = eph.ut_to_tt(jd)
+offset = eph.ayanamsa(eph.Ayanamsa.LAHIRI, tt) + eph.nutation(tt).longitude
+
+for name, longitude in ((&quot;Moon&quot;, eph.position(eph.Body.MOON, jd).longitude),
+                        (&quot;Ascendant&quot;, eph.house_angles(jd, 77.209, 28.6139).ascendant)):
+    x = (longitude - offset) % 360
+    print(name, signs[int(x // 30)], f&quot;{x % 30:.2f}&quot;)</code></pre>
+<p><strong>Swift</strong></p>
+<pre tabindex="0"><code class="language-swift">import Ephemera
+import Foundation
+
+let signs = [&quot;Aries&quot;, &quot;Taurus&quot;, &quot;Gemini&quot;, &quot;Cancer&quot;, &quot;Leo&quot;, &quot;Virgo&quot;, &quot;Libra&quot;, &quot;Scorpio&quot;,
+             &quot;Sagittarius&quot;, &quot;Capricorn&quot;, &quot;Aquarius&quot;, &quot;Pisces&quot;]
+let jd = Ephemera.julianDate(2026, 1, 1.5)
+
+let tt = Ephemera.utToTT(jd)
+let offset = Ephemera.ayanamsa(.lahiri, jdTT: tt) + Ephemera.nutation(tt).longitude
+
+let moon = Ephemera.position(.moon, jdUT: jd)!.longitude
+let ascendant = Ephemera.houseAngles(jdUT: jd, longitude: 77.209, latitude: 28.6139).ascendant
+for (name, longitude) in [(&quot;Moon&quot;, moon), (&quot;Ascendant&quot;, ascendant)] {
+    let x = (longitude - offset + 360).truncatingRemainder(dividingBy: 360)
+    print(name, signs[Int(x / 30)], String(format: &quot;%.2f&quot;, x.truncatingRemainder(dividingBy: 30)))
+}</code></pre>
+<p><strong>Kotlin</strong></p>
+<pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
+
+val signs = &quot;Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces&quot;.split(&quot; &quot;)
+val jd = Ephemera.julianDate(2026, 1, 1.5)
+
+val tt = Ephemera.utToTt(jd)
+val offset = Ephemera.ayanamsa(Ayanamsa.LAHIRI, tt) + Ephemera.nutation(tt).longitude
+
+val moon = Ephemera.position(Body.MOON, jd)!!.longitude
+val ascendant = Ephemera.houseAngles(jd, 77.209, 28.6139).ascendant
+for ((name, longitude) in listOf(&quot;Moon&quot; to moon, &quot;Ascendant&quot; to ascendant)) {
+    val x = (longitude - offset + 360) % 360
+    println(&quot;$name ${signs[(x / 30).toInt()]} ${&quot;%.2f&quot;.format(x % 30)}&quot;)
+}</code></pre>
+<p><strong>C</strong></p>
+<pre tabindex="0"><code class="language-c">#include &lt;math.h&gt;
+#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+#define DEG (180.0 / 3.14159265358979323846)      /* the C API uses radians */
+
+static void show(const char* name, double longitude, double offset) {
+    static const char* signs[] = {&quot;Aries&quot;, &quot;Taurus&quot;, &quot;Gemini&quot;, &quot;Cancer&quot;, &quot;Leo&quot;, &quot;Virgo&quot;, &quot;Libra&quot;,
+                                  &quot;Scorpio&quot;, &quot;Sagittarius&quot;, &quot;Capricorn&quot;, &quot;Aquarius&quot;, &quot;Pisces&quot;};
+    double x = fmod((longitude - offset) * DEG + 360.0, 360.0);
+    printf(&quot;%s %s %.2f\n&quot;, name, signs[(int)(x / 30)], fmod(x, 30));
+}
+
+int main(void) {
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
+    double jd = eph_julian_date(2026, 1, 1.5), tt = eph_ut_to_tt(jd), dpsi, deps;
+    eph_nutation(tt, &amp;dpsi, &amp;deps);
+    double offset = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, tt) + dpsi;
+
+    eph_position moon;
+    eph_observer delhi = {77.209 / DEG, 28.6139 / DEG, 0};
+    eph_angles a;
+    eph_position_apparent_ut(EPH_MOON, jd, &amp;moon);
+    eph_house_angles(jd, &amp;delhi, &amp;a);
+    show(&quot;Moon&quot;, moon.longitude, offset);
+    show(&quot;Ascendant&quot;, a.ascendant, offset);
+    return 0;
+}</code></pre>
+<p>Without the nutation the result is up to 19″ off.  The star-based ayanamsas, such
+as True Citra, need the stars file: see <a href="/docs/data/">data files</a>.</p>
+<h2 id="transits-and-returns"><a class="anchor" href="#transits-and-returns">Transits and returns</a></h2>
+<p>Search for each date a planet reaches a given longitude.  Around a retrograde it
+crosses the same point up to three times, so repeat from just after each hit:
+here, Saturn over a natal Sun at 80° (20° Gemini) between 2030 and 2033.</p>
+<pre tabindex="0"><code class="language-text">2031-08-06 direct
+2031-12-06 retrograde
+2032-04-24 direct</code></pre>
+<p><strong>JavaScript</strong></p>
+<pre tabindex="0"><code class="language-js">import { createEphemera, Body } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const isoDate = (jd) =&gt; new Date((jd - 2440587.5) * 86400000).toISOString().slice(0, 10);
+
+let jd = eph.julianDate(2030, 1, 1);
+const end = eph.julianDate(2033, 1, 1);
+for (;;) {
+  const hit = eph.longitudeCrossing(Body.Saturn, 80, jd, 1, end - jd);   // forwards, at most this many days
+  if (hit === null) break;
+  console.log(isoDate(hit), eph.position(Body.Saturn, hit).longitudeSpeed &lt; 0 ? 'retrograde' : 'direct');
+  jd = hit + 1;
+}</code></pre>
+<p><strong>Python</strong></p>
+<pre tabindex="0"><code class="language-python">from datetime import datetime, timedelta, timezone
+import ephemera as eph
+
+def utc(jd):
+    return datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=jd - 2440587.5)
+
+jd, end = eph.julian_date(2030, 1, 1), eph.julian_date(2033, 1, 1)
+while True:
+    hit = eph.longitude_crossing(eph.Body.SATURN, 80, jd, max_days=end - jd)
+    if hit is None:
+        break
+    print(utc(hit).date(), &quot;retrograde&quot; if eph.position(eph.Body.SATURN, hit).retrograde else &quot;direct&quot;)
+    jd = hit + 1</code></pre>
+<p><strong>Swift</strong></p>
+<pre tabindex="0"><code class="language-swift">import Ephemera
+import Foundation
+
+let iso = ISO8601DateFormatter()
+iso.formatOptions = [.withFullDate]
+
+var jd = Ephemera.julianDate(2030, 1, 1)
+let end = Ephemera.julianDate(2033, 1, 1)
+while let hit = Ephemera.longitudeCrossing(.saturn, longitude: 80, jdUT: jd, maxDays: end - jd) {
+    let date = Date(timeIntervalSince1970: (hit - 2440587.5) * 86400)
+    print(iso.string(from: date), Ephemera.position(.saturn, jdUT: hit)!.isRetrograde ? &quot;retrograde&quot; : &quot;direct&quot;)
+    jd = hit + 1
+}</code></pre>
+<p><strong>Kotlin</strong></p>
+<pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
+import java.time.Instant
+
+var jd = Ephemera.julianDate(2030, 1, 1.0)
+val end = Ephemera.julianDate(2033, 1, 1.0)
+while (true) {
+    val hit = Ephemera.longitudeCrossing(Body.SATURN, 80.0, jd, maxDays = end - jd) ?: break
+    val date = Instant.ofEpochMilli(((hit - 2440587.5) * 86400000).toLong()).toString().take(10)
+    println(&quot;$date ${if (Ephemera.position(Body.SATURN, hit)!!.isRetrograde) &quot;retrograde&quot; else &quot;direct&quot;}&quot;)
+    jd = hit + 1
+}</code></pre>
+<p><strong>C</strong></p>
+<pre tabindex="0"><code class="language-c">#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+#define DEG (180.0 / 3.14159265358979323846)      /* the C API uses radians */
+
+int main(void) {
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
+    double jd = eph_julian_date(2030, 1, 1), hit;
+    const double end = eph_julian_date(2033, 1, 1);
+    while (eph_longitude_crossing_ut(EPH_SATURN, 80.0 / DEG, jd, +1, end - jd, &amp;hit) == 0) {
+        int y, m;
+        double d;
+        eph_position p;
+        eph_calendar_date(hit, &amp;y, &amp;m, &amp;d);
+        eph_position_apparent_ut(EPH_SATURN, hit, &amp;p);
+        printf(&quot;%d-%02d-%02d %s\n&quot;, y, m, (int)d, p.longitude_speed &lt; 0 ? &quot;retrograde&quot; : &quot;direct&quot;);
+        jd = hit + 1;
+    }
+    return 0;
+}</code></pre>
+<p>For an aspect, add the angle: Saturn square that Sun is at 80 + 90 and
+80 − 90 (modulo 360).  For a solar or lunar return, search for the body&#39;s own
+natal longitude.  For a sidereal return pass the ayanamsa to the search, with a
+natal longitude made sidereal as <a href="#sidereal-vedic-chart">above</a>.</p>
+<h2 id="the-next-eclipse-and-whether-you-can-see-it"><a class="anchor" href="#the-next-eclipse-and-whether-you-can-see-it">The next eclipse, and whether you can see it</a></h2>
+<p>The global search finds the next solar eclipse anywhere.  The local one finds the
+next that can be seen from a place: London, from 1 March 2026.</p>
+<pre tabindex="0"><code class="language-text">World 2026-08-12T17:45 total saros 126
+London 2026-08-12T18:13 91.3% covered Sun 10.3 high</code></pre>
+<p><strong>JavaScript</strong></p>
+<pre tabindex="0"><code class="language-js">import { createEphemera, EclipseType } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const minute = (jd) =&gt; new Date((jd - 2440587.5) * 86400000).toISOString().slice(0, 16);
+const start = eph.julianDate(2026, 3, 1);
+
+const world = eph.solarEclipseUT(start);
+console.log('World', minute(world.maximum), world.type &amp; EclipseType.Total ? 'total' : 'not total', 'saros', world.saros);
+
+const here = eph.solarEclipseLocalUT(start, -0.1278, 51.5074);
+console.log('London', minute(here.maximum), `${(here.obscuration * 100).toFixed(1)}% covered`, `Sun ${here.altitude.toFixed(1)} high`);</code></pre>
+<p><strong>Python</strong></p>
+<pre tabindex="0"><code class="language-python">from datetime import datetime, timedelta, timezone
+import ephemera as eph
+
+def minute(jd):
+    return (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=jd - 2440587.5)).strftime(&quot;%Y-%m-%dT%H:%M&quot;)
+
+start = eph.julian_date(2026, 3, 1)
+
+world = eph.solar_eclipse_ut(start)
+print(&quot;World&quot;, minute(world.maximum), &quot;total&quot; if world.type &amp; eph.EclipseType.TOTAL else &quot;not total&quot;, &quot;saros&quot;, world.saros)
+
+here = eph.solar_eclipse_local_ut(start, -0.1278, 51.5074)
+print(&quot;London&quot;, minute(here.maximum), f&quot;{here.obscuration * 100:.1f}% covered&quot;, f&quot;Sun {here.altitude:.1f} high&quot;)</code></pre>
+<p><strong>Swift</strong></p>
+<pre tabindex="0"><code class="language-swift">import Ephemera
+import Foundation
+
+func minute(_ jd: Double) -&gt; String {
+    String(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: (jd - 2440587.5) * 86400)).prefix(16))
+}
+let start = Ephemera.julianDate(2026, 3, 1)
+
+let world = Ephemera.solarEclipseUT(jdUT: start)!
+print(&quot;World&quot;, minute(world.maximum), world.type.contains(.total) ? &quot;total&quot; : &quot;not total&quot;, &quot;saros&quot;, world.saros)
+
+let here = Ephemera.solarEclipseLocalUT(jdUT: start, longitude: -0.1278, latitude: 51.5074)!
+print(&quot;London&quot;, minute(here.maximum), String(format: &quot;%.1f%% covered Sun %.1f high&quot;, here.obscuration * 100, here.altitude))</code></pre>
+<p><strong>Kotlin</strong></p>
+<pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
+import java.time.Instant
+
+fun minute(jd: Double) = Instant.ofEpochMilli(((jd - 2440587.5) * 86400000).toLong()).toString().take(16)
+val start = Ephemera.julianDate(2026, 3, 1.0)
+
+val world = Ephemera.solarEclipseUt(start)!!
+val kind = if (world.type and EclipseType.TOTAL != 0) &quot;total&quot; else &quot;not total&quot;
+println(&quot;World ${minute(world.maximum)} $kind saros ${world.saros}&quot;)
+
+val here = Ephemera.solarEclipseLocalUt(start, -0.1278, 51.5074)!!
+println(&quot;London ${minute(here.maximum)} ${&quot;%.1f%% covered Sun %.1f high&quot;.format(here.obscuration * 100, here.altitude)}&quot;)</code></pre>
+<p><strong>C</strong></p>
+<pre tabindex="0"><code class="language-c">#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+#define DEG (180.0 / 3.14159265358979323846)      /* the C API uses radians */
+
+static void when(const char* place, double jd) {
+    int y, m;
+    double d;
+    eph_calendar_date(jd, &amp;y, &amp;m, &amp;d);
+    int minutes = (int)((d - (int)d) * 1440);
+    printf(&quot;%s %d-%02d-%02dT%02d:%02d &quot;, place, y, m, (int)d, minutes / 60, minutes % 60);
+}
+
+int main(void) {
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
+    double start = eph_julian_date(2026, 3, 1);
+
+    eph_solar_eclipse world;
+    if (eph_solar_eclipse_next_ut(start, +1, &amp;world) != 0) return 1;
+    when(&quot;World&quot;, world.maximum);
+    printf(&quot;%s saros %d\n&quot;, world.type &amp; EPH_ECLIPSE_TOTAL ? &quot;total&quot; : &quot;not total&quot;, world.saros);
+
+    eph_observer london = {-0.1278 / DEG, 51.5074 / DEG, 0};
+    eph_local_solar_eclipse here;
+    if (eph_solar_eclipse_local_ut(start, &amp;london, +1, EPH_ECLIPSE_VISIBLE_ONLY, &amp;here) != 0) return 1;
+    when(&quot;London&quot;, here.maximum);
+    printf(&quot;%.1f%% covered Sun %.1f high\n&quot;, here.obscuration * 100, here.altitude * DEG);
+    return 0;
+}</code></pre>
+<p><code>type</code> is a set of flags: test it with <code>&amp;</code>, for example <code>EclipseType.Total</code>.
+<code>lunarEclipseUT</code> finds lunar eclipses; one is visible wherever the Moon is above
+the horizon, which <code>horizontal(Body.Moon, …)</code> tells you.</p>
+<h2 id="sunrise-sunset-and-twilight"><a class="anchor" href="#sunrise-sunset-and-twilight">Sunrise, sunset and twilight</a></h2>
+<p>Each search finds the next event after the given time.  Start from local midnight
+to get the events of that day: London, 21 June 2026, in UT.</p>
+<pre tabindex="0"><code class="language-text">Civil dawn 02:55
+Sunrise 03:43
+Sunset 20:21</code></pre>
+<p><strong>JavaScript</strong></p>
+<pre tabindex="0"><code class="language-js">import { createEphemera, Body, RiseEvent, RiseFlag } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const lon = -0.1278, lat = 51.5074;
+const minute = (jd) =&gt; (jd === null ? 'none' : new Date((jd - 2440587.5) * 86400000).toISOString().slice(11, 16));
+const midnight = eph.julianDate(2026, 6, 21) - 1 / 24;    // 00:00 in London is 23:00 UT
+
+const twilight = { flags: RiseFlag.DiscCenter | RiseFlag.NoRefraction, horizonAlt: -6 };
+console.log('Civil dawn', minute(eph.riseSet(Body.Sun, RiseEvent.Rise, midnight, lon, lat, 0, twilight)));
+console.log('Sunrise', minute(eph.riseSet(Body.Sun, RiseEvent.Rise, midnight, lon, lat)));
+console.log('Sunset', minute(eph.riseSet(Body.Sun, RiseEvent.Set, midnight, lon, lat)));</code></pre>
+<p><strong>Python</strong></p>
+<pre tabindex="0"><code class="language-python">from datetime import datetime, timedelta, timezone
+import ephemera as eph
+
+def minute(jd):
+    return &quot;none&quot; if jd is None else (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=jd - 2440587.5)).strftime(&quot;%H:%M&quot;)
+
+lon, lat = -0.1278, 51.5074
+midnight = eph.julian_date(2026, 6, 21) - 1 / 24          # 00:00 in London is 23:00 UT
+
+twilight = eph.RiseFlag.DISC_CENTER | eph.RiseFlag.NO_REFRACTION
+print(&quot;Civil dawn&quot;, minute(eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, midnight, lon, lat, flags=twilight, horizon_alt=-6)))
+print(&quot;Sunrise&quot;, minute(eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, midnight, lon, lat)))
+print(&quot;Sunset&quot;, minute(eph.rise_set(eph.Body.SUN, eph.RiseEvent.SET, midnight, lon, lat)))</code></pre>
+<p><strong>Swift</strong></p>
+<pre tabindex="0"><code class="language-swift">import Ephemera
+import Foundation
+
+func minute(_ jd: Double?) -&gt; String {
+    guard let jd else { return &quot;none&quot; }
+    let text = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: (jd - 2440587.5) * 86400))
+    return String(text.dropFirst(11).prefix(5))
+}
+let lon = -0.1278, lat = 51.5074
+let midnight = Ephemera.julianDate(2026, 6, 21) - 1.0 / 24  // 00:00 in London is 23:00 UT
+
+print(&quot;Civil dawn&quot;, minute(Ephemera.riseSet(.sun, event: .rise, jdUT: midnight, longitude: lon, latitude: lat,
+                                            flags: [.discCenter, .noRefraction], horizonAlt: -6)))
+print(&quot;Sunrise&quot;, minute(Ephemera.riseSet(.sun, event: .rise, jdUT: midnight, longitude: lon, latitude: lat)))
+print(&quot;Sunset&quot;, minute(Ephemera.riseSet(.sun, event: .set, jdUT: midnight, longitude: lon, latitude: lat)))</code></pre>
+<p><strong>Kotlin</strong></p>
+<pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
+import java.time.Instant
+
+fun minute(jd: Double?) =
+    if (jd == null) &quot;none&quot; else Instant.ofEpochMilli(((jd - 2440587.5) * 86400000).toLong()).toString().substring(11, 16)
+
+val lon = -0.1278
+val lat = 51.5074
+val midnight = Ephemera.julianDate(2026, 6, 21.0) - 1.0 / 24  // 00:00 in London is 23:00 UT
+
+val twilight = RiseFlag.DISC_CENTER or RiseFlag.NO_REFRACTION
+println(&quot;Civil dawn ${minute(Ephemera.riseSet(Body.SUN, RiseEvent.RISE, midnight, lon, lat, flags = twilight, horizonAlt = -6.0))}&quot;)
+println(&quot;Sunrise ${minute(Ephemera.riseSet(Body.SUN, RiseEvent.RISE, midnight, lon, lat))}&quot;)
+println(&quot;Sunset ${minute(Ephemera.riseSet(Body.SUN, RiseEvent.SET, midnight, lon, lat))}&quot;)</code></pre>
+<p><strong>C</strong></p>
+<pre tabindex="0"><code class="language-c">#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+#define DEG (180.0 / 3.14159265358979323846)      /* the C API uses radians */
+
+static void show(const char* name, int event, int flags, double altitude) {
+    eph_observer london = {-0.1278 / DEG, 51.5074 / DEG, 0};
+    double midnight = eph_julian_date(2026, 6, 21) - 1.0 / 24, jd;  /* 00:00 in London is 23:00 UT */
+    if (eph_rise_set_ut(EPH_SUN, event, midnight, &amp;london, flags, altitude / DEG, 0, 10, &amp;jd) != 0) {
+        printf(&quot;%s none\n&quot;, name);
+        return;
+    }
+    int y, m;
+    double d;
+    eph_calendar_date(jd, &amp;y, &amp;m, &amp;d);
+    int minutes = (int)((d - (int)d) * 1440);
+    printf(&quot;%s %02d:%02d\n&quot;, name, minutes / 60, minutes % 60);
+}
+
+int main(void) {
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
+    show(&quot;Civil dawn&quot;, EPH_RISE, EPH_RISE_DISC_CENTER | EPH_RISE_NO_REFRACTION, -6);
+    show(&quot;Sunrise&quot;, EPH_RISE, EPH_RISE_DISC_UPPER, 0);
+    show(&quot;Sunset&quot;, EPH_SET, EPH_RISE_DISC_UPPER, 0);
+    return 0;
+}</code></pre>
+<p>The result is <code>null</code> (<code>None</code>, <code>nil</code>, 1 in C) where the Sun does not rise or set
+that day.  Twilight is the Sun&#39;s centre at −6° (civil), −12° (nautical) or −18°
+(astronomical), without refraction.  Any planet works, and <code>starRiseSet</code> does the
+same for stars.</p>
+<h2 id="retrograde-periods"><a class="anchor" href="#retrograde-periods">Retrograde periods</a></h2>
+<p><code>station</code> finds the next time a planet turns.  It takes and returns TT, so convert
+both ways: Mercury in 2026.</p>
+<pre tabindex="0"><code class="language-text">2026-02-26 turns retrograde
+2026-03-20 turns direct
+2026-06-29 turns retrograde
+2026-07-23 turns direct
+2026-10-24 turns retrograde
+2026-11-13 turns direct</code></pre>
+<p><strong>JavaScript</strong></p>
+<pre tabindex="0"><code class="language-js">import { createEphemera, Body } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const isoDate = (jd) =&gt; new Date((jd - 2440587.5) * 86400000).toISOString().slice(0, 10);
+
+let tt = eph.utToTt(eph.julianDate(2026, 1, 1));
+const end = eph.utToTt(eph.julianDate(2027, 1, 1));
+for (let s; (s = eph.station(Body.Mercury, tt)) &amp;&amp; s.jd &lt; end; tt = s.jd + 1)
+  console.log(isoDate(eph.ttToUt(s.jd)), 'turns', s.turns);</code></pre>
+<p><strong>Python</strong></p>
+<pre tabindex="0"><code class="language-python">from datetime import datetime, timedelta, timezone
+import ephemera as eph
+
+tt, end = eph.ut_to_tt(eph.julian_date(2026, 1, 1)), eph.ut_to_tt(eph.julian_date(2027, 1, 1))
+while (s := eph.station(eph.Body.MERCURY, tt)) and s.jd &lt; end:
+    date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=eph.tt_to_ut(s.jd) - 2440587.5)
+    print(date.date(), &quot;turns&quot;, s.turns)
+    tt = s.jd + 1</code></pre>
+<p><strong>Swift</strong></p>
+<pre tabindex="0"><code class="language-swift">import Ephemera
+import Foundation
+
+let iso = ISO8601DateFormatter()
+iso.formatOptions = [.withFullDate]
+
+var tt = Ephemera.utToTT(Ephemera.julianDate(2026, 1, 1))
+let end = Ephemera.utToTT(Ephemera.julianDate(2027, 1, 1))
+while let s = Ephemera.station(.mercury, jdTT: tt), s.jd &lt; end {
+    let date = Date(timeIntervalSince1970: (Ephemera.ttToUT(s.jd) - 2440587.5) * 86400)
+    print(iso.string(from: date), &quot;turns&quot;, s.turnsRetrograde ? &quot;retrograde&quot; : &quot;direct&quot;)
+    tt = s.jd + 1
+}</code></pre>
+<p><strong>Kotlin</strong></p>
+<pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
+import java.time.Instant
+
+var tt = Ephemera.utToTt(Ephemera.julianDate(2026, 1, 1.0))
+val end = Ephemera.utToTt(Ephemera.julianDate(2027, 1, 1.0))
+while (true) {
+    val s = Ephemera.station(Body.MERCURY, tt)?.takeIf { it.jd &lt; end } ?: break
+    val date = Instant.ofEpochMilli(((Ephemera.ttToUt(s.jd) - 2440587.5) * 86400000).toLong()).toString().take(10)
+    println(&quot;$date turns ${if (s.turnsRetrograde) &quot;retrograde&quot; else &quot;direct&quot;}&quot;)
+    tt = s.jd + 1
+}</code></pre>
+<p><strong>C</strong></p>
+<pre tabindex="0"><code class="language-c">#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+int main(void) {
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
+    double tt = eph_ut_to_tt(eph_julian_date(2026, 1, 1)), jd;
+    const double end = eph_ut_to_tt(eph_julian_date(2027, 1, 1));
+    int turns;
+    while ((turns = eph_station(EPH_MERCURY, tt, +1, end - tt, &amp;jd)) &gt; 0) {
+        int y, m;
+        double d;
+        eph_calendar_date(eph_tt_to_ut(jd), &amp;y, &amp;m, &amp;d);
+        printf(&quot;%d-%02d-%02d turns %s\n&quot;, y, m, (int)d, turns == 1 ? &quot;retrograde&quot; : &quot;direct&quot;);
+        tt = jd + 1;
+    }
+    return 0;
+}</code></pre>
+
+<p class="page-foot"><a href="https://github.com/intellecat/ephemera/edit/main/docs/recipes.md">Edit this page</a><a href="/docs/guide/">Next: Guide →</a></p>
+</main></div>
+<footer class="footer"><div class="container footer-inner"><div><strong>Ephemera</strong> · MIT License</div>
+<div class="footer-links"><a href="/">Home</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md">Stability</a><a href="https://github.com/intellecat/ephemera/blob/main/CHANGELOG.md">Changelog</a></div></div></footer>
+<script src="/docs.js" defer></script>
+</body>
+</html>
