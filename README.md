@@ -163,7 +163,7 @@ Load one planetary file; everything else is optional.
 | `eph-stars.bin` | 21 KB | 0.015″ | 411 named stars |
 | `eph-minor.bin`, `eph-minor-1000.bin` | 5.7 MB, 17 MB | 0.25″ | 180 popular minor planets; numbered 1–1000, 1900–2100 |
 
-Details are in [data files](docs/data.md).
+Where to download each file and how to load it in your language: [getting the files](docs/data.md#getting-the-files).
 
 ## Build
 

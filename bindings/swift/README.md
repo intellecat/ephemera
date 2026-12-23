@@ -27,7 +27,7 @@ let now = Ephemera.julianDates(Date())                     // TT and UT of an in
 Angles are degrees, distances AU, times Julian days (UT or TT as named);
 calls that find nothing return `nil`. Other data files (fixed stars,
 asteroids, DE440 tables, minor planets) load with `Ephemera.loadData(_:)` or
-`loadData(contentsOf:)`; see [data files](../../docs/data.md). The data
+`loadData(contentsOf:)`; see [getting the files](../../docs/data.md#getting-the-files). The data
 loaded is shared by the whole process.
 
 Tests: `swift test` (or `make swift-test`) at the repository root.

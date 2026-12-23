@@ -58,8 +58,8 @@ eph.load_data("de440-2000.bin")      # any file from the repository, by path or 
 ```
 
 The DE440 tables (0.002″) and the minor-planet files (1,000+ asteroids,
-1900–2100) are downloads from the
-[repository](https://github.com/intellecat/ephemera/blob/main/docs/data.md).
+1900–2100) are downloads, as are the DE441 tables for 13,000 BC – AD 17,000:
+see [getting the files](https://github.com/intellecat/ephemera/blob/main/docs/data.md#getting-the-files).
 Loaded data is shared by the whole process.
 
 ## Documentation

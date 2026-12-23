@@ -23,7 +23,7 @@ import { createEphemera, Body } from '@astrologer/ephemera';
 import { loadDe441 } from '@astrologer/ephemera-de441';
 
 const eph = await createEphemera({ module: 'core' });
-await loadDe441(eph, { from: -800, to: -300 });   // loads -1000..0 (2.9 MB)
+await loadDe441(eph, { from: -800, to: -300 });   // loads -1000..0 (3.6 MB)
 
 const jd = eph.julianDate(-584, 5, 28);           // Thales' eclipse, 585 BC
 const moon = eph.position(Body.Moon, jd);
@@ -70,7 +70,9 @@ The same tables for DE441's whole span (30 files, 107 MB) are attached to the
 [GitHub release](https://github.com/intellecat/ephemera/releases). Load any
 of them with `eph.loadData(bytes)`, in any binding. They are named after
 their start year: `de441-m13000.bin` starts in 13,001 BC, `de441-16000.bin`
-in AD 16,000.
+in AD 16,000. Web pages cannot fetch them from GitHub: host a copy, or use a
+CDN for the files of this package. Addresses and examples:
+[getting the files](https://github.com/intellecat/ephemera/blob/main/docs/data.md#getting-the-files).
 
 ## API
 
