@@ -187,6 +187,7 @@ Gauquelin sectors, lunar occultations, heliacal events, planetary moons, J2000/I
 
 - [Getting started](https://ephemera.astrologer.com.br/docs/getting-started/): install and a first chart in five languages
 - [Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/): every `swe_` function, flag, planet, house letter and ayanamsa mapped
+- [Recipes](https://ephemera.astrologer.com.br/docs/recipes/): birth chart from local time, sidereal chart, transits, eclipses, sunrise and twilight, stations, as complete programs in five languages
 - [Guide](https://ephemera.astrologer.com.br/docs/guide/): every feature in detail
 - [Data files](https://ephemera.astrologer.com.br/docs/data/): ranges, sizes and download addresses
 - [Accuracy](https://ephemera.astrologer.com.br/docs/accuracy/)
@@ -340,6 +341,7 @@ Compile with `cc chart.c -Iinclude build/libephemeris.a -lstdc++ -lm`.
 
 ## Next
 
+- [Recipes](recipes.md): birth and sidereal charts, transits, eclipses, sunrise
 - [Guide](guide.md): every feature, with conventions and units
 - [Getting the files](data.md#getting-the-files): more precision, other
   dates, stars and asteroids
