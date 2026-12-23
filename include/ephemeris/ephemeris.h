@@ -32,9 +32,9 @@
  * eph_version_number() give the version of the library actually linked, to
  * compare with these, the version of this header. */
 #define EPH_VERSION_MAJOR 1
-#define EPH_VERSION_MINOR 2
-#define EPH_VERSION_PATCH 2
-#define EPH_VERSION_STRING "1.2.2"
+#define EPH_VERSION_MINOR 3
+#define EPH_VERSION_PATCH 0
+#define EPH_VERSION_STRING "1.3.0"
 #define EPH_VERSION_NUMBER \
     (EPH_VERSION_MAJOR * 10000 + EPH_VERSION_MINOR * 100 + EPH_VERSION_PATCH)
 
