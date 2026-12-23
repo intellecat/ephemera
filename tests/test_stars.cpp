@@ -2,6 +2,7 @@
  * Usage: test_stars <series data file> <star data file> */
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <cstring>
 
 #include "ephemeris/ephemeris.h"
@@ -72,6 +73,28 @@ int main(int argc, char** argv) {
             }
         }
     std::printf("star-based ayanamsas: max %.4f\"\n", worst_ayan);
+
+    /* True Citra puts Spica at sidereal 180 degrees: when the Sun or the Moon
+     * reaches that point it has the star's longitude, whatever the nutation
+     * (dates over one 18.6-year cycle of it). */
+    double worst_conj = 0.0;
+    const int spica = eph_star_find("HIP 65474");
+    for (int k = 0; k < 20; ++k)
+        for (int body : {EPH_SUN, EPH_MOON}) {
+            double t;
+            eph_position b, s;
+            if (eph_longitude_crossing_sidereal(body, 180.0 / R2D, EPH_AYANAMSA_TRUE_CITRA,
+                                                2451545.0 + 365.0 * k, 1, 400, &t) != 0 ||
+                eph_position_apparent_tt(body, t, &b) != 0 ||
+                eph_star_position_apparent_tt(spica, t, &s) != 0) {
+                check(false, "conjunction with Spica found");
+                continue;
+            }
+            worst_conj = std::fmax(worst_conj, std::fabs(std::remainder(
+                             (b.longitude - s.longitude) * R2D, 360.0)) * 3600.0);
+        }
+    std::printf("Sun and Moon at Spica, True Citra 180: max %.4f\"\n", worst_conj);
+    check(worst_conj < 0.01, "sidereal 180 of True Citra is Spica");
     eph_unload_data();
     check(std::isnan(eph_ayanamsa(EPH_AYANAMSA_TRUE_CITRA, 2451545.0)),
           "star-based ayanamsa without data is NaN");

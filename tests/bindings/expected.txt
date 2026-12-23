@@ -2742,9 +2742,9 @@ starmagnitude 0.450000017881
 starname Betelgeuse
 stardesignation alf Ori
 starfind 313
-sid.lcsys 2461248.7281080545
+sid.lcsys 2461248.7308227136
 sid.hcsys 2461396.1724701896
-sid.lccus 2461248.7694448358
+sid.lccus 2461248.7721607722
 sid.hccus 2461396.2601063671
 geo.pos.longitude 74.2239041963
 geo.pos.latitude 5.05431163158

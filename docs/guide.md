@@ -369,9 +369,11 @@ date, distance 0, no parallax; the apparent functions add nutation):
   loops are followed).  `eph_heliocentric_crossing` does the same for the
   heliocentric longitude.
 * `eph_longitude_crossing_sidereal` (and `_custom`, and the heliocentric
-  forms) give sidereal returns and ingresses: the longitude minus the
-  ayanamsa *at the crossing* reaches the target, in one search (the target
-  moves ~50"/year with the precession).
+  forms) give sidereal returns and ingresses: the sidereal longitude, the
+  apparent longitude minus the ayanamsa and the nutation in longitude *at the
+  crossing*, reaches the target.  For a return, compute the natal sidereal
+  longitude the same way.  (Before 1.2.2 the nutation was not removed: solar
+  returns move by up to 8 minutes, lunar ones by up to 40 seconds.)
 * `eph_node_crossing`: when a body crosses the ecliptic (the Moon's node
   passages); `eph_station`: when a planet turns retrograde or direct.
 * Results are refined to ~1e-8 day; with the full series, solar and lunar

@@ -135,11 +135,12 @@ compare(withChiron, 'ephemeris-1as-chiron.wasm');
   // Sidereal solar return (Lahiri), UT in and out.
   const natalUt = core.julianDate(1990, 6, 15 + 18.5 / 24);
   const natalTt = core.utToTt(natalUt);
-  const sidSun = core.positionTT(Body.Sun, natalTt).longitude - core.ayanamsa(0, natalTt);
+  const offset = (tt) => core.ayanamsa(0, tt) + core.nutation(tt).longitude;
+  const sidSun = core.positionTT(Body.Sun, natalTt).longitude - offset(natalTt);
   const ret = core.longitudeCrossing(Body.Sun, ((sidSun % 360) + 360) % 360, natalUt + 300, 1, 400,
                                      { ayanamsa: 0 });
   const retTt = core.utToTt(ret);
-  const sidRet = core.positionTT(Body.Sun, retTt).longitude - core.ayanamsa(0, retTt);
+  const sidRet = core.positionTT(Body.Sun, retTt).longitude - offset(retTt);
   check(ret !== null && Math.abs(((sidRet - sidSun + 540) % 360) - 180) * 3600 < 0.01,
         `sidereal return ${ret}`);
   const retCustom = core.longitudeCrossing(Body.Sun, ((sidSun % 360) + 360) % 360, natalUt + 300,

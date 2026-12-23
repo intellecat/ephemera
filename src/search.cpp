@@ -146,23 +146,26 @@ bool find_zero(F f, double jd, int direction, double max_days, double step,
 
 /* The sidereal crossings: the ayanamsa is evaluated at each trial time,
  * so one root finding gives the exact moment.  ayan(t) is NaN when it
- * cannot be evaluated (a star-based system without the stars). */
+ * cannot be evaluated (a star-based system without the stars).  The ayanamsa
+ * is counted from the mean equinox: apparent longitudes carry the nutation,
+ * which is removed; heliocentric ones are free of it. */
 template <typename A>
 int sidereal_crossing(int body, double longitude, bool helio, A ayan, double jd_tt,
                       int direction, double max_days, double* jd_out) {
     if (!jd_out) return -1;
     auto f = [&](double t, double& v) {
-        double lon;
+        double lon, dpsi = 0.0;
         if (helio) {
             if (eph_heliocentric_tt(body, t, &lon, nullptr, nullptr) != 0) return false;
         } else {
-            double lat, dist;
+            double lat, dist, deps;
             if (!eph::position_apparent_nospeed_tt(body, t, lon, lat, dist))
                 return false;
+            eph::nutation(t, dpsi, deps);
         }
         const double a = ayan(t);
         if (std::isnan(a)) return false;
-        v = wrap(lon - a - longitude);
+        v = wrap(lon - dpsi - a - longitude);
         return true;
     };
     /* The ayanamsa moves ~1.4e-4 deg/day: the rate bounds still hold. */

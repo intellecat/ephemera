@@ -29,7 +29,7 @@ from typing import List, NamedTuple, Optional, Union
 from . import _native as _n
 from ._native import lib as _lib
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 
 DEG = 180.0 / math.pi
 _RAD = math.pi / 180.0
@@ -715,8 +715,8 @@ def longitude_crossing(body: int, lon: float, jd_ut: float, direction: int = 1,
                        ) -> Optional[float]:
     """When the apparent longitude reaches ``lon`` (returns, ingresses); UT in
     and out, None if not within max_days.  With ``ayanamsa`` (an Ayanamsa or a
-    CustomAyanamsa) the longitude is sidereal, the ayanamsa taken at the
-    crossing itself (sidereal returns and ingresses)."""
+    CustomAyanamsa) the longitude is sidereal: minus the ayanamsa and
+    the nutation at the crossing (sidereal returns and ingresses)."""
     out = c_double()
     if ayanamsa is None:
         rc = _lib.eph_longitude_crossing_ut(body, lon * _RAD, jd_ut, direction, max_days, byref(out))
