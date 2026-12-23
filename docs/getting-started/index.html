@@ -88,7 +88,7 @@ print(round(moon.longitude, 4), round(cusps[0], 4), eph.calendar_date(eclipse.ma
 <p>The package is <code>pyephemera</code>; the module is <code>ephemera</code>.</p>
 <h3 id="swift"><a class="anchor" href="#swift">Swift</a></h3>
 <p>Add <code>https://github.com/intellecat/ephemera</code> in Xcode, or to <code>Package.swift</code>:</p>
-<pre tabindex="0"><code class="language-text">.package(url: &quot;https://github.com/intellecat/ephemera&quot;, from: &quot;1.2.2&quot;)</code></pre>
+<pre tabindex="0"><code class="language-text">.package(url: &quot;https://github.com/intellecat/ephemera&quot;, from: &quot;1.3.0&quot;)</code></pre>
 <pre tabindex="0"><code class="language-swift">import Ephemera
 
 let jd = Ephemera.julianDate(2026, 1, 1.5)        // 1 January, 12:00 UT
@@ -100,7 +100,7 @@ let eclipse = Ephemera.solarEclipseUT(jdUT: jd)!
 print(moon.longitude, cusps[0], Ephemera.calendarDate(eclipse.maximum))</code></pre>
 <h3 id="kotlin-and-java"><a class="anchor" href="#kotlin-and-java">Kotlin and Java</a></h3>
 <p>Add the JitPack repository (<code>https://jitpack.io</code>) and the dependency:</p>
-<pre tabindex="0"><code class="language-text">implementation(&quot;com.github.intellecat:ephemera:1.2.2&quot;)</code></pre>
+<pre tabindex="0"><code class="language-text">implementation(&quot;com.github.intellecat:ephemera:1.3.0&quot;)</code></pre>
 <pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
 
 val jd = Ephemera.julianDate(2026, 1, 1.5)        // 1 January, 12:00 UT
