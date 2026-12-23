@@ -243,18 +243,21 @@ const CODE_TEMPLATES = {
 
 const eph = await createEphemera({ module: '1as-chiron' });
 const jd = eph.julianDate(2026, 12, 7.5);
+const jdTt = eph.utToTt(jd);
 
 const moon = eph.position(Body.Moon, jd);
 const eq = eph.eclipticToEquatorial(
-  moon.longitude, moon.latitude, jd
+  moon.longitude, moon.latitude, jdTt
 );
-const phen = eph.phenomena(Body.Moon, jd);`,
+const phen = eph.phenomena(Body.Moon, jdTt);`,
     py: `import ephemera as eph
 
 jd = eph.julian_date(2026, 12, 7.5)
+jd_tt = eph.ut_to_tt(jd)
+
 moon = eph.position(eph.Body.MOON, jd)
-ra, dec = eph.ecliptic_to_equatorial(moon.longitude, moon.latitude, jd)
-phen = eph.phenomena(eph.Body.MOON, jd)`,
+ra, dec = eph.ecliptic_to_equatorial(moon.longitude, moon.latitude, jd_tt)
+phen = eph.phenomena(eph.Body.MOON, jd_tt)`,
     swift: `import Ephemera
 
 let jd = Ephemera.julianDate(2026, 12, 7.5)

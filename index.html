@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ephemera — JPL-Grade Ephemeris in 50 KB</title>
-  <meta name="description" content="MIT-licensed, zero-dependency ephemeris for astrology and astronomy. Planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and 1,000+ asteroids in a 50 KB WebAssembly core.">
+  <title>Ephemera — JPL-Grade Ephemeris in 56 KB</title>
+  <meta name="description" content="MIT-licensed, zero-dependency ephemeris for astrology and astronomy. Planetary positions, houses, ayanamsas, eclipses, rise/set, fixed stars and 1,000+ asteroids in a 56 KB WebAssembly core.">
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <meta property="og:title" content="Ephemera — JPL-Grade Ephemeris in 50 KB">
+  <meta property="og:title" content="Ephemera — JPL-Grade Ephemeris in 56 KB">
   <meta property="og:description" content="Free MIT-licensed Swiss Ephemeris alternative for JS/TS, Python, Swift, Kotlin, and C.">
   <meta property="og:image" content="./social-preview.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -85,14 +85,14 @@
         </div>
         <a class="badge-link" href="#licensing">
           <span class="badge-dot"></span>
-          <strong>v1.0 Stable</strong>
+          <strong>v1.2 Stable</strong>
           <span>·</span>
-          <span>MIT Licensed · Free for Commercial Use · 50 KB WASM</span>
+          <span>MIT Licensed · Free for Commercial Use · 56 KB WASM</span>
         </a>
         <h1>MIT-licensed ephemeris,<br>with JPL DE440 precision.</h1>
         <p class="hero-sub">
           Free for commercial &amp; closed-source apps — zero AGPL, zero royalties, zero dependencies.
-          Planets, 14 house systems, 42 ayanamsas, eclipses, rise/set, 411 stars, and 1,000+ asteroids in 50 KB of WebAssembly.
+          Planets, 22 house systems, 42 ayanamsas, eclipses, rise/set, 411 stars, and 1,000+ asteroids in 56 KB of WebAssembly.
         </p>
         <div class="hero-cta">
           <a class="btn btn-primary" href="#explorer">Try Live Explorer</a>
@@ -164,7 +164,7 @@
     <div class="container trust-inner">
       <div class="trust-label">Independently Verified Against</div>
       <div class="trust-items">
-        <span>NASA JPL DE440</span>
+        <span>NASA JPL DE440 &amp; DE441</span>
         <span>NASA Five Millennium Canon</span>
         <span>IAU 2006 / ERFA</span>
         <span>Indian Astronomical Ephemeris</span>
@@ -220,7 +220,7 @@
         <div class="bento-card col-5">
           <div>
             <div class="card-kicker">Bundle Size &amp; License</div>
-            <h3 class="card-title">71% smaller. MIT licensed.</h3>
+            <h3 class="card-title">68% smaller. MIT licensed.</h3>
             <p class="card-desc">
               Ship directly to browsers or mobile apps with no AGPL obligations or commercial license fees.
             </p>
@@ -229,9 +229,9 @@
             <div>
               <div class="cmp-row-head">
                 <span><strong>Ephemera</strong> WASM core (brotli)</span>
-                <span class="mono" style="color:var(--accent)">50 KB</span>
+                <span class="mono" style="color:var(--accent)">56 KB</span>
               </div>
-              <div class="cmp-bar"><div class="cmp-bar-in" style="width:28.7%"></div></div>
+              <div class="cmp-bar"><div class="cmp-bar-in" style="width:32.2%"></div></div>
             </div>
             <div>
               <div class="cmp-row-head">
@@ -277,7 +277,7 @@
         <div class="bento-card col-6">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
             <div>
-              <div class="card-kicker">Houses &amp; 42 Ayanamsas</div>
+              <div class="card-kicker">22 House Systems &amp; 42 Ayanamsas</div>
               <h3 class="card-title">Polar-safe houses, star-anchored zodiacs.</h3>
             </div>
             <div class="mini-seg" id="polar-toggle">
@@ -299,8 +299,9 @@
             <h3 class="card-title">Scale from 83 KB to 0.002″ DE440 tables with one file swap.</h3>
             <p class="card-desc">
               Maximum apparent angular error across 3,000 random dates in the IAU 2006 / 2000A ecliptic of date.
-              Pure-Chebyshev DE440 century tables ship as <code class="mono">@astrologer/ephemera-de440</code> (~6–10× faster than analytical series);
-              optional packs stack cleanly: Chiron (26 KB), Asteroids (254 KB), 411 Stars (21 KB), 1,000 Minor Planets.
+              Pure-Chebyshev DE440 century tables ship as <code class="mono">@astrologer/ephemera-de440</code> (~6–10× faster than analytical series).
+              For ancient and far-future dates, <code class="mono">@astrologer/ephemera-de441</code> adds 3000 BC – AD 3000 at the same precision,
+              and files for 13,000 BC – AD 17,000 are on GitHub. Optional packs stack cleanly: Chiron (26 KB), Asteroids (254 KB), 411 Stars (21 KB), 1,000 Minor Planets.
             </p>
           </div>
 
@@ -382,7 +383,19 @@
               <option value="6">Campanus</option>
               <option value="7">Alcabitius</option>
               <option value="8">Topocentric</option>
+              <option value="9">Vehlow</option>
+              <option value="10">Equal (MC)</option>
+              <option value="11">Equal (0° Aries)</option>
+              <option value="12">Meridian</option>
               <option value="13">Morinus</option>
+              <option value="14">Carter (poli-equatorial)</option>
+              <option value="15">Horizon (azimuthal)</option>
+              <option value="16">Krusinski–Pisa–Goelzer</option>
+              <option value="17">APC</option>
+              <option value="18">Sripati</option>
+              <option value="19">Pullen (sinusoidal delta)</option>
+              <option value="20">Pullen (sinusoidal ratio)</option>
+              <option value="21">Sunshine</option>
             </select>
           </div>
         </div>
@@ -428,7 +441,7 @@
             <div class="sdk-card-title">JavaScript / TS</div>
             <div class="sdk-card-pkg">@astrologer/ephemera</div>
           </div>
-          <div class="sdk-card-desc">50 KB brotli WASM core. Browsers, Node 20.16+, sync &amp; async, plus @astrologer/ephemera-de440.</div>
+          <div class="sdk-card-desc">56 KB brotli WASM core. Browsers, Node 20.16+, sync &amp; async, plus optional DE440 and DE441 tables.</div>
         </a>
         <a class="sdk-card" href="https://github.com/intellecat/ephemera/tree/main/bindings/python" target="_blank" rel="noopener">
           <div>
@@ -486,18 +499,18 @@
         </div>
         <div class="license-card">
           <div class="license-icon">✓</div>
-          <h3>Covers all data packs, including DE440</h3>
+          <h3>Covers all data packs, including DE440 and DE441</h3>
           <p>
             Every shipped data file — <code class="mono">eph-1as.bin</code>, <code class="mono">eph-full.bin</code>,
             <code class="mono">eph-stars.bin</code>, minor planets, and the high-precision
-            <code class="mono">data/de440/*.bin</code> packs — is covered by Ephemera's MIT license.
+            DE440 and DE441 tables — is covered by Ephemera's MIT license.
           </p>
         </div>
         <div class="license-card">
           <div class="license-icon">✓</div>
           <h3>Clean upstream provenance</h3>
           <p>
-            Built from public-domain NASA/JPL DE440 &amp; Horizons data and published IMCCE VSOP87D /
+            Built from public-domain NASA/JPL DE440, DE441 &amp; Horizons data and published IMCCE VSOP87D /
             ELP2000-82B coefficient tables. No ERFA, SOFA, Skyfield, or Swiss Ephemeris source code is
             shipped at runtime.
           </p>
