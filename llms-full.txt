@@ -543,13 +543,15 @@ arguments in Swift.  In C the prefix is `eph_`.
 | `swe_sol_eclipse_when_loc` | `solarEclipseLocalUT(jdUt, lon, lat)` | `eph_solar_eclipse_local_ut` | |
 | `swe_sol_eclipse_where`, `_how` | `solarEclipseWhereUT`, `solarEclipseHowUT` | `eph_solar_eclipse_where_ut`, `_how_ut` | |
 | `swe_lun_eclipse_when` | `lunarEclipseUT(jdUt)` | `eph_lunar_eclipse_next_ut` | |
+| `swe_lun_occult_when_glob` | `occultation(body, jdUt)`, `starOccultation(star, jdUt)` | `eph_occultation_next_ut`, `eph_star_occultation_next_ut` | From 1.3; `null` if none within `maxDays` |
+| `swe_lun_occult_when_loc` | `occultationLocal(body, jdUt, lon, lat)`, `starOccultationLocal(…)` | `eph_occultation_local_ut`, `eph_star_occultation_local_ut` | From 1.3; daylight ones included, see `sunAltitude` |
 | `swe_fixstar2_ut` | `starPosition(starFind(name), jdUt)` | `eph_star_position_apparent_ut` | 411 named stars; load `eph-stars.bin` |
 | `swe_nod_aps_ut`, `swe_get_orbital_elements` | `orbit(body, jdTt, method)` | `eph_orbit_tt` | Elements in the ecliptic of date, longitude of perihelion |
 | `swe_get_planet_name`, `swe_get_ayanamsa_name` | `bodyName`, `ayanamsaName` | `eph_body_name`, `eph_ayanamsa_name` | |
 | `swe_split_deg` | `splitLongitude(longitude)` | `eph_split_longitude` | Sign, degrees, minutes, seconds |
 | `swe_deg_midp` | `midpoint(a, b)` | `eph_midpoint` | |
 
-**Not available:** `swe_gauquelin_sector`, lunar occultations (`swe_lun_occult_*`),
+**Not available:** `swe_gauquelin_sector`, `swe_lun_occult_where`,
 heliacal events (`swe_heliacal_*`, `swe_vis_limit_mag`), planetary moons,
 planetocentric positions (`swe_calc_pctr`), `swe_houses_armc`, fictitious bodies
 other than the eight Uranian points, and asteroids outside the

@@ -214,12 +214,14 @@ arguments in Swift.  In C the prefix is <code>eph_</code>.</p>
 <tr><td><code>swe_sol_eclipse_when_loc</code></td><td><code>solarEclipseLocalUT(jdUt, lon, lat)</code></td><td><code>eph_solar_eclipse_local_ut</code></td><td></td></tr>
 <tr><td><code>swe_sol_eclipse_where</code>, <code>_how</code></td><td><code>solarEclipseWhereUT</code>, <code>solarEclipseHowUT</code></td><td><code>eph_solar_eclipse_where_ut</code>, <code>_how_ut</code></td><td></td></tr>
 <tr><td><code>swe_lun_eclipse_when</code></td><td><code>lunarEclipseUT(jdUt)</code></td><td><code>eph_lunar_eclipse_next_ut</code></td><td></td></tr>
+<tr><td><code>swe_lun_occult_when_glob</code></td><td><code>occultation(body, jdUt)</code>, <code>starOccultation(star, jdUt)</code></td><td><code>eph_occultation_next_ut</code>, <code>eph_star_occultation_next_ut</code></td><td>From 1.3; <code>null</code> if none within <code>maxDays</code></td></tr>
+<tr><td><code>swe_lun_occult_when_loc</code></td><td><code>occultationLocal(body, jdUt, lon, lat)</code>, <code>starOccultationLocal(…)</code></td><td><code>eph_occultation_local_ut</code>, <code>eph_star_occultation_local_ut</code></td><td>From 1.3; daylight ones included, see <code>sunAltitude</code></td></tr>
 <tr><td><code>swe_fixstar2_ut</code></td><td><code>starPosition(starFind(name), jdUt)</code></td><td><code>eph_star_position_apparent_ut</code></td><td>411 named stars; load <code>eph-stars.bin</code></td></tr>
 <tr><td><code>swe_nod_aps_ut</code>, <code>swe_get_orbital_elements</code></td><td><code>orbit(body, jdTt, method)</code></td><td><code>eph_orbit_tt</code></td><td>Elements in the ecliptic of date, longitude of perihelion</td></tr>
 <tr><td><code>swe_get_planet_name</code>, <code>swe_get_ayanamsa_name</code></td><td><code>bodyName</code>, <code>ayanamsaName</code></td><td><code>eph_body_name</code>, <code>eph_ayanamsa_name</code></td><td></td></tr>
 <tr><td><code>swe_split_deg</code></td><td><code>splitLongitude(longitude)</code></td><td><code>eph_split_longitude</code></td><td>Sign, degrees, minutes, seconds</td></tr>
 <tr><td><code>swe_deg_midp</code></td><td><code>midpoint(a, b)</code></td><td><code>eph_midpoint</code></td><td></td></tr></tbody></table></div>
-<p><strong>Not available:</strong> <code>swe_gauquelin_sector</code>, lunar occultations (<code>swe_lun_occult_*</code>),
+<p><strong>Not available:</strong> <code>swe_gauquelin_sector</code>, <code>swe_lun_occult_where</code>,
 heliacal events (<code>swe_heliacal_*</code>, <code>swe_vis_limit_mag</code>), planetary moons,
 planetocentric positions (<code>swe_calc_pctr</code>), <code>swe_houses_armc</code>, fictitious bodies
 other than the eight Uranian points, and asteroids outside the
