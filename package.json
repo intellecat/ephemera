@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "description": "Builds https://ephemera.astrologer.com.br from home/ and ../docs",
-  "scripts": { "build": "node build.mjs", "check": "node check.mjs" },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs"
+  },
   "dependencies": {
-    "@astrologer/ephemera": "^1.2.0",
+    "@astrologer/ephemera": "^1.2.2",
     "marked": "^17.0.0"
   }
 }
