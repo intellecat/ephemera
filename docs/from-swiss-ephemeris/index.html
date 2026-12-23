@@ -330,9 +330,10 @@ approximated with <code>ayanamsaCustom</code>.  The <code>True…</code> and <co
 its own way: up to 2.4″ for the Moon by 2100.</li>
 <li><strong><code>swe_mooncross_node_ut</code></strong> returns its time in TT although its name says UT
 (version 2.10.03), so it differs from ours by ΔT, 69 seconds in 2026.</li>
-<li><strong>Sidereal searches</strong> (<code>longitudeCrossing</code> with an ayanamsa) do not remove the
-nutation: a sidereal solar return can differ from Swiss Ephemeris by up to 8
-minutes, a lunar one by about 40 seconds.</li>
+<li><strong>Sidereal searches</strong> (<code>longitudeCrossing</code> with an ayanamsa) agree within a
+second since 1.2.2.  Earlier versions left the nutation in, and sidereal solar
+returns could be 8 minutes off.  For a return, compute the natal sidereal
+longitude with the nutation removed too.</li>
 <li><strong>Outside 1550–2650</strong> load the <a href="/docs/data/#getting-the-files">DE441 tables</a>.
 Without them positions come from a less precise series, and Pluto returns
 nothing.  Far from the present the two libraries also differ in ΔT and
