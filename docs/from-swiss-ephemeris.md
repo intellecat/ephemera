@@ -41,6 +41,10 @@ These mistakes run without an error and give wrong results:
    `swe_houses` leaves index 0 unused; `pyswisseph` already starts at 0.
 9. **A missing result is `null`, `None` or `nil`** (a non-zero return in C), not
    an exception and not a silent switch to a less precise model.
+10. **Dates before 15 October 1582 are Julian calendar dates**, in both
+    directions.  `swe_julday` takes the calendar as an argument, and
+    `pyswisseph` assumes Gregorian unless told otherwise: the same old date is
+    then 10 days apart in 1500.
 
 ## The same chart in both
 
