@@ -76,7 +76,7 @@ Built as a drop-in, **MIT-licensed alternative to Swiss Ephemeris** for commerci
 | **License** | **MIT** (free for commercial & closed-source apps) | AGPL or paid commercial license |
 | **WASM core (brotli)** | **56 KB** (`0` runtime imports) | 174 KB |
 | **Built-in data (1550–2650)** | **83 KB** (~0.5″ planets, Sun, Moon, Pluto) | Moshier mode (up to 3.2″ Moon, 2.5″ Pluto error) |
-| **High-precision DE440** | **0.002″ median**, ~488 KB/century (`@astrologer/ephemera-de440`) | ~2 MB per 600 years (`.se1`) |
+| **High-precision DE440** | **within 0.005″**, ~488 KB/century (`@astrologer/ephemera-de440`) | ~2 MB per 600 years (`.se1`) |
 | **WASM speed (DE440)** | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
 | **13,000 BC – AD 17,000 at 0.002″** | **112 MB** (`@astrologer/ephemera-de441`: 3000 BC – AD 3000, 17.7 MB) | 118 MB |
 | **Far from 2000** | **sidereal time 10″ at 3000 BC; all of NASA's eclipses found** | 40′; skips some after AD 12,000 |

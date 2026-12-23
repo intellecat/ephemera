@@ -8,8 +8,8 @@ JPL-grade planetary positions, houses, ayanamsas, eclipses, fixed stars and
 Linux, macOS and Windows; Python 3.9+.
 
 - **MIT licensed:** use it in closed-source and commercial apps.
-- **Accurate:** within 0.6″ of NASA JPL's DE440 over 1550–2650 with the
-  built-in data, or 0.03″ with the high-precision tables.
+- **Accurate:** to about 0.6″ of NASA JPL's DE440 over 1550–2650 with the
+  built-in data, or 0.005″ with the high-precision tables.
 - **Small:** the planets, the Moon and Chiron are built in (109 KB); more
   data files come with the package.
 - **Complete for astrology:** 22 house systems, 42 ayanamsas, nodes and

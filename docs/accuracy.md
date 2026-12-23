@@ -8,7 +8,7 @@ Every figure here comes from a test or tool in this repository; see also the per
 
 | What | Checked against | Agreement |
 |---|---|---|
-| Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.002″ (DE440 tables, geometric), 0.03″ (apparent); 0.15″ (full series), 0.6″ (83 KB file) |
+| Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.002″ (DE440 tables, geometric), 0.005″ (apparent); 0.16″ (full series), 0.6″ (83 KB file) |
 | Planets, Sun, Moon (13,000 BC – AD 17,000) | JPL DE441 | 0.002″ (DE441 tables, geometric), speeds 0.01″/day |
 | Houses (22 systems) and angles | independent geometric implementation with ERFA | 0.017″ |
 | Ayanamsas | IAU 2006 precession (ERFA); *Indian Astronomical Ephemeris* (Lahiri) | exact; 0.05″ |
@@ -33,22 +33,24 @@ report:
 
 | Body    | full series | 0.1″ file | 1″ file | DE440 tables |
 |---------|-------------|-----------|---------|--------------|
-| Mercury | 0.04″       | 0.09″     | 0.50″   | 0.03″        |
-| Venus   | 0.05″       | 0.11″     | 0.58″   | 0.03″        |
-| Mars    | 0.14″       | 0.14″     | 0.55″   | 0.03″        |
-| Jupiter | 0.09″       | 0.10″     | 0.32″   | 0.03″        |
-| Saturn  | 0.04″       | 0.05″     | 0.49″   | 0.03″        |
-| Uranus  | 0.04″       | 0.07″     | 0.46″   | 0.03″        |
-| Neptune | 0.03″       | 0.04″     | 0.47″   | 0.03″        |
-| Pluto   | 0.04″       | 0.04″     | 0.04″   | 0.03″        |
-| Sun     | 0.04″       | 0.04″     | 0.11″   | 0.03″        |
-| Moon    | 0.15″       | 0.22″     | 0.47″   | 0.03″        |
-| median  | 0.004–0.03″ | 0.005–0.04″ | 0.01–0.12″ | 0.002″   |
+| Mercury | 0.03″       | 0.09″     | 0.48″   | 0.004″       |
+| Venus   | 0.04″       | 0.11″     | 0.57″   | 0.004″       |
+| Mars    | 0.13″       | 0.13″     | 0.56″   | 0.004″       |
+| Jupiter | 0.09″       | 0.11″     | 0.36″   | 0.004″       |
+| Saturn  | 0.04″       | 0.05″     | 0.47″   | 0.004″       |
+| Uranus  | 0.03″       | 0.07″     | 0.48″   | 0.004″       |
+| Neptune | 0.01″       | 0.04″     | 0.46″   | 0.004″       |
+| Pluto   | 0.03″       | 0.03″     | 0.03″   | 0.004″       |
+| Sun     | 0.02″       | 0.02″     | 0.11″   | 0.004″       |
+| Moon    | 0.16″       | 0.21″     | 0.62″   | 0.004″       |
+| median  | 0.002–0.03″ | 0.004–0.04″ | 0.007–0.11″ | 0.0008″  |
 
-(Maximum of two runs with different dates.)  Within 1850–2140 the errors are smaller still: the DE440 tables reach
-0.004" max / ~0.001" median there, on par with Swiss Ephemeris' .se1
-files (0.0005–0.0007" median, 0.002" for the Moon); towards 1550 and 2650
-their maximum grows to ~0.03" with the nutation model (below).  The 1″
+(Maximum of two runs with different dates, rounded up.)  Over 12,000 dates
+the DE440 tables stay within 0.005″ across the whole range, up to the edge
+of the Sun's disc; before 1.1 the nutation model took them to 0.03″ near
+1550 and 2650.  Planets behind the disc are left out: they cannot be seen,
+and there the reference bends their light as if the Sun were a point (by up
+to 20″) while Ephemera fades the bending to zero at the centre.  The 1″
 file is comparable to Swiss Ephemeris' Moshier mode in size and better
 for the Moon and the outer planets (Moshier, 1850–2140: Moon 3.2",
 Neptune 2.1", Pluto 2.5" max).  Outside 1550–2650 positions come from the
@@ -108,10 +110,6 @@ the Moon's distance within 9 m.  In 1450–1550 and 2650–2750 the frame
 blends Vondrák's precession into IAU 2006 and differs from either by up to
 0.009″, the amount the two models differ by there.  Details and the commands
 in [data files](data.md).
-
-In the apparent-position table above, a planet behind the solar disc can
-be off by a few arcseconds: the light deflection there is faded to zero on
-purpose (see below).
 
 ## Compared with Swiss Ephemeris
 

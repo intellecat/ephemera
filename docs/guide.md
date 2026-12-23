@@ -95,7 +95,7 @@ in Node/Deno or with pre-fetched WebAssembly bytes, use
 
 ### High-precision DE440 tables (`@astrologer/ephemera-de440`)
 
-For JPL DE440 precision (~0.002″ median, 6–10× faster than the analytical
+For JPL DE440 precision (within 0.005″, 6–10× faster than the analytical
 series), install the companion data package **`@astrologer/ephemera-de440`**
 (`bindings/js-de440/`), which ships all 12 pure-Chebyshev century files
 (`1550–2650`, ~488 KB per full century, 5.3 MB total):

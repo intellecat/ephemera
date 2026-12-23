@@ -4,7 +4,10 @@
 Apparent geocentric ecliptic positions (and longitude speeds) of the
 library, with each given set of data files, against the kernel via
 Skyfield (IAU-2006/2000A ecliptic of date).  Times are TT, so Delta-T does
-not enter.  Development tool; needs numpy + skyfield and a built
+not enter.  A planet behind the Sun's disc cannot be seen, and there the
+two treat the Sun's light deflection differently (Skyfield: a point mass;
+the library fades it to zero at the centre), so those dates are reported
+separately.  Development tool; needs numpy + skyfield and a built
 build/libephemeris.a.
 
     python3 tools/check_accuracy.py --kernel de440.bsp --start 1550 --end 2650 \\
@@ -23,6 +26,7 @@ from skyfield.framelib import ecliptic_frame
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+SUN_RADIUS_AU = 695700 / 149597870.7
 BODIES = {0: "mercury barycenter", 1: "venus barycenter", 3: "mars barycenter",
           4: "jupiter barycenter", 5: "saturn barycenter",
           6: "uranus barycenter", 7: "neptune barycenter",
@@ -60,18 +64,19 @@ def reference(kernel, jd):
     t = ts.tt_jd(jd)
     ref = {}
     for b, key in BODIES.items():
-        lat, lon, _ = earth.at(t).observe(eph[key]).apparent().frame_latlon(
-            ecliptic_frame)
-        # Speed from +-h; bodies behind the Sun's disk are excluded below.
+        seen = earth.at(t).observe(eph[key])
+        lat, lon, _ = seen.apparent().frame_latlon(ecliptic_frame)
+        # Behind the Sun's disc: farther than the Sun, within its radius.
+        p, s = seen.position.au, (eph["sun"].at(t) - earth.at(t)).position.au
+        pd, sd = np.linalg.norm(p, axis=0), np.linalg.norm(s, axis=0)
+        sep = np.arccos(np.clip((p * s).sum(0) / (pd * sd), -1, 1))
+        hidden = (b != 9) & (pd > sd) & (sep < np.arcsin(SUN_RADIUS_AU / sd))
+        # Speed from +-h.
         h = 0.001 if b == 10 else 0.01
         l2 = [earth.at(ts.tt_jd(jd + s)).observe(eph[key]).apparent()
               .frame_latlon(ecliptic_frame)[1].degrees for s in (-h, h)]
         speed = ((l2[1] - l2[0] + 180) % 360 - 180) / (2 * h)
-        ref[b] = (lon.degrees, lat.degrees, speed)
-    sun = ref[9][0]
-    for b in BODIES:
-        elong = np.abs((ref[b][0] - sun + 180) % 360 - 180)
-        ref[b] = ref[b] + (elong,)
+        ref[b] = (lon.degrees, lat.degrees, speed, hidden)
     return ref
 
 
@@ -113,25 +118,27 @@ def main():
         results = [(s, run(exe, s.split(), jd)) for s in args.sets]
 
     print("Apparent position vs %s, %d dates %g-%g (TT): max / median arcsec;"
-          " speed: max arcsec/day (outside the Sun's disk)"
+          " speed: max arcsec/day (planets behind the Sun's disc apart)"
           % (os.path.basename(args.kernel), args.n, args.start, args.end))
     for name, r in results:
         print("\n" + name)
         for b in BODIES:
             a = r[b]
             ok = ~np.isnan(a[:, 0])
-            lon, lat, spd, elong = (x[ok] for x in ref[b])
+            lon, lat, spd, hidden = (x[ok] for x in ref[b])
             if not ok.any():
                 print("  %-8s no data" % NAMES[b])
                 continue
             dl = ((a[ok, 0] - lon + 180) % 360 - 180) * np.cos(np.radians(lat))
             e = np.hypot(dl, a[ok, 1] - lat) * 3600
-            vis = (elong > 0.3) | (b == 9)
+            vis = ~hidden
             se = np.abs(a[ok, 2] - spd)[vis].max() * 3600
-            worst = jd[ok][np.argmax(e)]
-            print("  %-8s %8.3f / %6.3f   speed %7.4f   worst %s%s"
-                  % (NAMES[b], e.max(), np.median(e), se,
+            worst = jd[ok][vis][np.argmax(e[vis])]
+            print("  %-8s %8.4f / %6.4f   speed %7.4f   worst %s%s%s"
+                  % (NAMES[b], e[vis].max(), np.median(e[vis]), se,
                      ts.tt_jd(worst).utc_strftime("%Y-%m"),
+                     "   (behind the Sun: %d dates, max %.1f)" % (hidden.sum(), e[hidden].max())
+                     if hidden.any() else "",
                      "" if ok.all() else "   (%d dates without data)"
                      % (~ok).sum()))
 
