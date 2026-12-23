@@ -2,7 +2,100 @@
 
 [README](../README.md) · [Guide](guide.md) · [Accuracy](accuracy.md) · [Data files](data.md) · [Methods](methods.md)
 
-## Data files
+## Getting the files
+
+Every package has planetary data for 1550–2650 built in, to about 0.5″.  You
+need another file only for more precision, other dates, or more bodies:
+
+| You want | File | Address |
+|---|---|---|
+| 1550–2650, to 0.005″ | `de440-YEAR.bin`, one per century: 1550, 1600, 1700 … 2600 | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.2.0/data/` |
+| 3000 BC – AD 3000 | `de441-m3000`, `-m2000`, `-m1000`, `-0`, `-1000` (to 1550), `-2650` (to 3000) `.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/` |
+| 13,000 BC – AD 17,000 | `de441-m13000.bin` … `de441-m4000.bin`, `de441-3000.bin` … `de441-16000.bin`, one per 1,000 years | `https://github.com/intellecat/ephemera/releases/download/1.2.0/` |
+| Named stars; Ceres to Vesta | `eph-stars.bin`, `eph-asteroids.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.2.0/data/` |
+| 180 minor planets; numbers 1–1000 | `eph-minor.bin`, `eph-minor-1000.bin` | `https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.2.0/data/` |
+
+A file is named after its first year; `m` means minus, and year 0 is 1 BC, so
+`de441-m1000.bin` covers 1001 BC to 1 BC.  Web pages can load the CDN
+addresses directly, but not the GitHub release files: copy those to your own
+server.  In an app, ship the file or download it once and keep it.
+
+Load a file once at start-up, next to whatever is already loaded.  This gives
+the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):
+
+**JavaScript** (for these two ranges the npm packages
+[`ephemera-de440`](../bindings/js-de440) and
+[`ephemera-de441`](../bindings/js-de441) pick the files for you)
+
+```js
+import { createEphemera, Body } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/de441-m1000.bin';
+const ok = eph.loadData(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+if (!ok) throw new Error('not a valid data file');
+
+const moon = eph.position(Body.Moon, eph.julianDate(-100, 1, 1));
+```
+
+**Python**
+
+```python
+import urllib.request
+import ephemera as eph
+
+url = "https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/de441-m1000.bin"
+urllib.request.urlretrieve(url, "de441-m1000.bin")      # once
+assert eph.load_data("de441-m1000.bin")                 # a path or bytes
+
+moon = eph.position(eph.Body.MOON, eph.julian_date(-100, 1, 1))
+```
+
+**Swift**
+
+```swift
+import Ephemera
+import Foundation
+
+// A file in the app bundle, or downloaded earlier.
+let file = URL(fileURLWithPath: "de441-m1000.bin")
+guard Ephemera.loadData(contentsOf: file) else { fatalError("not a valid data file") }
+
+let moon = Ephemera.position(.moon, jdUT: Ephemera.julianDate(-100, 1, 1))!
+```
+
+**Kotlin**
+
+```kotlin
+import io.github.intellecat.ephemera.*
+import java.io.File
+
+// Or loadData(bytes), e.g. assets.open("de441-m1000.bin").readBytes() on Android.
+check(Ephemera.loadData(File("de441-m1000.bin"))) { "not a valid data file" }
+
+val moon = Ephemera.position(Body.MOON, Ephemera.julianDate(-100, 1, 1.0))!!
+```
+
+**C**
+
+```c
+#include <stdio.h>
+#include "ephemeris/ephemeris.h"
+
+int main(void) {
+    eph_position moon;
+    if (eph_load_file("de441-m1000.bin") != 0) return 1;
+    if (eph_position_apparent_ut(EPH_MOON, eph_julian_date(-100, 1, 1), &moon) != 0) return 1;
+    printf("%.4f\n", moon.longitude * 180 / 3.14159265358979);
+    return 0;
+}
+```
+
+Loading fails on a damaged or incomplete file, so check the result.  The C
+library has no data built in: also load `data/eph-1as.bin` for dates your
+table does not cover.
+
+## The files
 
 | File                         | Size   | brotli | Contents                                      |
 |------------------------------|--------|--------|-----------------------------------------------|

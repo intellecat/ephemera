@@ -23,7 +23,7 @@ Angles are degrees, distances AU, times Julian days (UT or TT as named);
 calls that find nothing return `null`. Other data files (fixed stars,
 asteroids, DE440 tables, minor planets) load with `Ephemera.loadData(bytes)`
 or `loadData(file)`, e.g. from an app's assets; see
-[data files](../../docs/data.md). The data loaded is shared by the whole
+[getting the files](../../docs/data.md#getting-the-files). The data loaded is shared by the whole
 process.
 
 Build the AAR with `./gradlew assembleRelease` here (needs the Android SDK
