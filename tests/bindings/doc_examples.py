@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Run the examples of the documentation as written.
+
+    doc_examples.py LANG WORKDIR COMMAND...
+
+LANG is js, python, swift, kotlin or c.  A fenced block is an example if it is
+a complete program: it starts with an import (or #include).  Blocks that use
+Swiss Ephemeris or a bundler are skipped.  js, python and c programs run one by one; for
+swift and kotlin all of them go into one program, WORKDIR/main.swift or
+WORKDIR/Main.kt, since compiling is slow.  COMMAND runs with {file} and
+{exe} replaced; without a COMMAND only the files are written.  The environment variable DOCS
+gives other files to read (the site branch uses it for its own pages)."""
+import glob
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DOCS = os.environ.get("DOCS", "README.md docs/*.md docs/llms.txt bindings/*/README.md").split()
+FENCE = {"js": "js|javascript|ts", "python": "python|py", "swift": "swift", "kotlin": "kotlin", "c": "c"}
+EXT = {"js": "mjs", "python": "py", "swift": "swift", "kotlin": "kt", "c": "c"}
+
+
+def examples(lang):
+    for pattern in DOCS:
+        for path in sorted(glob.glob(os.path.join(ROOT, pattern))):
+            text = open(path, encoding="utf-8").read()
+            for m in re.finditer(r"^```(?:%s)\n(.*?)^```" % FENCE[lang], text, re.S | re.M):
+                code = m.group(1)
+                if not re.match(r"\s*(?://.*\n|#(?!include).*\n|\s)*(import |from |#include)", code):
+                    continue
+                if lang == "c" and "int main" not in code or re.search(r"swisseph|\?url'|from '[^']*\.bin'", code.replace("Swiss Ephemeris", "")):
+                    continue
+                yield "%s:%d" % (os.path.relpath(path, ROOT), text[:m.start()].count("\n") + 2), code
+
+
+def combined(lang, items):
+    """All swift or kotlin examples as one program: imports, then a function each."""
+    imports, body, calls = [], [], []
+    for i, (where, code) in enumerate(items):
+        lines = code.split("\n")
+        imports += [x for x in lines if x.startswith("import ") and x not in imports]
+        rest = "\n".join("    " + x for x in lines if not x.startswith("import "))
+        body.append(("func example%d() {\n%s\n}" if lang == "swift" else "fun example%d() {\n%s\n}") % (i, rest))
+        calls.append('print("%s"); example%d()' % (where, i) if lang == "swift" else 'println("%s"); example%d()' % (where, i))
+    main = "\n".join(calls) if lang == "swift" else "fun main() {\n%s\n}" % "\n".join("    " + c for c in calls)
+    return "\n\n".join(["\n".join(imports)] + body + [main]) + "\n"
+
+
+def main():
+    lang, work, command = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:]
+    os.makedirs(work, exist_ok=True)
+    items = list(examples(lang))
+    if not items:
+        sys.exit("no %s examples found" % lang)
+    if lang in ("swift", "kotlin"):
+        open(os.path.join(work, "main.swift" if lang == "swift" else "Main.kt"), "w").write(combined(lang, items))
+        print("%d %s examples written" % (len(items), lang))
+        return
+    failed = 0
+    for i, (where, code) in enumerate(items):
+        name = os.path.join(work, "example%d.%s" % (i, EXT[lang]))
+        open(name, "w", encoding="utf-8").write(code)
+        cmd = [c.replace("{file}", name).replace("{exe}", name + ".out") for c in command]
+        r = subprocess.run(" ".join(cmd), shell=True, cwd=work, capture_output=True, text=True, timeout=300)
+        if r.returncode:
+            failed += 1
+            print("FAIL %s (%s)\n%s" % (where, lang, (r.stderr or r.stdout)[-1500:]))
+        else:
+            print("ok   %s" % where)
+    if failed:
+        sys.exit("%d of %d %s examples failed" % (failed, len(items), lang))
+    print("All %d %s examples run." % (len(items), lang))
+
+
+if __name__ == "__main__":
+    main()

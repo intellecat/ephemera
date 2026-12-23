@@ -318,7 +318,8 @@ typedef enum {
     EPH_AYANAMSA_COUNT
 } eph_ayanamsa_system;
 
-/* Mean ayanamsa (radians): sidereal longitude = tropical - ayanamsa.
+/* Mean ayanamsa (radians), from the mean equinox: the sidereal longitude is
+ * the apparent longitude - ayanamsa - nutation in longitude (eph_nutation).
  * NaN for an unknown system.  Needs no data file.  Each system is its
  * defining value carried by the IAU-2006 general precession.  The star-based
  * systems put a star at a fixed sidereal longitude (its apparent position
