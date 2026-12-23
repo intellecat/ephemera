@@ -2,7 +2,10 @@
 
 All notable changes to Ephemera are documented here.
 
-## Unreleased
+## 1.3.0
+
+All packages.  Additions only: existing results and the data files are unchanged.
+The macOS Python wheels are now built on Linux.
 
 ### Added
 

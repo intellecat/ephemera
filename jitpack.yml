@@ -1,6 +1,6 @@
 # JitPack builds the Android library (bindings/kotlin) from a tag or commit:
 #   repositories { maven("https://jitpack.io") }
-#   dependencies { implementation("com.github.intellecat:ephemera:1.2.2") }
+#   dependencies { implementation("com.github.intellecat:ephemera:1.3.0") }
 jdk:
   - openjdk17
 install:

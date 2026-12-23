@@ -58,7 +58,7 @@ The package is `pyephemera`; the module is `ephemera`.
 Add `https://github.com/intellecat/ephemera` in Xcode, or to `Package.swift`:
 
 ```text
-.package(url: "https://github.com/intellecat/ephemera", from: "1.2.2")
+.package(url: "https://github.com/intellecat/ephemera", from: "1.3.0")
 ```
 
 ```swift
@@ -78,7 +78,7 @@ print(moon.longitude, cusps[0], Ephemera.calendarDate(eclipse.maximum))
 Add the JitPack repository (`https://jitpack.io`) and the dependency:
 
 ```text
-implementation("com.github.intellecat:ephemera:1.2.2")
+implementation("com.github.intellecat:ephemera:1.3.0")
 ```
 
 ```kotlin
