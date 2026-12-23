@@ -4,8 +4,8 @@
 
 - JavaScript/TypeScript: `npm install @astrologer/ephemera`
 - Python: `pip install pyephemera`, then `import ephemera as eph`
-- Swift: package `https://github.com/intellecat/ephemera`, from 1.2.0
-- Kotlin/Java: JitPack `com.github.intellecat:ephemera:1.2.0`
+- Swift: package `https://github.com/intellecat/ephemera`, from 1.2.2
+- Kotlin/Java: JitPack `com.github.intellecat:ephemera:1.2.2`
 - C: `#include "ephemeris/ephemeris.h"`, link `build/libephemeris.a -lstdc++ -lm`
 
 ## Rules that are easy to get wrong

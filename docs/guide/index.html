@@ -325,9 +325,11 @@ solar and lunar returns, ingresses, transits to natal points (retrograde
 loops are followed).  <code>eph_heliocentric_crossing</code> does the same for the
 heliocentric longitude.</li>
 <li><code>eph_longitude_crossing_sidereal</code> (and <code>_custom</code>, and the heliocentric
-forms) give sidereal returns and ingresses: the longitude minus the
-ayanamsa <em>at the crossing</em> reaches the target, in one search (the target
-moves ~50&quot;/year with the precession).</li>
+forms) give sidereal returns and ingresses: the sidereal longitude, the
+apparent longitude minus the ayanamsa and the nutation in longitude <em>at the
+crossing</em>, reaches the target.  For a return, compute the natal sidereal
+longitude the same way.  (Before 1.2.2 the nutation was not removed: solar
+returns move by up to 8 minutes, lunar ones by up to 40 seconds.)</li>
 <li><code>eph_node_crossing</code>: when a body crosses the ecliptic (the Moon&#39;s node
 passages); <code>eph_station</code>: when a planet turns retrograde or direct.</li>
 <li>Results are refined to ~1e-8 day; with the full series, solar and lunar
