@@ -1,0 +1,2208 @@
+# Ephemera
+
+> MIT-licensed ephemeris library for astrology and astronomy (planets, houses, ayanamsas, eclipses, stars, rise/set). A C core with JavaScript/WebAssembly, Python, Swift and Kotlin bindings. It is an alternative to Swiss Ephemeris with its own API: do not write `swe_` calls or reuse Swiss Ephemeris numbers.
+
+- JavaScript/TypeScript: `npm install @astrologer/ephemera`
+- Python: `pip install pyephemera`, then `import ephemera as eph`
+- Swift: package `https://github.com/intellecat/ephemera`, from 1.2.0
+- Kotlin/Java: JitPack `com.github.intellecat:ephemera:1.2.0`
+- C: `#include "ephemeris/ephemeris.h"`, link `build/libephemeris.a -lstdc++ -lm`
+
+## Rules that are easy to get wrong
+
+1. Longitude comes BEFORE latitude in every call: `houses(jd, lon, lat, system)`. East is positive.
+2. Always use the named constants. The numbers differ from Swiss Ephemeris: `Body.Sun` is 9 and 0 is Mercury; `Ayanamsa.Lahiri` is 0 and 1 is Fagan/Bradley.
+3. `julianDate(year, month, day)` has no hour argument. The hour is part of the day: noon on the 1st is `1.5`. Dates before 1582-10-15 are Julian calendar dates. Years are astronomical (1 BC is 0).
+4. Two time scales. UT: `position`, `topocentric`, `houses`, `houseAngles`, `ascMc`, `horizontal`, `riseSet`, `starPosition`, `longitudeCrossing`, `siderealTime` and every function ending in `UT`. TT: `ayanamsa`, `nutation`, `phenomena`, `station`, `orbit`, `nodeCrossing`, `heliocentric`, `heliocentricCrossing`, `eclipticToEquatorial`, `positionTT`, and `solarEclipse`/`lunarEclipse` without `UT`. Convert with `utToTt(jd)` and `ttToUt(jd)`. A TT input gives a TT result.
+5. Local time: convert to UTC yourself (time zone rules are not included), then `utcToJd(y, mo, d, h, mi, s)` gives `{ jdUt, jdTt }`.
+6. Sidereal longitude = `position().longitude - ayanamsa(system, tt) - nutation(tt).longitude`, modulo 360. Leaving out the nutation is up to 19 arcseconds off from Swiss Ephemeris. Sidereal cusps and angles: the same subtraction.
+7. Functions return `null` (Python `None`, Swift `nil`, Kotlin `null`) when there is no data or no event. Check for it. C returns non-zero.
+8. JavaScript, Python, Swift and Kotlin use degrees, AU and degrees/day. C uses radians.
+9. `cusps[0]` is house 1. Speeds are always included; `longitudeSpeed < 0` means retrograde.
+10. Placidus and Koch do not exist inside the polar circles: `housesInfo` returns Porphyry cusps with `fallback: true`.
+11. Built-in data covers 1550-2650 to about 0.5 arcseconds. Stars, other asteroids and other dates need a data file loaded once: see "Data" below.
+12. There is no global sidereal mode or observer to set.
+
+## JavaScript
+
+```js
+import { createEphemera, Body, HouseSystem, Ayanamsa, RiseEvent } from '@astrologer/ephemera';
+
+const eph = await createEphemera({ module: '1as-chiron', data: ['stars'] });  // default module has no Chiron
+
+// 15 June 1990, 14:30 in London (UTC+1), so 13:30 UTC
+const { jdUt, jdTt } = eph.utcToJd(1990, 6, 15, 13, 30);
+const lon = -0.1278, lat = 51.5074;
+
+// Birth chart
+const { cusps, fallback } = eph.housesInfo(jdUt, lon, lat, HouseSystem.Placidus);
+const { ascendant, mc, vertex } = eph.houseAngles(jdUt, lon, lat);
+const chart = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Chiron', 'TrueNode', 'MeanLilith']
+  .map((name) => {
+    const p = eph.position(Body[name], jdUt);
+    return { name, longitude: p.longitude, retrograde: p.longitudeSpeed < 0, house: Math.floor(eph.housePosition(cusps, p.longitude)) };
+  });
+
+// Sidereal (Lahiri)
+const offset = eph.ayanamsa(Ayanamsa.Lahiri, jdTt) + eph.nutation(jdTt).longitude;
+const siderealMoon = (chart[1].longitude - offset + 360) % 360;
+
+// Events after a date; times in UT
+const now = eph.julianDate(2026, 1, 1.0);
+const solarReturn = eph.longitudeCrossing(Body.Sun, chart[0].longitude, now);
+const eclipse = eph.solarEclipseUT(now);                       // .maximum, .type, .magnitude, .saros, ...
+const seenHere = eph.solarEclipseLocalUT(now, lon, lat);
+const sunrise = eph.riseSet(Body.Sun, RiseEvent.Rise, now, lon, lat);
+const station = eph.station(Body.Mercury, eph.utToTt(now));    // TT: { jd, turns: 'retrograde' | 'direct' }
+const regulus = eph.starPosition(eph.starFind('Regulus'), jdUt);
+const { year, month, day } = eph.calendarDate(solarReturn);    // day has the fraction
+console.log(chart, ascendant, mc, vertex, fallback, siderealMoon, eclipse, seenHere, sunrise, station, regulus, year, month, day);
+```
+
+## Python
+
+```python
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import ephemera as eph
+
+eph.load_package_data("stars")                                 # Chiron is built in
+
+jd_tt, jd_ut = eph.utc_to_jd(datetime(1990, 6, 15, 14, 30, tzinfo=ZoneInfo("Europe/London")))  # TT first
+lon, lat = -0.1278, 51.5074
+
+# Birth chart
+cusps, fallback = eph.houses_info(jd_ut, lon, lat, eph.HouseSystem.PLACIDUS)
+angles = eph.house_angles(jd_ut, lon, lat)                     # .ascendant, .mc, .vertex, ...  (pyephemera 1.2.1+)
+for body in (eph.Body.SUN, eph.Body.MOON, eph.Body.MERCURY, eph.Body.CHIRON, eph.Body.TRUE_NODE):
+    p = eph.position(body, jd_ut)
+    print(eph.body_name(body), p.longitude, p.longitude_speed < 0, int(eph.house_position(cusps, p.longitude)))
+
+# Sidereal (Lahiri)
+offset = eph.ayanamsa(eph.Ayanamsa.LAHIRI, jd_tt) + eph.nutation(jd_tt).longitude
+sidereal_moon = (eph.position(eph.Body.MOON, jd_ut).longitude - offset) % 360
+
+# Events after a date; times in UT
+now = eph.julian_date(2026, 1, 1.0)
+solar_return = eph.longitude_crossing(eph.Body.SUN, eph.position(eph.Body.SUN, jd_ut).longitude, now)
+eclipse = eph.solar_eclipse_ut(now)
+sunrise = eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, now, lon, lat)
+station = eph.station(eph.Body.MERCURY, eph.ut_to_tt(now))     # TT
+regulus = eph.star_position(eph.star_find("Regulus"), jd_ut)
+year, month, day = eph.calendar_date(solar_return)
+```
+
+Python names are the JavaScript names in snake_case; constants are UPPER_CASE.
+
+## Functions (JavaScript signatures)
+
+```ts
+loadData(bytes: Uint8Array): boolean;
+unloadData(): void;
+loadEmbedded(): boolean;
+julianDate(year: number, month: number, day: number): number;
+deltaT(year: number): number;
+utToTt(jdUt: number): number;
+ttToUt(jdTt: number): number;
+calendarDate(jd: number): { year: number; month: number; day: number };
+utcToJd(year: number, month: number, day: number, hour?: number, minute?: number, second?: number): { jdTt: number; jdUt: number } | null;
+tdbMinusTt(jdTt: number): number;
+siderealTime(jdUt: number): number;
+equationOfTime(jdUt: number): number | null;
+meanObliquity(jdTt: number): number;
+trueObliquity(jdTt: number): number;
+nutation(jdTt: number): { longitude: number; obliquity: number };
+eclipticToEquatorial(lon: number, lat: number, jdTt: number): { rightAscension: number; declination: number };
+eclipticToEquatorialSpeed(lon: number, lat: number, lonSpeed: number, latSpeed: number, jdTt: number): { rightAscension: number; declination: number; rightAscensionSpeed: number; declinationSpeed: number; };
+refraction(trueAltDeg: number, options?: { pressureHpa?: number; tempC?: number }): number;
+equatorialToHorizontal(ra: number, dec: number, jdUt: number, lon: number, lat: number): { azimuth: number; altitude: number };
+horizontal(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number, options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
+starHorizontal(index: number, jdUt: number, lon: number, lat: number, elevationM?: number, options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
+riseSet(body: Body, event: RiseEvent, jdUt: number, lon: number, lat: number, elevationM?: number, options?: RiseSetOptions): number | null;
+starRiseSet(index: number, event: RiseEvent, jdUt: number, lon: number, lat: number, elevationM?: number, options?: RiseSetOptions): number | null;
+position(body: Body, jdUt: number, options?: { apparent?: boolean }): Position | null;
+positionTT(body: Body, jdTt: number, options?: { apparent?: boolean }): Position | null;
+heliocentric(body: Body, jdTt: number): { longitude: number; latitude: number; distance: number } | null;
+bodyName(body: Body): string;
+topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number): Position | null;
+ascMc(jdUt: number, lon: number, lat: number): { asc: number; mc: number };
+houses(jdUt: number, lon: number, lat: number, system?: HouseSystem): number[] | null;
+housesInfo(jdUt: number, lon: number, lat: number, system?: HouseSystem): { cusps: number[]; fallback: boolean } | null;
+houseAngles(jdUt: number, lon: number, lat: number): HouseAngles;
+housePosition(cusps: number[], lon: number): number;
+phenomena(body: Body, jdTt: number): Phenomena | null;
+longitudeCrossing(body: Body, lon: number, jdUt: number, direction?: 1 | -1, maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+orbit(body: Body, jdTt: number, method?: OrbitMethod): Orbit | null;
+heliocentricCrossing(body: Body, lon: number, jdTt: number, direction?: 1 | -1, maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+nodeCrossing(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number): { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
+station(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number): { jd: number; turns: 'retrograde' | 'direct' } | null;
+solarEclipse(jdTt: number, direction?: 1 | -1): SolarEclipse | null;
+solarEclipseUT(jdUt: number, direction?: 1 | -1): SolarEclipse | null;
+solarEclipseLocal(jdTt: number, lon: number, lat: number, elevationM?: number, direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
+solarEclipseLocalUT(jdUt: number, lon: number, lat: number, elevationM?: number, direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
+solarEclipseWhere(jdTt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
+solarEclipseWhereUT(jdUt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
+solarEclipseHow(jdTt: number, lon: number, lat: number, elevationM?: number): { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
+solarEclipseHowUT(jdUt: number, lon: number, lat: number, elevationM?: number): { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
+lunarEclipse(jdTt: number, direction?: 1 | -1): LunarEclipse | null;
+lunarEclipseUT(jdUt: number, direction?: 1 | -1): LunarEclipse | null;
+starFind(name: string): number;
+minorBody(name: string): number | null;
+minorCount(): number;
+minorList(): { body: number; number: number; name: string }[];
+starCount(): number;
+starName(index: number): string;
+starDesignation(index: number): string;
+starMagnitude(index: number): number;
+starPosition(index: number, jdUt: number): Position | null;
+ayanamsa(system: Ayanamsa, jdTt: number): number;
+ayanamsaCustom(jdT0: number, valueAtT0: number, jdTt: number): number;
+ayanamsaLahiri(jdTt: number): number;
+ayanamsaName(system: Ayanamsa): string;
+version(): string;
+midpoint(a: number, b: number): number;
+splitLongitude(lon: number): { sign: number; degrees: number; minutes: number; seconds: number };
+```
+
+Body: Sun Moon Mercury Venus Earth Mars Jupiter Saturn Uranus Neptune Pluto Chiron Ceres Pallas Juno Vesta MeanNode TrueNode MeanLilith OscuLilith Cupido Hades Zeus Kronos Apollon Admetos Vulkanus Poseidon. Minor planets: `minorBody('Eros')` after loading `eph-minor.bin`.
+
+HouseSystem: WholeSign Equal Porphyry Placidus Koch Regiomontanus Campanus Alcabitius Topocentric Vehlow EqualMC EqualAries Meridian Morinus Carter Horizon Krusinski APC Sripati PullenSD PullenSR Sunshine
+
+Ayanamsa: Lahiri FaganBradley Raman Krishnamurti Yukteshwar DeLuce UshaShashi DjwhalKhul JnBhasin BabylonianKugler1 BabylonianKugler2 BabylonianKugler3 BabylonianHuber BabylonianEtaPiscium BabylonianAldebaran Hipparchos Sassanian J2000 J1900 B1950 Suryasiddhanta SuryasiddhantaMeanSun Aryabhata AryabhataMeanSun SsRevati SsCitra Skydram Aryabhata522 BabylonianBritton GalacticEquatorFiorenza VettiusValens Lahiri1940 LahiriVp285 KrishnamurtiSenthilathiban LahiriIcrc TrueCitra TrueRevati TruePushya TrueMula GalacticCenter GalacticCenterBrand GalacticCenterCochrane (`True...` and `GalacticCenter...` need `data: ['stars']`; `ayanamsaCustom` for others).
+
+Swift: same names with labels, e.g. `Ephemera.houses(jdUT: jd, longitude: lon, latitude: lat, system: .placidus)`; `UT`/`TT` in capitals. Kotlin: `Ephemera.houses(jd, lon, lat, HouseSystem.PLACIDUS)`; `Ut`/`Tt`. C: `eph_houses(jd, &observer, EPH_HOUSES_PLACIDUS, cusps)` with `eph_observer{lon_rad, lat_rad, metres}`; C has no built-in data, so call `eph_load_file("data/eph-1as.bin")` first.
+
+## Data
+
+- JavaScript: `createEphemera({ data: ['stars', 'asteroids'] })`. Python: `eph.load_package_data("stars", "asteroids")`.
+- 0.005 arcsecond precision for 1550-2650: `@astrologer/ephemera-de440`, `await loadDe440(eph, { from: 1900, to: 2100 })`.
+- 3000 BC to AD 3000: `@astrologer/ephemera-de441`, `await loadDe441(eph, { from: -800, to: -300 })`. Years are astronomical: 1 BC is 0.
+- Other languages and dates: `loadData` with a file from https://ephemera.astrologer.com.br/docs/data/#getting-the-files
+
+## Not available
+
+Gauquelin sectors, lunar occultations, heliacal events, planetary moons, J2000/ICRS or barycentric output, time zone conversion. Do not invent functions for these.
+
+## Docs
+
+- [Getting started](https://ephemera.astrologer.com.br/docs/getting-started/): install and a first chart in five languages
+- [Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/): every `swe_` function, flag, planet, house letter and ayanamsa mapped
+- [Guide](https://ephemera.astrologer.com.br/docs/guide/): every feature in detail
+- [Data files](https://ephemera.astrologer.com.br/docs/data/): ranges, sizes and download addresses
+- [Accuracy](https://ephemera.astrologer.com.br/docs/accuracy/)
+- [All of the above in one file](https://ephemera.astrologer.com.br/llms-full.txt)
+- [Source](https://github.com/intellecat/ephemera)
+
+
+---
+
+# Getting started
+
+Install Ephemera and compute a chart in JavaScript, Python, Swift, Kotlin or
+C.  Planetary data for 1550–2650 is built into the packages, so there is
+nothing else to download.  Moving from `swisseph`?  Start with
+[Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/).
+
+## Your first chart
+
+Each example prints the Moon's longitude (74.2252°), the Ascendant (25.5363°)
+and the date of the next solar eclipse for London, 1 January 2026, 12:00 UT.
+
+### JavaScript and TypeScript
+
+```sh
+npm install @astrologer/ephemera
+```
+
+```js
+import { createEphemera, Body, HouseSystem } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const jd = eph.julianDate(2026, 1, 1.5);          // 1 January, 12:00 UT
+
+const moon = eph.position(Body.Moon, jd);         // longitude, latitude, distance, speeds
+const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus);   // longitude first
+const eclipse = eph.solarEclipseUT(jd);
+
+console.log(moon.longitude.toFixed(4), cusps[0].toFixed(4), eph.calendarDate(eclipse.maximum));
+```
+
+Works in Node 20.16+, Bun, Deno and browsers, and with Vite, Webpack and esbuild.
+
+### Python
+
+```sh
+pip install pyephemera
+```
+
+```python
+import ephemera as eph
+
+jd = eph.julian_date(2026, 1, 1.5)                # 1 January, 12:00 UT
+
+moon = eph.position(eph.Body.MOON, jd)            # longitude, latitude, distance, speeds
+cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)      # longitude first
+eclipse = eph.solar_eclipse_ut(jd)
+
+print(round(moon.longitude, 4), round(cusps[0], 4), eph.calendar_date(eclipse.maximum))
+```
+
+The package is `pyephemera`; the module is `ephemera`.
+
+### Swift
+
+Add `https://github.com/intellecat/ephemera` in Xcode, or to `Package.swift`:
+
+```text
+.package(url: "https://github.com/intellecat/ephemera", from: "1.2.0")
+```
+
+```swift
+import Ephemera
+
+let jd = Ephemera.julianDate(2026, 1, 1.5)        // 1 January, 12:00 UT
+
+let moon = Ephemera.position(.moon, jdUT: jd)!    // longitude, latitude, distance, speeds
+let cusps = Ephemera.houses(jdUT: jd, longitude: -0.1278, latitude: 51.5074, system: .placidus)!
+let eclipse = Ephemera.solarEclipseUT(jdUT: jd)!
+
+print(moon.longitude, cusps[0], Ephemera.calendarDate(eclipse.maximum))
+```
+
+### Kotlin and Java
+
+Add the JitPack repository (`https://jitpack.io`) and the dependency:
+
+```text
+implementation("com.github.intellecat:ephemera:1.2.0")
+```
+
+```kotlin
+import io.github.intellecat.ephemera.*
+
+val jd = Ephemera.julianDate(2026, 1, 1.5)        // 1 January, 12:00 UT
+
+val moon = Ephemera.position(Body.MOON, jd)!!     // longitude, latitude, distance, speeds
+val cusps = Ephemera.houses(jd, -0.1278, 51.5074, HouseSystem.PLACIDUS)!!   // longitude first
+val eclipse = Ephemera.solarEclipseUt(jd)!!
+
+println("${moon.longitude} ${cusps[0]} ${Ephemera.calendarDate(eclipse.maximum)}")
+```
+
+### C and C++
+
+```sh
+git clone https://github.com/intellecat/ephemera.git
+cd ephemera && make
+```
+
+```c
+#include <stdio.h>
+#include "ephemeris/ephemeris.h"
+
+#define DEG (180.0 / 3.14159265358979323846)      /* the C API uses radians */
+
+int main(void) {
+    if (eph_load_file("data/eph-1as.bin") != 0) return 1;     /* once, at start-up */
+    double jd = eph_julian_date(2026, 1, 1.5);                /* 1 January, 12:00 UT */
+
+    eph_position moon;
+    eph_observer london = {-0.1278 / DEG, 51.5074 / DEG, 0};  /* longitude first */
+    double cusps[12];
+    eph_solar_eclipse eclipse;
+    eph_position_apparent_ut(EPH_MOON, jd, &moon);
+    eph_houses(jd, &london, EPH_HOUSES_PLACIDUS, cusps);
+    eph_solar_eclipse_next_ut(jd, +1, &eclipse);
+
+    int y, m;
+    double d;
+    eph_calendar_date(eclipse.maximum, &y, &m, &d);
+    printf("%.4f %.4f %d-%d-%.2f\n", moon.longitude * DEG, cusps[0] * DEG, y, m, d);
+    return 0;
+}
+```
+
+Compile with `cc chart.c -Iinclude build/libephemeris.a -lstdc++ -lm`.
+
+## Five things to know
+
+1. **Degrees and AU**, except in C, which uses radians.  Longitude is
+   east-positive and comes before latitude.
+2. **Times are Julian days.**  Positions, houses and rise/set take UT.
+   Functions documented with a TT argument (`ayanamsa`, `phenomena`, `station`,
+   `orbit`) need `utToTt(jd)`.
+3. **From local time**, convert to UTC first, then use `utcToJd`; it handles leap
+   seconds and returns both UT and TT.
+4. **No result means `null`, `None` or `nil`** (a non-zero return in C): a body
+   without data for that date, or an event that does not happen.
+5. **Sidereal** longitudes are `longitude − ayanamsa − nutation in longitude`; see
+   the [example](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/#the-same-chart-in-both).
+
+## Next
+
+- [Guide](guide.md): every feature, with conventions and units
+- [Getting the files](data.md#getting-the-files): more precision, other
+  dates, stars and asteroids
+- [Accuracy](accuracy.md): what each feature is checked against
+- [`llms.txt`](https://ephemera.astrologer.com.br/llms.txt): the API on one
+  page, for AI coding agents
+
+
+---
+
+# Coming from Swiss Ephemeris
+
+Ephemera is an MIT-licensed alternative to Swiss Ephemeris (`swisseph`,
+`sweph`, `pyswisseph`).  It covers the same ground, but it is a new library
+with its own API, not a drop-in replacement.  This page maps each `swe_`
+function, flag and number to its counterpart, and lists the differences that
+give a wrong chart without an error.
+
+Planet positions agree with Swiss Ephemeris to about 0.002″ when you load the
+[DE440 tables](data.md#getting-the-files), and to about 0.5″ with the data
+built into the packages.
+
+## Check these first
+
+These mistakes run without an error and give wrong results:
+
+1. **The numbers are different.** Planet `0` is the Sun in Swiss Ephemeris and
+   Mercury here.  Ayanamsa `1` is Lahiri there and Fagan/Bradley here.  Never
+   carry a stored number over: use the names, and convert saved data with the
+   tables below.
+2. **Longitude comes before latitude**, everywhere.  `swe_houses(jd, lat, lon, …)`
+   becomes `houses(jd, lon, lat, …)`.
+3. **Sidereal positions: subtract the nutation too.**
+   `sidereal = longitude − ayanamsa − nutation in longitude` matches
+   `SEFLG_SIDEREAL`.  Without the last term you are up to 19″ off.  Do the same
+   for cusps and angles to match `swe_houses_ex` with that flag.
+4. **UT and TT.** Positions and houses take UT, like the `_ut` functions.
+   `ayanamsa`, `nutation`, `phenomena`, `station`, `orbit`, `node_crossing` and
+   the eclipse functions without `ut` in their name take TT: convert with
+   `ut_to_tt(jd)`.
+5. **Azimuth is measured from north**, clockwise.  `swe_azalt` measures from the
+   south: add 180°.
+6. **C uses radians.** The JavaScript, Python, Swift and Kotlin APIs use
+   degrees; the C API uses radians throughout.
+7. **There is no global state** for sidereal mode or observer: no
+   `set_sid_mode`, no `set_topo`.  Pass the ayanamsa or the place to each call.
+   Loaded data files are shared by the whole process.
+8. **Cusps start at index 0** for house 1 in every language.  In C,
+   `swe_houses` leaves index 0 unused; `pyswisseph` already starts at 0.
+9. **A missing result is `null`, `None` or `nil`** (a non-zero return in C), not
+   an exception and not a silent switch to a less precise model.
+10. **Dates before 15 October 1582 are Julian calendar dates**, in both
+    directions.  `swe_julday` takes the calendar as an argument, and
+    `pyswisseph` assumes Gregorian unless told otherwise: the same old date is
+    then 10 days apart in 1500.
+
+## The same chart in both
+
+The Sun, Moon and Mars, Placidus cusps and Lahiri sidereal longitudes for
+London, 1 January 2026, 12:00 UT.
+
+**Before** (Python, `pyswisseph`):
+
+```python
+import swisseph as swe
+
+swe.set_ephe_path("/path/to/ephe")
+jd = swe.julday(2026, 1, 1, 12.0)
+flags = swe.FLG_SWIEPH | swe.FLG_SPEED
+
+for planet in (swe.SUN, swe.MOON, swe.MARS):
+    xx, _ = swe.calc_ut(jd, planet, flags)
+    print(swe.get_planet_name(planet), xx[0], xx[3])        # longitude, speed
+
+cusps, ascmc = swe.houses(jd, 51.5074, -0.1278, b"P")       # lat, lon
+print("Asc", ascmc[0], "MC", ascmc[1], "2nd", cusps[1])
+
+swe.set_sid_mode(swe.SIDM_LAHIRI)
+print("sidereal Moon", swe.calc_ut(jd, swe.MOON, flags | swe.FLG_SIDEREAL)[0][0])
+```
+
+**After**, in Python:
+
+```python
+import ephemera as eph
+
+jd = eph.julian_date(2026, 1, 1.5)                          # the hour is part of the day
+
+for body in (eph.Body.SUN, eph.Body.MOON, eph.Body.MARS):
+    p = eph.position(body, jd)
+    print(eph.body_name(body), p.longitude, p.longitude_speed)
+
+cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)  # lon, lat
+angles = eph.house_angles(jd, -0.1278, 51.5074)
+print("Asc", angles.ascendant, "MC", angles.mc, "2nd", cusps[1])
+
+tt = eph.ut_to_tt(jd)
+offset = eph.ayanamsa(eph.Ayanamsa.LAHIRI, tt) + eph.nutation(tt).longitude
+print("sidereal Moon", (eph.position(eph.Body.MOON, jd).longitude - offset) % 360)
+```
+
+in JavaScript:
+
+```js
+import { createEphemera, Body, HouseSystem, Ayanamsa } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const jd = eph.julianDate(2026, 1, 1.5);                    // the hour is part of the day
+
+for (const body of [Body.Sun, Body.Moon, Body.Mars]) {
+  const p = eph.position(body, jd);
+  console.log(eph.bodyName(body), p.longitude, p.longitudeSpeed);
+}
+
+const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus);  // lon, lat
+const angles = eph.houseAngles(jd, -0.1278, 51.5074);
+console.log('Asc', angles.ascendant, 'MC', angles.mc, '2nd', cusps[1]);
+
+const tt = eph.utToTt(jd);
+const offset = eph.ayanamsa(Ayanamsa.Lahiri, tt) + eph.nutation(tt).longitude;
+console.log('sidereal Moon', (eph.position(Body.Moon, jd).longitude - offset + 360) % 360);
+```
+
+and in C:
+
+```c
+#include <math.h>
+#include <stdio.h>
+#include "ephemeris/ephemeris.h"
+
+#define DEG (180.0 / 3.14159265358979323846)
+
+int main(void) {
+    if (eph_load_file("data/eph-1as.bin") != 0) return 1;     /* once, at start-up */
+    double jd = eph_julian_date(2026, 1, 1.5);                /* the hour is part of the day */
+
+    const int bodies[] = {EPH_SUN, EPH_MOON, EPH_MARS};
+    eph_position p;
+    for (int i = 0; i < 3; ++i) {
+        eph_position_apparent_ut(bodies[i], jd, &p);
+        printf("%s %f %f\n", eph_body_name(bodies[i]), p.longitude * DEG, p.longitude_speed * DEG);
+    }
+
+    eph_observer london = {-0.1278 / DEG, 51.5074 / DEG, 0};  /* lon, lat, metres */
+    double cusps[12];                                         /* cusps[0] is house 1 */
+    eph_angles a;
+    eph_houses(jd, &london, EPH_HOUSES_PLACIDUS, cusps);
+    eph_house_angles(jd, &london, &a);
+    printf("Asc %f MC %f 2nd %f\n", a.ascendant * DEG, a.mc * DEG, cusps[1] * DEG);
+
+    double tt = eph_ut_to_tt(jd), dpsi, deps;
+    eph_nutation(tt, &dpsi, &deps);
+    eph_position_apparent_ut(EPH_MOON, jd, &p);
+    double sidereal = (p.longitude - eph_ayanamsa(EPH_AYANAMSA_LAHIRI, tt) - dpsi) * DEG;
+    printf("sidereal Moon %f\n", fmod(sidereal + 360.0, 360.0));
+    return 0;
+}
+```
+
+## Functions
+
+Python names are the JavaScript names in snake_case (`housesInfo` is
+`houses_info`).  Swift and Kotlin use the JavaScript names, with labelled
+arguments in Swift.  In C the prefix is `eph_`.
+
+| Swiss Ephemeris | JavaScript | C | Notes |
+|---|---|---|---|
+| `swe_set_ephe_path` | `loadData(bytes)` | `eph_load_file` | Load the files you want by name; see [data files](data.md) |
+| `swe_close` | `unloadData()` | `eph_unload_data` | Rarely needed |
+| `swe_calc_ut` | `position(body, jdUt)` | `eph_position_apparent_ut` | Always returns speeds |
+| `swe_calc` | `positionTT(body, jdTt)` | `eph_position_apparent_tt` | |
+| `swe_calc_ut` + `SEFLG_TOPOCTR` | `topocentric(body, jdUt, lon, lat, metres)` | `eph_position_topocentric_ut` | Replaces `swe_set_topo` |
+| `swe_calc_ut` + `SEFLG_EQUATORIAL` | `eclipticToEquatorial(lon, lat, jdTt)` | `eph_ecliptic_to_equatorial` | Right ascension in degrees |
+| `swe_calc_ut` + `SEFLG_HELCTR` | `heliocentric(body, jdTt)` | `eph_heliocentric_tt` | Geometric, mean equinox: `SEFLG_TRUEPOS \| SEFLG_NONUT` |
+| `swe_houses`, `swe_houses_ex` | `houses`, `housesInfo` | `eph_houses` | `housesInfo` also tells you if a polar fallback was used |
+| `ascmc[]` | `houseAngles` | `eph_house_angles` | Named: `ascendant`, `mc`, `armc`, `vertex`, … |
+| `swe_house_pos` | `housePosition(cusps, longitude)` | `eph_house_position` | By longitude between the cusps; Swiss Ephemeris divides the house's space, so fractions differ |
+| `swe_set_sid_mode` + `swe_get_ayanamsa_ut` | `ayanamsa(system, jdTt)` | `eph_ayanamsa` | No mode to set; TT |
+| `SE_SIDM_USER` | `ayanamsaCustom(jdT0, value, jdTt)` | `eph_ayanamsa_custom` | |
+| `swe_julday` | `julianDate(year, month, day)` | `eph_julian_date` | `day` carries the hour: 1.5 is noon |
+| `swe_revjul` | `calendarDate(jd)` | `eph_calendar_date` | |
+| `swe_utc_to_jd` | `utcToJd(…)` | `eph_utc_to_jd` | Returns TT and UT |
+| `swe_deltat` | `utToTt(jd) − jd` | `eph_ut_to_tt` | In days; `deltaT(year)` gives seconds |
+| `swe_sidtime` | `siderealTime(jdUt)` | `eph_sidereal_time` | Degrees, not hours |
+| `swe_time_equ` | `equationOfTime(jdUt)` | `eph_equation_of_time` | Minutes in JavaScript and Python, days in C |
+| `swe_rise_trans` | `riseSet(body, event, jdUt, lon, lat, metres)` | `eph_rise_set_ut` | `starRiseSet` for stars |
+| `swe_azalt` | `horizontal(body, jdUt, lon, lat, metres)` | `eph_horizontal_ut` | Azimuth from north |
+| `swe_refrac` | `refraction(altitude)` | `eph_refraction` | Returns the refraction to add |
+| `swe_pheno_ut` | `phenomena(body, jdTt)` | `eph_phenomena_tt` | Named fields; TT |
+| `swe_solcross_ut`, `swe_mooncross_ut` | `longitudeCrossing(body, lon, jdUt)` | `eph_longitude_crossing_ut` | Any body, forwards or backwards |
+| `swe_helio_cross` | `heliocentricCrossing` | `eph_heliocentric_crossing` | Geometric; TT |
+| `swe_mooncross_node` | `nodeCrossing(body, jdTt)` | `eph_node_crossing` | TT |
+| – | `station(body, jdTt)` | `eph_station` | Next retrograde or direct station |
+| `swe_sol_eclipse_when_glob` | `solarEclipseUT(jdUt)` | `eph_solar_eclipse_next_ut` | Named fields instead of `tret[]` |
+| `swe_sol_eclipse_when_loc` | `solarEclipseLocalUT(jdUt, lon, lat)` | `eph_solar_eclipse_local_ut` | |
+| `swe_sol_eclipse_where`, `_how` | `solarEclipseWhereUT`, `solarEclipseHowUT` | `eph_solar_eclipse_where_ut`, `_how_ut` | |
+| `swe_lun_eclipse_when` | `lunarEclipseUT(jdUt)` | `eph_lunar_eclipse_next_ut` | |
+| `swe_fixstar2_ut` | `starPosition(starFind(name), jdUt)` | `eph_star_position_apparent_ut` | 411 named stars; load `eph-stars.bin` |
+| `swe_nod_aps_ut`, `swe_get_orbital_elements` | `orbit(body, jdTt, method)` | `eph_orbit_tt` | Elements in the ecliptic of date, longitude of perihelion |
+| `swe_get_planet_name`, `swe_get_ayanamsa_name` | `bodyName`, `ayanamsaName` | `eph_body_name`, `eph_ayanamsa_name` | |
+| `swe_split_deg` | `splitLongitude(longitude)` | `eph_split_longitude` | Sign, degrees, minutes, seconds |
+| `swe_deg_midp` | `midpoint(a, b)` | `eph_midpoint` | |
+
+**Not available:** `swe_gauquelin_sector`, lunar occultations (`swe_lun_occult_*`),
+heliacal events (`swe_heliacal_*`, `swe_vis_limit_mag`), planetary moons,
+planetocentric positions (`swe_calc_pctr`), `swe_houses_armc`, fictitious bodies
+other than the eight Uranian points, and asteroids outside the
+[supplied files](data.md#getting-the-files).
+
+## Flags
+
+| Swiss Ephemeris | Ephemera |
+|---|---|
+| `SEFLG_SWIEPH`, `SEFLG_JPLEPH`, `SEFLG_MOSEPH` | None: the files you load decide |
+| `SEFLG_SPEED` | None: speeds always come with the position |
+| `SEFLG_SIDEREAL` | Subtract `ayanamsa` and the nutation in longitude yourself, as above |
+| `SEFLG_TOPOCTR` | `topocentric` |
+| `SEFLG_EQUATORIAL` | `eclipticToEquatorial` |
+| `SEFLG_HELCTR` | `heliocentric` |
+| `SEFLG_TRUEPOS \| SEFLG_NONUT \| SEFLG_NOABERR \| SEFLG_NOGDEFL` | `position(body, jd, { apparent: false })`; `eph_position_ut` in C |
+| `SEFLG_J2000`, `SEFLG_ICRS`, `SEFLG_BARYCTR`, `SEFLG_XYZ` | Not available |
+
+## Planets and points
+
+| Swiss Ephemeris | Number there | Ephemera | Number here |
+|---|---|---|---|
+| `SE_SUN` | 0 | `Sun` | 9 |
+| `SE_MOON` | 1 | `Moon` | 10 |
+| `SE_MERCURY` | 2 | `Mercury` | 0 |
+| `SE_VENUS` | 3 | `Venus` | 1 |
+| `SE_MARS` | 4 | `Mars` | 3 |
+| `SE_JUPITER` | 5 | `Jupiter` | 4 |
+| `SE_SATURN` | 6 | `Saturn` | 5 |
+| `SE_URANUS` | 7 | `Uranus` | 6 |
+| `SE_NEPTUNE` | 8 | `Neptune` | 7 |
+| `SE_PLUTO` | 9 | `Pluto` | 8 |
+| `SE_MEAN_NODE` | 10 | `MeanNode` | 16 |
+| `SE_TRUE_NODE` | 11 | `TrueNode` | 17 |
+| `SE_MEAN_APOG` | 12 | `MeanLilith` | 18 |
+| `SE_OSCU_APOG` | 13 | `OscuLilith` | 19 |
+| `SE_EARTH` | 14 | `Earth` (heliocentric only) | 2 |
+| `SE_CHIRON` | 15 | `Chiron` | 15 |
+| `SE_CERES` … `SE_VESTA` | 17–20 | `Ceres`, `Pallas`, `Juno`, `Vesta` | 11–14 |
+| `SE_CUPIDO` … `SE_POSEIDON` | 40–47 | `Cupido` … `Poseidon` | 20–27 |
+| `SE_AST_OFFSET + n` | 10000 + n | `minorBody('Eros')` or `minorBody('433')` | from 1000 |
+
+The names above are JavaScript's (`Body.MeanNode`).  C has `EPH_MEAN_NODE`,
+Python and Kotlin `Body.MEAN_NODE`, Swift `.meanNode`.
+
+The nodes, Lilith and Chiron agree to 0.4″.  The Uranian points
+differ by 3–12″ in longitude and up to 1′ in latitude, because Ephemera
+follows James Neely's published elements (see the
+[guide](guide.md#uranian-points)).
+
+## House systems
+
+At the same place and time all of these agree with Swiss Ephemeris to 0.01″.
+
+| Letter | Ephemera | Letter | Ephemera |
+|---|---|---|---|
+| `P` | `Placidus` | `X` | `Meridian` |
+| `K` | `Koch` | `M` | `Morinus` |
+| `O` | `Porphyry` | `F` | `Carter` |
+| `R` | `Regiomontanus` | `H` | `Horizon` |
+| `C` | `Campanus` | `U` | `Krusinski` |
+| `B` | `Alcabitius` | `Y` | `APC` |
+| `T` | `Topocentric` | `S` | `Sripati` |
+| `W` | `WholeSign` | `L` | `PullenSD` |
+| `A`, `E` | `Equal` | `Q` | `PullenSR` |
+| `V` | `Vehlow` | `I`, `i` | `Sunshine` |
+| `D` | `EqualMC` | `G` | Not available |
+| `N` | `EqualAries` | | |
+
+Inside the polar circles Placidus and Koch are undefined in both libraries.
+Ephemera returns Porphyry cusps and sets `fallback` in `housesInfo`; in C
+`eph_houses` returns 1.
+
+## Ayanamsas
+
+| `SE_SIDM_` | Number there | Ephemera | Number here |
+|---|---|---|---|
+| `FAGAN_BRADLEY` | 0 | `FaganBradley` | 1 |
+| `LAHIRI` | 1 | `Lahiri` | 0 |
+| `DELUCE` | 2 | `DeLuce` | 5 |
+| `RAMAN` | 3 | `Raman` | 2 |
+| `USHASHASHI` | 4 | `UshaShashi` | 6 |
+| `KRISHNAMURTI` | 5 | `Krishnamurti` | 3 |
+| `DJWHAL_KHUL` | 6 | `DjwhalKhul` | 7 |
+| `YUKTESHWAR` | 7 | `Yukteshwar` | 4 |
+| `JN_BHASIN` | 8 | `JnBhasin` | 8 |
+| `BABYL_KUGLER1` | 9 | `BabylonianKugler1` | 9 |
+| `BABYL_KUGLER2` | 10 | `BabylonianKugler2` | 10 |
+| `BABYL_KUGLER3` | 11 | `BabylonianKugler3` | 11 |
+| `BABYL_HUBER` | 12 | `BabylonianHuber` | 12 |
+| `BABYL_ETPSC` | 13 | `BabylonianEtaPiscium` | 13 |
+| `ALDEBARAN_15TAU` | 14 | `BabylonianAldebaran` | 14 |
+| `HIPPARCHOS` | 15 | `Hipparchos` | 15 |
+| `SASSANIAN` | 16 | `Sassanian` | 16 |
+| `GALCENT_0SAG` | 17 | `GalacticCenter` | 39 |
+| `J2000` | 18 | `J2000` | 17 |
+| `J1900` | 19 | `J1900` | 18 |
+| `B1950` | 20 | `B1950` | 19 |
+| `SURYASIDDHANTA` | 21 | `Suryasiddhanta` | 20 |
+| `SURYASIDDHANTA_MSUN` | 22 | `SuryasiddhantaMeanSun` | 21 |
+| `ARYABHATA` | 23 | `Aryabhata` | 22 |
+| `ARYABHATA_MSUN` | 24 | `AryabhataMeanSun` | 23 |
+| `SS_REVATI` | 25 | `SsRevati` | 24 |
+| `SS_CITRA` | 26 | `SsCitra` | 25 |
+| `TRUE_CITRA` | 27 | `TrueCitra` | 35 |
+| `TRUE_REVATI` | 28 | `TrueRevati` | 36 |
+| `TRUE_PUSHYA` | 29 | `TruePushya` | 37 |
+| `GALCENT_RGILBRAND` | 30 | `GalacticCenterBrand` | 40 |
+| `GALALIGN_MARDYKS` | 34 | `Skydram` | 26 |
+| `TRUE_MULA` | 35 | `TrueMula` | 38 |
+| `ARYABHATA_522` | 37 | `Aryabhata522` | 27 |
+| `BABYL_BRITTON` | 38 | `BabylonianBritton` | 28 |
+| `GALCENT_COCHRANE` | 40 | `GalacticCenterCochrane` | 41 |
+| `GALEQU_FIORENZA` | 41 | `GalacticEquatorFiorenza` | 29 |
+| `VALENS_MOON` | 42 | `VettiusValens` | 30 |
+| `LAHIRI_1940` | 43 | `Lahiri1940` | 31 |
+| `LAHIRI_VP285` | 44 | `LahiriVp285` | 32 |
+| `KRISHNAMURTI_VP291` | 45 | `KrishnamurtiSenthilathiban` | 33 |
+| `LAHIRI_ICRC` | 46 | `LahiriIcrc` | 34 |
+
+Not available: `GALEQU_IAU1958` (31), `GALEQU_TRUE` (32), `GALEQU_MULA` (33),
+`GALCENT_MULA_WILHELM` (36) and `TRUE_SHEORAN` (39).  Any of them can be
+approximated with `ayanamsaCustom`.  The `True…` and `GalacticCenter…` systems need
+`eph-stars.bin`.
+
+## Small differences to expect
+
+- **Rise and set** differ by about a second, eclipse maxima by a few seconds.
+- **UT dates in the future** differ slightly, because each library predicts ΔT
+  its own way: up to 2.4″ for the Moon by 2100.
+- **`swe_mooncross_node_ut`** returns its time in TT although its name says UT
+  (version 2.10.03), so it differs from ours by ΔT, 69 seconds in 2026.
+- **Sidereal searches** (`longitudeCrossing` with an ayanamsa) do not remove the
+  nutation: a sidereal solar return can differ from Swiss Ephemeris by up to 8
+  minutes, a lunar one by about 40 seconds.
+- **Outside 1550–2650** load the [DE441 tables](data.md#getting-the-files).
+  Without them positions come from a less precise series, and Pluto returns
+  nothing.  Far from the present the two libraries also differ in ΔT and
+  precession: see [accuracy](accuracy.md#compared-with-swiss-ephemeris).
+
+## Licence
+
+Ephemera is MIT-licensed: closed-source and commercial use is free, with no
+AGPL terms.  It contains no Swiss Ephemeris code or data.
+
+
+---
+
+# Guide
+
+How to build Ephemera and use each feature. Angles are radians, distances are AU, and time is Julian Date (TT or UT) in the C API; the JS wrapper uses degrees.
+
+## Building
+
+With CMake:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build            # run the DE440s validation
+./build/ephcliapp 2026 1 1 12     # year month day [UT hours]
+```
+
+Or with the convenience Makefile:
+
+```sh
+make -j && make test
+./build/ephcliapp 2000 1 1.5
+```
+
+Link against `libephemeris.a` and include `ephemeris/ephemeris.h`.  The
+public API is plain C, so it can be used from C or C++.  The CLI loads
+`data/eph-full.bin`, `data/eph-asteroids.bin` and the DE440 tables in
+`data/de440/` from the current directory, or the files listed in
+`$EPH_DATA` (`:`-separated).
+
+The data files are generated from the coefficient tables in `data/` (see
+[Coefficient provenance](data.md#coefficient-provenance-and-regeneration)):
+
+```sh
+make tools && make data     # or cmake -DEPHEMERIS_BUILD_TOOLS=ON
+```
+
+**Built-in data.**  To get a library that works without any data file,
+compile one in; it is loaded (in place, without a copy) when the program
+starts:
+
+```sh
+cmake -S . -B build-1as -DEPHEMERIS_EMBED_DATA=data/eph-1as.bin
+make EMBED=data/eph-1as.bin BUILD=build-1as      # Makefile equivalent
+```
+
+Other files can still be loaded on top (e.g. the asteroids or the DE440
+table), and `eph_load_embedded()` reloads the built-in data after
+`eph_unload_data()`.
+
+## WebAssembly
+
+```sh
+make wasm          # needs zig, or WASM_CXX="clang++ --target=wasm32-wasi --sysroot=..."
+make wasm-test     # compares the modules with the native library (needs node)
+```
+
+builds modules that need **no imports** (no WASI, no Emscripten
+runtime: `WebAssembly.instantiate(bytes, {})` is enough):
+
+| Module                                 | Size   | brotli | Data built in               |
+|----------------------------------------|--------|--------|-----------------------------|
+| `build/wasm/ephemeris.wasm`            | 139 KB | 56 KB  | none: load a file           |
+| `build/wasm/ephemeris-lite.wasm`       | 114 KB | 47 KB  | none; no eclipses or stars  |
+| `build/wasm/ephemeris-1as.wasm`        | 222 KB | 125 KB | `eph-1as.bin`               |
+| `build/wasm/ephemeris-1as-chiron.wasm` | 248 KB | 150 KB | `eph-1as-chiron.bin`        |
+
+They ship as the npm package **`@astrologer/ephemera`** (`bindings/js/`:
+the wrapper `ephemeris.mjs`, `createEphemera()`, TypeScript types and a
+demo page; angles in degrees):
+
+```sh
+make npm           # stages the package in build/npm (wasm modules, data files)
+make npm-test      # smoke-tests it with node and shows the tarball size (1.1 MB)
+```
+
+```js
+import { createEphemera, Body } from '@astrologer/ephemera';
+const eph = await createEphemera();                            // 1" data built in
+const jd = eph.julianDate(2026, 1, 1.5);            // UT
+const moon = eph.position(Body.Moon, jd);           // { longitude, latitude, ..., longitudeSpeed }
+const { asc, mc } = eph.ascMc(jd, -0.1278, 51.5074); // observer lon, lat (degrees)
+```
+
+The lite core leaves out eclipses and fixed stars: those functions stay
+but return -1 (null in the wrapper).  Native builds do the same with
+`make NO_ECLIPSES=1 NO_STARS=1` or CMake's `-DEPHEMERIS_ECLIPSES=OFF
+-DEPHEMERIS_STARS=OFF`.
+
+With the core module, pass data files: `createEphemera({ module: 'core', data:
+['01as', 'stars'] })`, or raw bytes such as a DE440 table; any module can take
+more data the same way (or with `eph.loadData(bytes)`).  For synchronous startup
+in Node/Deno or with pre-fetched WebAssembly bytes, use
+`createEphemeraSync({ module, data })` or `fromWasmSync(bytes)`.
+
+### High-precision DE440 tables (`@astrologer/ephemera-de440`)
+
+For JPL DE440 precision (within 0.005″, 6–10× faster than the analytical
+series), install the companion data package **`@astrologer/ephemera-de440`**
+(`bindings/js-de440/`), which ships all 12 pure-Chebyshev century files
+(`1550–2650`, ~488 KB per full century, 5.3 MB total):
+
+```sh
+npm install @astrologer/ephemera @astrologer/ephemera-de440
+```
+
+```js
+import { createEphemeraSync, Body } from '@astrologer/ephemera';
+import { loadDe440Sync } from '@astrologer/ephemera-de440';
+
+// Load only the centuries you need; `to` is exclusive (1900 + 2000 here).
+// Add `module: '1as-chiron'` if you also want fallback outside 1900–2100.
+const eph = createEphemeraSync({ module: 'core', data: ['asteroids', 'stars'] });
+loadDe440Sync(eph, { from: 1900, to: 2100 });
+const moon = eph.position(Body.Moon, eph.julianDate(2026, 6, 21.5));
+```
+
+Async callers (including browsers) use `await loadDe440(eph, { from, to })` or
+`readDe440(century)`, and bundlers can import individual tables via the
+`@astrologer/ephemera-de440/data/de440-YEAR.bin` subpath export.  C, Python,
+Swift and Kotlin load the exact same binary files from `data/de440/`.  See
+`bindings/js-de440/README.md` for the full API (`CENTURIES`,
+`centuriesForRange`, `readDe440[Sync]`, `loadDe440[Sync]`).
+
+## Python
+
+The Python package **`pyephemera`** (`bindings/python/`) wraps the same
+library through ctypes, with the 1" series and Chiron built in and the
+other data files in the package.  Angles are degrees and the names follow
+the JavaScript API in snake_case; calls that find nothing return `None`:
+
+```sh
+pip install pyephemera
+make python-test   # or build it here: stages build/python, builds a wheel and tests it
+```
+
+```python
+import ephemera as eph
+
+jd = eph.julian_date(2026, 1, 1.5)                    # UT
+moon = eph.position(eph.Body.MOON, jd)                # degrees, AU, per day
+cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)
+eph.load_package_data("stars", "asteroids")           # packaged data files
+eph.load_data("data/de440/de440-2000.bin")            # or any file, by path or bytes
+```
+
+`utc_to_jd` also takes a `datetime` (an aware one is converted to UTC).
+The loaded data is shared by the whole process.  Release wheels for Linux,
+macOS and Windows are built by `.github/workflows/python.yml`.
+
+## Swift and Kotlin
+
+**Swift** (iOS, macOS, tvOS, watchOS, visionOS, Linux): the repository is a
+Swift package (`Package.swift`; the API in `bindings/swift`).  Add
+`https://github.com/intellecat/ephemera` in Xcode or `Package.swift`; the
+C++ library compiles from `src/` and the 1" series with Chiron is bundled:
+
+```swift
+import Ephemera
+
+let jd = Ephemera.julianDate(2026, 1, 1.5)
+let moon = Ephemera.position(.moon, jdUT: jd)!
+let cusps = Ephemera.houses(jdUT: jd, longitude: -0.1278, latitude: 51.5074, system: .placidus)
+```
+
+**Kotlin and Java** (Android 5.0+, and the desktop JVM): `bindings/kotlin` is
+an Android library with JNI glue and the API in
+`io.github.intellecat.ephemera`; `./gradlew assembleRelease` there builds the
+AAR for arm64-v8a, armeabi-v7a, x86_64 and x86:
+
+```kotlin
+val jd = Ephemera.julianDate(2026, 1, 1.5)
+val moon = Ephemera.position(Body.MOON, jd)!!
+val cusps = Ephemera.houses(jd, -0.1278, 51.5074, HouseSystem.PLACIDUS)
+```
+
+Both follow the JavaScript API (degrees, nil/null when nothing is found);
+`make swift-test` and `make kotlin-test` run their checks.
+
+## Using the API
+
+```c
+#include "ephemeris/ephemeris.h"
+
+eph_load_file("data/eph-1as.bin");               /* once, at start-up   */
+
+double jd_ut = eph_julian_date(1992, 4, 12.0);   /* 1992-04-12 00:00 UT */
+
+eph_position moon;
+eph_position_apparent_ut(EPH_MOON, jd_ut, &moon);
+
+printf("Moon ecliptic longitude: %.6f deg\n", moon.longitude * 180.0 / M_PI);
+printf("Moon daily motion:       %.6f deg/day\n",
+       moon.longitude_speed * 180.0 / M_PI);
+```
+
+In a browser, fetch the file and pass the bytes to
+`eph_load_data(ptr, size)` (the buffer is copied).  Position functions
+return -1 for a body whose data is not loaded; time, nutation, sidereal
+time, Asc/MC and houses need no data.
+
+`eph_position_tt` / `eph_position_apparent_tt` take Terrestrial Time
+directly.  The `_ut` variants apply ΔT.  Every position carries its own
+longitude/latitude/distance and their time derivatives (negative longitude
+speed means retrograde).
+
+For real equatorial coordinates (and their daily speeds):
+
+```c
+double ra, dec, ra_speed, dec_speed;
+eph_ecliptic_to_equatorial(moon.longitude, moon.latitude, jd_tt, &ra, &dec);
+eph_ecliptic_to_equatorial_speed(moon.longitude, moon.latitude,
+                                 moon.longitude_speed, moon.latitude_speed,
+                                 jd_tt, &ra, &dec, &ra_speed, &dec_speed);
+double eps = eph_true_obliquity(jd_tt);  /* mean obliquity + nutation in obliquity */
+```
+
+Heliocentric coordinates are available for the planets and Pluto via
+`eph_heliocentric_tt`.
+
+For an observer at a specific location, apply diurnal parallax:
+
+```c
+eph_observer obs = { lon_rad, lat_rad, elevation_m };  /* east-positive */
+eph_position p;
+eph_position_topocentric_ut(EPH_MOON, jd_ut, &obs, &p);
+```
+
+Validated to ~0.3" vs Skyfield/DE440s (1987-2005).  Uses apparent
+sidereal time.  The Moon's ~1 degree parallax is the dominant effect.  Refraction is not applied to topocentric ecliptic positions (it affects altitude,
+not the ecliptic longitude used in charts).  For local sky coordinates, atmospheric
+refraction and rise/set/transit times, use the horizon functions:
+
+```c
+eph_horizontal h;
+eph_horizontal_ut(EPH_MOON, jd_ut, &obs, 0.0, 10.0, &h);
+/* h.azimuth (clockwise from north), h.altitude (geometric), h.apparent_altitude */
+
+double jd_rise;
+int rc = eph_rise_set_ut(EPH_SUN, EPH_RISE, jd_ut, &obs, EPH_RISE_DISC_UPPER,
+                         0.0, 0.0, 10.0, &jd_rise);
+/* rc == 0: found; rc == 1: circumpolar / never rises; rc < 0: error.
+ * Pass horizon_alt = -6*DEG_TO_RAD (with EPH_RISE_DISC_CENTER | EPH_RISE_NO_REFRACTION)
+ * for civil twilight, or EPH_UPPER_TRANSIT / EPH_LOWER_TRANSIT for meridian crossings. */
+```
+
+`eph_refraction(true_alt, pressure_hpa, temp_c)` uses Sæmundsson's (1986) formula
+with a smooth taper below −1.5° (`pressure_hpa = 0` defaults to 1013.25 hPa).
+For limb rise/set (`EPH_RISE_DISC_UPPER` / `EPH_RISE_DISC_LOWER`), refraction is
+evaluated at the limb altitude so upper-limb sunrise occurs near the standard
+−0.833° Sun-centre altitude.  In JavaScript/TypeScript use `RiseEvent`
+(`Rise`, `Set`, `UpperTransit`, `LowerTransit`) and `RiseFlag` (`DiscUpper`,
+`DiscCenter`, `DiscLower`, `NoRefraction`) with `riseSet` / `starRiseSet`.
+`eph_equatorial_to_horizontal`, `eph_horizontal_tt`, `eph_star_horizontal_ut` and
+`eph_star_rise_set_ut` cover fixed stars and arbitrary RA/Dec coordinates.
+
+## Conventions
+
+* Outputs are referred to the **ecliptic and equinox of date** in the
+  IAU-2006 frame, which is the tropical frame used in astrology.  Outside
+  1550–2650 the precession and obliquity follow Vondrák et al. (2011),
+  valid for ±200,000 years (IAU 2006 drifts by 12" at 3000 BC and 0.4° at
+  13,000 BC); the two are blended over the century beyond each end.  The
+  `_apparent_` functions additionally apply light-time (iterated), solar
+  light deflection, annual aberration and nutation in longitude.
+* The Moon uses the mean-equinox-of-date series; nutation is applied for
+  apparent positions.
+* The `_ut` functions convert UT to TT with ΔT taken at the date itself
+  (`eph_ut_to_tt`); there is no year argument.  ΔT is observed up to the last IERS
+  data and a forecast after it (a few seconds off within a decade, tens
+  of seconds by 2100); each second of ΔT error moves the Moon ~0.5" in
+  UT-based positions.  Re-run `tools/gen_delta_t.py`
+  occasionally to pick up new IERS data.  Before 1620 ΔT follows
+  Stephenson, Morrison & Hohenkerk's splines (from 720 BC) and long-term
+  parabola.  ΔT itself is uncertain by minutes before about 500 BC and by
+  hours at 10,000 BC, so UT-based positions, houses and event times there
+  are approximate whatever the ephemeris; TT-based positions are not
+  affected.
+
+## Sidereal zodiac and houses
+
+```c
+double ayan = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, jd_tt); /* sidereal = apparent longitude - ayan - nutation in longitude */
+double asc, mc;
+eph_asc_mc(jd_ut, &obs, &asc, &mc);
+double cusps[12];
+eph_houses(jd_ut, &obs, EPH_HOUSES_PORPHYRY, cusps);
+```
+
+House systems: Whole Sign, Equal (from the Ascendant, the MC or 0°
+Aries), Vehlow, Porphyry, Placidus, Koch, Regiomontanus, Campanus,
+Alcabitius, Topocentric (Polich–Page), Meridian (axial rotation),
+Morinus, and since 1.2 Carter's poli-equatorial, Horizon (azimuthal),
+Krusinski–Pisa–Goelzer, APC (Knegt), Sripati, Pullen's sinusoidal delta
+and sinusoidal ratio, and Makransky's Sunshine, from their published
+definitions; only Sunshine needs a data file (for the Sun).
+`eph_house_angles` adds the Vertex, the equatorial Ascendant (East
+point), Koch's and Munkasey's co-Ascendants and the polar Ascendant.  They
+match an independent geometric implementation (ERFA sidereal time and
+IAU 2000A nutation; `tools/make_houses_reference.py`) to 0.017" for
+1900–2030 at latitudes up to ±65° and in the polar cases, and Asc/MC use
+the IAU 2006 sidereal time.  Placidus and Koch are undefined inside the
+polar circles (|latitude| > 90° − obliquity), Sunshine wherever the Sun
+does not rise or set that day: `eph_houses` then returns Porphyry cusps
+and 1.  The 1.2 systems also match Swiss Ephemeris (2.10, used as a test
+oracle) to 10⁻⁶° at all latitudes given the same sidereal time,
+obliquity and Sun; for Sunshine its "I" variant, while its "i" variant
+picks the other ecliptic intersection for a cusp or two between 60° and
+66°, where a house circle grazes the ecliptic.  In the Horizon system
+cusp 1 is due east and cusp 10 on the MC; Pullen's sinusoidal delta gives
+a house of 0° where a quadrant is under 30°.  There the great-circle systems (Regiomontanus,
+Campanus, Topocentric) may run backwards around the ecliptic, the MC
+taking the opposite meridian point so the houses stay in order (as Swiss
+Ephemeris does; for Topocentric, which has no accepted polar form, other
+software may differ).  `eph_house_position(cusps, longitude)` gives the
+house of a longitude as 1.0–12.999 (by longitude only).
+
+Ayanamsas: 35 systems (`eph_ayanamsa`, names from `eph_ayanamsa_name`) --
+Lahiri (and its 1940, VP285 and ICRC variants), Fagan/Bradley, Raman,
+Krishnamurti (and Senthilathiban), Sri Yukteshwar, De Luce, Usha/Shashi,
+Djwhal Khul, J.N. Bhasin, the Babylonian ones (Kugler 1-3, Huber, Eta
+Piscium, Aldebaran, Britton), Hipparchos, Sassanian, Suryasiddhanta and
+Aryabhata (true and mean Sun, SS Revati/Citra, Aryabhata 522), Vettius
+Valens, Skydram, Fiorenza's galactic equator and J2000/J1900/B1950, and
+seven star-based ones (see Fixed stars) -- plus user-defined ones
+(`eph_ayanamsa_custom`).  Each is its defining value
+carried by the IAU-2006 general precession (exactly ERFA's `p06e`;
+Vondrák et al. 2011 outside 1550–2650).  The
+J2000 values are the common realisations used in astrological software:
+J2000, J1900 and B1950 match their definitions within 0.001".  Lahiri
+matches the official tables of the *Indian Astronomical Ephemeris*
+(Positional Astronomy Centre, IMD) within their 0.1" rounding: the 2026
+edition to 0.05" (the 2019 edition, which still used the IAU 1976
+precession rate, to 0.12").  Fagan/Bradley is 0.41" from its literal 1950
+definition carried by IAU 2006 precession.  (Earlier versions of this
+library used 23°51'11.6" for Lahiri at J2000; the official value is
+23°51'25.53".)
+
+## Lunar nodes and Lilith
+
+`EPH_MEAN_NODE`, `EPH_TRUE_NODE`, `EPH_MEAN_LILITH` and `EPH_OSCU_LILITH`
+work with the position functions like the bodies (geocentric ecliptic of
+date, distance 0, no parallax; the apparent functions add nutation):
+
+* **Mean node, mean Lilith** (mean lunar apogee): the ELP2000-82B
+  polynomials as given by Meeus (*Astronomical Algorithms*, ch. 47); the
+  mean apogee lies on the inclined mean orbit, so it has a latitude.  No
+  data file is needed.  They agree with the full ELP2000-82B mean
+  elements (IAU 2006 precession) to 0.12" / 0.54".
+* **True node, osculating Lilith**: from the osculating orbit of the
+  Moon's position and velocity (inertial, G(M_Earth + M_Moon) of DE440),
+  with speeds from its acceleration.  Against the same elements of the
+  DE440 Moon (1850–2140, max):
+
+  | Data file    | true node | osculating Lilith |
+  |--------------|-----------|-------------------|
+  | DE440 tables | 0.15″     | 1.9″              |
+  | full series  | 0.53″     | 2.0″              |
+  | 0.1″ file    | 1.6″      | 4.8″              |
+  | 1″ file      | 3.2″      | 17″               |
+
+  The node magnifies the Moon's latitude error ~11x and the apogee its
+  velocity error ~20x.  (Swiss Ephemeris' Moshier mode is 37" / 233" off.)
+
+## Event searches and time
+
+* `eph_longitude_crossing(_ut)`: when a body reaches a longitude --
+  solar and lunar returns, ingresses, transits to natal points (retrograde
+  loops are followed).  `eph_heliocentric_crossing` does the same for the
+  heliocentric longitude.
+* `eph_longitude_crossing_sidereal` (and `_custom`, and the heliocentric
+  forms) give sidereal returns and ingresses: the longitude minus the
+  ayanamsa *at the crossing* reaches the target, in one search (the target
+  moves ~50"/year with the precession).
+* `eph_node_crossing`: when a body crosses the ecliptic (the Moon's node
+  passages); `eph_station`: when a planet turns retrograde or direct.
+* Results are refined to ~1e-8 day; with the full series, solar and lunar
+  crossings agree with JPL DE440 (via Skyfield) within 0.13 s / 0.02 s.
+* `eph_phenomena_tt/_ut`: phase angle, illuminated fraction, elongation,
+  apparent diameter and visual magnitude (Mallama & Hilton 2018 for the
+  planets, Allen for the Moon to phase angle ~150°, the H-G system for the
+  minor bodies); against DE440 with Skyfield's Mallama & Hilton
+  magnitudes: within 0.05" in angle and 0.002 mag for the planets.  The
+  Moon's magnitude formula is fitted to phase angles below about 150°;
+  nearer new Moon it is an extrapolation (as in other software, which can
+  differ by several magnitudes there).
+* `eph_utc_to_jd` (leap seconds; exact TT from 1972), `eph_sidereal_time`
+  (IAU 2006), `eph_equation_of_time`, `eph_midpoint` and
+  `eph_split_longitude`.
+
+## Eclipses
+
+Solar and lunar eclipses from the Sun and Moon positions, so any data file
+works (no extra data):
+
+```c
+eph_solar_eclipse e;
+eph_solar_eclipse_next(jd_tt, +1, &e);   /* -1: previous */
+/* e.type: EPH_ECLIPSE_TOTAL / ANNULAR / HYBRID / PARTIAL (+ NONCENTRAL),
+ * e.maximum, e.gamma, e.magnitude, e.saros, where greatest eclipse is
+ * seen, and when the penumbra, umbra and axis touch the Earth. */
+```
+
+* `eph_solar_eclipse_next`: global circumstances, from Besselian elements
+  computed from the apparent positions (Explanatory Supplement, 1992),
+  with the Earth's flattening and NASA's lunar radii (k = 0.272488
+  penumbra, 0.272281 umbra). Includes `saros`, `saros_member` (1-based index in
+  the series), and `core_diameter_km` (umbra/antumbra diameter perpendicular to
+  the shadow axis).
+* `eph_solar_eclipse_local`: the next solar eclipse
+  seen from a place: contacts, magnitude, obscuration, Sun altitude and azimuth,
+  `saros`/`saros_member`, `sunrise`/`sunset` when they fall during the eclipse,
+  and `partial_visible`/`max_visible` flags (`partialVisible`/`maxVisible` in JS).
+  **From 0.6.0**, eclipses whose Sun upper limb stays wholly below the refracted
+  horizon are skipped by default (note: Swiss Ephemeris uses the lower limb, so
+  Ephemera includes brief horizon-grazing eclipses that Swiss skips); pass
+  `EPH_ECLIPSE_INCLUDE_BELOW_HORIZON` as its `flags` (or
+  `includeBelowHorizon: true` in bindings) to include them. When `max_visible` is
+  false and `partial_visible` is true, `maximum`, `magnitude`, `obscuration`,
+  `altitude`, and `azimuth` still report the geometric instant of greatest
+  eclipse — call `eph_solar_eclipse_how` (`solarEclipseHow` / `solarEclipseHowUT`)
+  at `sunrise` or `sunset` for the maximum visible phase. `eph_solar_eclipse_where`
+  returns the point under the shadow axis and, unless `width_km` is NULL, the
+  core shadow's diameter there.
+* `eph_lunar_eclipse_next`: total, partial and penumbral eclipses, with
+  `saros`/`saros_member`, umbral and penumbral magnitudes and contacts; the shadow
+  is enlarged for the atmosphere by Danjon's rule.
+* Every eclipse function also has a UT-in / UT-out wrapper (`eph_solar_eclipse_next_ut`,
+  `eph_solar_eclipse_local_ut`, `eph_solar_eclipse_where_ut`,
+  `eph_solar_eclipse_how_ut`, `eph_lunar_eclipse_next_ut`; in JS:
+  `solarEclipseUT`, `solarEclipseLocalUT`, `solarEclipseWhereUT`,
+  `solarEclipseHowUT`, `lunarEclipseUT`).
+
+Against NASA's *Five Millennium Canon* for all 909 eclipses of 1901–2100,
+types and saros series agree everywhere. Gamma and magnitudes agree within
+0.0002, the greatest eclipse within 0.6 s (lunar 3 s), and lunar phase
+durations within 0.5 min.  Against a brute-force reference from DE440
+(Skyfield; `tools/make_eclipse_reference.py`), contacts agree within 0.3 s
+(local, and global for non-grazing eclipses; up to 2 s where the shadow
+only grazes the Earth), local magnitudes within 0.0003 and obscuration
+within 0.002. With the 1″ file the only change is 1986 Oct 3, a hybrid of
+magnitude 1.0000 that becomes annular.  A search takes ~2.5 ms with the full
+series and ~0.6 ms with the 1″ file.
+
+## Fixed stars
+
+`data/eph-stars.bin` (21 KB) holds the 410 stars with IAU-approved names
+that have a Hipparcos number, plus the Galactic Center (Sgr A*):
+positions, proper motions and parallaxes from the Hipparcos new reduction
+(van Leeuwen 2007), radial velocities from SIMBAD, names from the IAU
+Working Group on Star Names; built by `tools/make_stars.py`.
+
+```c
+int i = eph_star_find("Regulus");        /* or "alf Leo", "HIP 49669" */
+eph_position p;
+eph_star_position_apparent_ut(i, jd_ut, &p);
+```
+
+Positions follow the stars' space motion (with parallax and radial
+velocity, as ERFA's `pmsafe`) and then the same reduction as the planets
+(aberration with the Earth's barycentric velocity); they agree with ERFA +
+Skyfield/DE440 within 0.015" over 1600–2500.  The star-based ayanamsas
+(True Citra, True Revati, True Pushya, True Mula, Galactic Center at 0°
+Sagittarius, Gil Brand's and Cochrane's) use this file and agree with
+the same definitions computed with ERFA + DE440 within 0.03".
+
+## Minor planets
+
+Two optional data files add numbered asteroids, centaurs and
+trans-Neptunian objects over 1900–2100. Load them like any other data
+file; they are not in the npm package. Download them from the
+repository (`data/`):
+
+| File | Bodies | Size |
+|---|---|---|
+| `eph-minor.bin` | 180: the classic numbered asteroids 5–100 (Astraea, Hebe, Hygiea, Psyche, Urania, Pandora, Sappho, …), near-Earth objects (Eros, Lilith 1181, Amor, Icarus, Apollo, Toro, Phaethon, Apophis, Bennu, Ryugu, …), centaurs (Chiron, Pholus, Nessus, Chariklo, Asbolus, …), TNOs (Eris, Sedna, Makemake, Haumea, Quaoar, Orcus, Varuna, Ixion, Gonggong, …) and other named favourites | 5.7 MB |
+| `eph-minor-1000.bin` | all numbered asteroids 1–1000 | 17.2 MB |
+
+```c
+eph_load_file("data/eph-minor.bin");
+int i = eph_minor_find("Eros");            /* or "433", "433 Eros" */
+eph_position p;
+eph_position_apparent_ut(EPH_MINOR_BASE + i, jd_ut, &p);
+```
+
+Body `EPH_MINOR_BASE + index` works with the position, heliocentric,
+search, phenomena (H, G and diameter from the JPL Small-Body Database)
+and orbit functions. In JS, `eph.minorBody("Eros")` returns that id;
+`minorList()` lists what is loaded.
+
+How the files are made (`tools/make_minor_planets.py`):
+
+1. Each body starts from its osculating elements in the JPL Small-Body
+   Database.
+2. It is integrated over the span with the Sun, planets, Moon and Pluto
+   from DE440, the 16 massive asteroids of JPL's own ephemerides, and the
+   Sun's relativistic term.
+3. Every body is checked against JPL Horizons. Bodies that miss, which
+   are near-Earth objects with close approaches, are integrated again
+   from Horizons states every 10, 2 or ½ years.
+4. The positions are stored as Chebyshev pieces, accurate to 0.5″ as seen
+   from the closest the Earth can get.
+
+Against Horizons the apparent positions agree within 0.25″ (55 test
+positions). The exception is Hermes (69230): its Horizons ephemeris is
+consistent with itself only to ~2×10⁻⁵ AU around its long-lost years.
+Apophis is chaotic after its 2029 Earth flyby, so Horizons must be
+queried with dates on one side of its orbit epoch at a time; the tools
+do this.
+
+## Uranian points
+
+`EPH_CUPIDO`, `EPH_HADES`, `EPH_ZEUS`, `EPH_KRONOS`, `EPH_APOLLON`,
+`EPH_ADMETOS`, `EPH_VULKANUS` and `EPH_POSEIDON` are the Hamburg School's
+hypothetical points.  Cupido to Kronos were defined by Alfred Witte
+(1923–24) and the other four by Friedrich Sieggrün (1927, 1934).  They
+work with all the position, heliocentric and search functions.
+
+Their orbits are James Neely's elements ("Orbital elements for the
+transneptunian planets", *Matrix* VII, 1980, Table I), fitted to the
+Witte and Sieggrün ephemerides themselves: Keplerian orbits in the
+ecliptic and mean equinox of date, with the node moving by the precession
+(1.3960° per Julian century).  Cupido and Hades are inclined (Witte's
+values: 1.0833° and 1.0500°); the others lie in the ecliptic, and
+Sieggrün's four move uniformly.  Neely reproduces the printed ephemerides
+within 0.035° (Kronos and Zeus 0.025°, Apollon, Admetos and Poseidon
+0.005°).  These are the elements most astrological software uses (Swiss
+Ephemeris among them); our positions agree with it within 0.7′ over
+1600–2600.
+
+The tests compare the heliocentric longitudes with Witte's printed
+positions (as reproduced in Neely's Table II: Kronos, Cupido and Hades from
+1350 to 1956) and the latitudes of Cupido and Hades with Neely's.
+Geocentric positions add the Earth's position and the same aberration and
+nutation as the stars.
+
+Until 1.1 the library used P. Schlyter's 1994 fit of the same ephemerides,
+which put Kronos 0.6° behind Witte's positions and gave Hades' latitude
+the wrong sign (its node was the descending one); the other points
+moved by up to 8′ (Cupido) when the elements changed.
+
+## Planetary nodes and apsides
+
+`eph_orbit_tt` gives a body's heliocentric orbit in the mean ecliptic and
+equinox of date: semi-major axis, eccentricity, inclination, the
+longitudes of the ascending node and of perihelion, and four points on
+the orbit (ascending and descending node, perihelion, aphelion), each
+heliocentric and geocentric, with speeds:
+
+* `EPH_ORBIT_MEAN`: the secular mean elements of Simon et al. (1994) as
+  tabulated by Meeus (*Astronomical Algorithms*, Table 31.A), for
+  Mercury to Neptune.  They reproduce Meeus' worked example 31.a exactly.
+* `EPH_ORBIT_OSCULATING`: from the position and velocity, for the planets
+  except the Earth, plus Pluto and the minor bodies.  With the DE440 tables
+  loaded, the elements and points agree with DE440 (Skyfield's osculating
+  elements) within 0.8".  With the series alone they agree within 0.5" for
+  Mercury to Saturn, but only 1" for Uranus, 3" for Neptune and 11" for
+  Pluto, because osculating elements magnify the series' small errors.
+
+The geocentric points are geometric, with nutation added so they compare
+with the apparent positions.
+
+
+---
+
+# Data files
+
+## Getting the files
+
+Every package has planetary data for 1550–2650 built in, to about 0.5″.  You
+need another file only for more precision, other dates, or more bodies:
+
+| You want | File | Address |
+|---|---|---|
+| 1550–2650, to 0.005″ | `de440-YEAR.bin`, one per century: 1550, 1600, 1700 … 2600 | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.2.0/data/` |
+| 3000 BC – AD 3000 | `de441-m3000`, `-m2000`, `-m1000`, `-0`, `-1000` (to 1550), `-2650` (to 3000) `.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/` |
+| 13,000 BC – AD 17,000 | `de441-m13000.bin` … `de441-m4000.bin`, `de441-3000.bin` … `de441-16000.bin`, one per 1,000 years | `https://github.com/intellecat/ephemera/releases/download/1.2.0/` |
+| Named stars; Ceres to Vesta | `eph-stars.bin`, `eph-asteroids.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.2.0/data/` |
+| 180 minor planets; numbers 1–1000 | `eph-minor.bin`, `eph-minor-1000.bin` | `https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.2.0/data/` |
+
+A file is named after its first year; `m` means minus, and year 0 is 1 BC, so
+`de441-m1000.bin` covers 1001 BC to 1 BC.  Web pages can load the CDN
+addresses directly, but not the GitHub release files: copy those to your own
+server.  In an app, ship the file or download it once and keep it.
+
+Load a file once at start-up, next to whatever is already loaded.  This gives
+the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):
+
+**JavaScript** (for these two ranges the npm packages
+[`ephemera-de440`](../bindings/js-de440) and
+[`ephemera-de441`](../bindings/js-de441) pick the files for you)
+
+```js
+import { createEphemera, Body } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/de441-m1000.bin';
+const ok = eph.loadData(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+if (!ok) throw new Error('not a valid data file');
+
+const moon = eph.position(Body.Moon, eph.julianDate(-100, 1, 1));
+```
+
+**Python**
+
+```python
+import urllib.request
+import ephemera as eph
+
+url = "https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/de441-m1000.bin"
+urllib.request.urlretrieve(url, "de441-m1000.bin")      # once
+assert eph.load_data("de441-m1000.bin")                 # a path or bytes
+
+moon = eph.position(eph.Body.MOON, eph.julian_date(-100, 1, 1))
+```
+
+**Swift**
+
+```swift
+import Ephemera
+import Foundation
+
+// A file in the app bundle, or downloaded earlier.
+let file = URL(fileURLWithPath: "de441-m1000.bin")
+guard Ephemera.loadData(contentsOf: file) else { fatalError("not a valid data file") }
+
+let moon = Ephemera.position(.moon, jdUT: Ephemera.julianDate(-100, 1, 1))!
+```
+
+**Kotlin**
+
+```kotlin
+import io.github.intellecat.ephemera.*
+import java.io.File
+
+// Or loadData(bytes), e.g. assets.open("de441-m1000.bin").readBytes() on Android.
+check(Ephemera.loadData(File("de441-m1000.bin"))) { "not a valid data file" }
+
+val moon = Ephemera.position(Body.MOON, Ephemera.julianDate(-100, 1, 1.0))!!
+```
+
+**C**
+
+```c
+#include <stdio.h>
+#include "ephemeris/ephemeris.h"
+
+int main(void) {
+    eph_position moon;
+    if (eph_load_file("de441-m1000.bin") != 0) return 1;
+    if (eph_position_apparent_ut(EPH_MOON, eph_julian_date(-100, 1, 1), &moon) != 0) return 1;
+    printf("%.4f\n", moon.longitude * 180 / 3.14159265358979);
+    return 0;
+}
+```
+
+Loading fails on a damaged or incomplete file, so check the result.  The C
+library has no data built in: also load `data/eph-1as.bin` for dates your
+table does not cover.
+
+## The files
+
+| File                         | Size   | brotli | Contents                                      |
+|------------------------------|--------|--------|-----------------------------------------------|
+| `data/eph-1as.bin`           | 83 KB  | 68 KB  | series truncated to ~0.5″ (4,719 terms)       |
+| `data/eph-01as.bin`          | 160 KB | 124 KB | series truncated to ~0.2″ (14,176 terms)      |
+| `data/eph-full.bin`          | 323 KB | 238 KB | the full series (34,530 terms)                |
+| `data/eph-*-chiron.bin`      | +26 KB | +25 KB | each level above with Chiron (1600–2500)      |
+| `data/eph-chiron.bin`        | 26 KB  | 25 KB  | Chiron alone, to add to any series file       |
+| `data/eph-asteroids.bin`     | 254 KB | 254 KB | Ceres, Pallas, Juno, Vesta, Chiron, 1600–2500 |
+| `data/eph-stars.bin`         | 21 KB  | 16 KB  | 410 named stars and the Galactic Center       |
+| `data/de440/de440-YEAR.bin`  | ~488 KB each | ~473 KB | pure-Chebyshev DE440 for YEAR..YEAR+100, ~0.002″ |
+
+Chiron comes three ways with the same data: inside a series file
+(`eph-1as-chiron.bin`), as its own file next to one (`eph-chiron.bin`),
+or with the other minor bodies (`eph-asteroids.bin`).
+
+The series files cover 1550–2650 (Pluto and the corrections) and work,
+less accurately, outside it.  Load one series file, plus the asteroids if
+you need them.  The series files include Pluto and the DE440 corrections;
+truncation drops the VSOP87/ELP terms whose amplitude (times T^α at
+1550/2650) is below a per-planet threshold chosen so the level holds over
+1550–2650 (see `LEVEL_*` in the `Makefile`).
+
+Several files can be loaded at once; a later file overrides what an
+earlier one provides.  Each file is a small container (`src/data.h`):
+typed sections used in place after loading, with a CRC-32, so a damaged
+or mismatched file is rejected rather than giving wrong positions.
+
+**DE440 tables.**  `data/de440/` holds one file per century (1550–1600,
+1600–1700, …, 2600–2650; 5.3 MB in all, also published on npm as
+`@astrologer/ephemera-de440`): load the ones you need, side by side.
+Each (table format 4) stores **pure Chebyshev polynomials** fitted directly to JPL DE440 in
+fixed-length segments with one absolute quantization step per body and a fixed
+bit width per coefficient — zero VSOP87D or ELP2000-82B terms are evaluated when
+a DE440 table covers the requested date, making DE440 evaluation 6–10× faster
+than the analytical series.  Each body is fitted to 0.002″ (seen from the Earth
+at its closest) and its speed to 0.01″/day; the Earth comes from the barycentre
+and the Moon.  For dates no loaded table covers, a series file is used if one is
+loaded.
+Regenerate with `python3 tools/pack_ephemeris.py` (needs numpy + skyfield
++ pyerfa, the DE440 kernel, and `make && make tools`; `--target` sets the
+accuracy, `--chunk` the years per file).
+
+**DE441 tables.**  JPL DE441 outside 1550–2650 at the precision of the
+DE440 tables, one file per millennium (3.6–4.0 MB), named after the
+astronomical start year with `m` for minus: `de441-m3000.bin` covers
+3001 BC – 2001 BC, `de441-1000.bin` 1000–1550, `de441-2650.bin` 2650–3000.
+`data/de441/` holds 3000 BC – AD 3000 (six files, 17.7 MB, also on npm as
+`@astrologer/ephemera-de441`); the 30 files for 13,000 BC – AD 17,000
+(107 MB) are attached to the GitHub release.  They are table format 5,
+which stores two bodies differently (below) and is read from library
+1.1 on.
+
+Measured through the library against DE441 itself (positions on 12,000
+random dates, speeds against DE441's velocities on 120,000): every body
+within 0.0017″ and 0.0085″/day, the Moon's distance within 9 m and its
+rate within 90 m/day.  The reference frame is ERFA's Vondrák precession;
+in the century where ours blends it into IAU 2006 (1450–1550 and
+2650–2750) the two models differ by up to 0.009″, and so do we from
+either.  Where the tables meet DE440 the Moon steps by 0.34″ at 1550 (the
+two ephemerides differ by that much there) and every other body by less
+than 0.07″.  Regenerate with
+
+    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 --format 5 \
+        --start -13000 --end 1550 --chunk 1000 --speed-target 0.02 --jobs 7 --out build/de441
+    python3 tools/pack_ephemeris.py --kernel de441.bsp --prefix de441 --format 5 \
+        --start 2650 --end 17000 --chunk 1000 --speed-target 0.02 --jobs 5 --out build/de441
+
+(1 h 40 min on 12 cores; each job needs up to 5 GB).  `--speed-target 0.02`
+bounds the jump of the derivative where segments meet, and so holds the
+speeds to 0.01″/day.
+
+**Table format 5.**  A table record (256 bytes instead of 160) adds a
+representation per body and 12 parameters:
+
+- *Cartesian* (most bodies), as format 4.
+- *The Moon in its rotating mean orbital plane.*  The plane's node moves
+  linearly and its inclination is fixed, both fitted to the millennium;
+  the channels are the argument of latitude minus a linear mean one, the
+  latitude above the plane (each to 0.002″), and the distance (to 50 m).
+  The Moon's three Cartesian coordinates each swing by its whole orbit;
+  these channels vary by a few degrees, so they take fewer bits (the
+  Moon is 2.4 MB per millennium instead of 3.4 MB).
+- *A Kepler ellipse plus a Cartesian residual* (Mercury): mean elements
+  with linearly moving perihelion and node, fitted to the millennium; the
+  residual is 0.00004 AU instead of 0.47 AU (0.58 MB instead of 1.2 MB).
+
+The rest is format 4: Chebyshev segments, quantized coefficients with a
+bit width per coefficient.  A file per millennium of DE441 is 3.6 MB in
+format 5 and 5.5 MB in format 4, at the same precision.
+The format is our own, built from public-domain JPL data, so no
+third-party license applies.
+
+## Compact encoding
+
+The coefficient tables use a quantized layout to keep the files small
+without measurable loss:
+
+* **VSOP87D** — the secular (`C == 0`) terms are folded into an exact
+  `double` polynomial (their amplitudes reach ~10⁴ rad/millennium and must
+  not be float32); periodic terms are split into three amplitude tiers:
+  wide (`{float, uint32, double}`, 16 bytes/term), medium SoA
+  (`float` amplitude & frequency + `uint16` phase, 10 bytes/term), and
+  small (`custom 16-bit float` amplitude + `uint16` phase + `float`
+  frequency, 8 bytes/term).
+* **ELP2000-82B** — main-problem terms store only a `float` amplitude and
+  4 signed `int8` Delaunay multipliers (`D, l', l, F`) — 48 → 8 bytes/term,
+  evaluated via precomputed angle-addition tables with zero per-term trig
+  calls.  Perturbation terms are split into wide (16 bytes/term) and small
+  (8 bytes/term) tiers.
+* **Pluto and asteroids** — uniformly quantized, bit-packed Chebyshev
+  coefficients (LSB-first stream with per-coefficient bit widths) and
+  `uint16` knot offsets.
+* **Fixed stars** — quantized 32-bit RA/Dec and milli-magnitude records
+  (36 bytes/star) plus a compact string pool.
+
+## Coefficient provenance and regeneration
+
+The VSOP87D tables are downloaded from IMCCE (Observatoire de Paris) and
+written to `data/vsop87d_data.cpp`; ELP2000-82B, Pluto, the DE440
+corrections and the asteroid fits have their own generators in `tools/`
+(the DE440 fits use the full `de440.bsp` kernel, 1550–2650, which is a
+development download and never shipped).
+These generated sources are not compiled into the library:
+`tools/pack_series.cpp` packs them into the data files.
+
+```sh
+python3 tools/gen_vsop87.py        # downloads data/vsop87d/* and regenerates the tables
+make tools && make data            # rebuilds data/eph-*.bin
+```
+
+The test reference file `tests/reference_data.h` is generated once from a
+JPL DE440s kernel with Skyfield (reduced with ERFA/IAU-2006); the kernel is **not** part of the library
+and is never shipped.  See `tools/make_reference.py` and
+`tools/gen_reference.py` if you want to regenerate it.
+
+## Layout
+
+```
+include/ephemeris/ephemeris.h   public C API
+src/                            VSOP87, ELP2000 Moon, Pluto, asteroids,
+                                DE440 corrections, data loader, DE440
+                                table, frames, time, houses, searches,
+                                phenomena, stars, eclipses
+data/*_data.{h,cpp}             generated coefficient tables (sources of
+                                the data files; only delta_t is compiled in)
+data/*.bin                      data files
+tools/                          coefficient, fit, data-file and reference
+                                generators
+tests/                          tests and their reference data (DE440,
+                                ERFA, NASA, Indian Astronomical Ephemeris)
+bindings/js/                    npm package @astrologer/ephemera
+examples/positions.c            CLI that prints a chart
+```
+
+
+---
+
+# Accuracy
+
+Every figure here comes from a test or tool in this repository; see also the per-feature figures in the [guide](guide.md).
+
+## At a glance
+
+| What | Checked against | Agreement |
+|---|---|---|
+| Planets, Sun, Moon (1550–2650) | JPL DE440 | 0.002″ (DE440 tables, geometric), 0.005″ (apparent); 0.16″ (full series), 0.6″ (83 KB file) |
+| Planets, Sun, Moon (13,000 BC – AD 17,000) | JPL DE441 | 0.002″ (DE441 tables, geometric), speeds 0.01″/day |
+| Houses (22 systems) and angles | independent geometric implementation with ERFA | 0.017″ |
+| Ayanamsas | IAU 2006 precession (ERFA); *Indian Astronomical Ephemeris* (Lahiri) | exact; 0.05″ |
+| Lunar nodes, Lilith | ELP2000-82B mean elements; DE440 osculating orbit | 0.12″ / 0.54″ (mean); 0.15″ / 1.9″ (true, DE440 tables) |
+| Fixed stars (411) | ERFA + DE440 | 0.015″ |
+| Eclipses (909, 1901–2100) | NASA *Five Millennium Canon* | types and saros exact; gamma, magnitude 0.0002; maximum 0.6 s |
+| Eclipse contacts | brute-force DE440 reference | 0.3 s (2 s for grazing eclipses) |
+| Returns, ingresses | JPL DE440 | Sun 0.13 s, Moon 0.02 s |
+| Phenomena (phase, magnitude) | DE440 + Mallama & Hilton 2018 | 0.05″, 0.002 mag |
+| Planetary nodes and apsides | VSOP87 secular terms; DE440 osculating elements | exact; 0.8″ |
+| Minor planets (1,083) | JPL Horizons | 0.25″ |
+| Hand-entered constants | IERS, JPL SBDB, DE440 constants, VSOP87 (`tools/audit_constants.py`) | all match |
+
+
+## Planets, Sun and Moon
+
+Maximum error in apparent geocentric ecliptic longitude/latitude against
+JPL DE440 on 3000 random dates in **1550–2650**, for each data file
+(`tools/check_accuracy.py`).  The reference is DE440 via Skyfield in the
+IAU-2006/2000A ecliptic of date -- the frame Swiss Ephemeris and Horizons
+report:
+
+| Body    | full series | 0.1″ file | 1″ file | DE440 tables |
+|---------|-------------|-----------|---------|--------------|
+| Mercury | 0.03″       | 0.09″     | 0.48″   | 0.004″       |
+| Venus   | 0.04″       | 0.11″     | 0.57″   | 0.004″       |
+| Mars    | 0.13″       | 0.13″     | 0.56″   | 0.004″       |
+| Jupiter | 0.09″       | 0.11″     | 0.36″   | 0.004″       |
+| Saturn  | 0.04″       | 0.05″     | 0.47″   | 0.004″       |
+| Uranus  | 0.03″       | 0.07″     | 0.48″   | 0.004″       |
+| Neptune | 0.01″       | 0.04″     | 0.46″   | 0.004″       |
+| Pluto   | 0.03″       | 0.03″     | 0.03″   | 0.004″       |
+| Sun     | 0.02″       | 0.02″     | 0.11″   | 0.004″       |
+| Moon    | 0.16″       | 0.21″     | 0.62″   | 0.004″       |
+| median  | 0.002–0.03″ | 0.004–0.04″ | 0.007–0.11″ | 0.0008″  |
+
+(Maximum of two runs with different dates, rounded up.)  Over 12,000 dates
+the DE440 tables stay within 0.005″ across the whole range, up to the edge
+of the Sun's disc; before 1.1 the nutation model took them to 0.03″ near
+1550 and 2650.  Planets behind the disc are left out: they cannot be seen,
+and there the reference bends their light as if the Sun were a point (by up
+to 20″) while Ephemera fades the bending to zero at the centre.  The 1″
+file is comparable to Swiss Ephemeris' Moshier mode in size and better
+for the Moon and the outer planets (Moshier, 1850–2140: Moon 3.2",
+Neptune 2.1", Pluto 2.5" max).  Outside 1550–2650 positions come from the
+series alone and degrade gradually (Pluto has no data there): against
+DE441, the planets are within 4" at 1500, 16" at 2700 and 21" at AD 1000
+and AD 3000 (Uranus and Neptune 42" at AD 0; Jupiter, Saturn and Neptune
+2–6' at 3000 BC), the Moon within 15" at 1500 and 2' at AD 1000; load the
+DE441 tables there.  The frame
+there follows the long-term precession of Vondrák et al. (2011), checked
+against ERFA to < 0.001 mas from 13,000 BC to AD 17,000.
+
+### Where the remaining error comes from
+
+* **Planets and Moon.**  VSOP87D and ELP2000-82B are fitted to DE200/
+  LE200.  Against DE440 they drift slowly (Uranus/Neptune by ~10" over
+  1550–2650) and, because their orbital elements' rates differ slightly,
+  periodically with growing amplitude (the Moon by 49", Mars by 2.6").
+  `tools/fit_correction.py` fits both: a Chebyshev polynomial in time plus
+  slowly varying amplitudes of each body's fundamental arguments
+  (harmonics of a planet's mean longitude; 20 combinations of the Moon's
+  Delaunay arguments).  The corrections leave 0.01–0.07" heliocentric and
+  0.16" for the Moon.  Outside 1550–2650 the planets' corrections fade out
+  over a century (extrapolated, their harmonics would beat to degrees:
+  Uranus 10° ten years out, as in versions before 1.1); the Moon's keeps its
+  edge amplitudes.  The Moon's apparent
+  place applies light-time (~0.7") and nutation but no annual aberration,
+  matching the reference to ~0.001".
+* **Frame.**  The series are evaluated in their native IAU-1976 frame and
+  rotated to the IAU-2006 ecliptic of date (`frame_1976_to_2006`, checked
+  against ERFA to <0.001 mas; Vondrák et al. 2011 outside 1550–2650).  Without it longitudes drift by 0.3"/century
+  and the ecliptic is tilted by 0.04".  Nutation is IAU 2000B's 77 terms
+  with the full polynomials of their arguments, within 2 mas of IAU 2000A
+  over AD 0–3000, 4 mas at 3000 BC and 9 mas at 13,000 BC and AD 17,000
+  (IAU 2000B's linear arguments drift to 1.4" at 3000 BC; IAU 1980 was off
+  by up to 18 mas over 1850–2140).
+* **Apparent place.**  Iterated light-time, relativistic light deflection
+  by the Sun (finite-distance form: up to ~1.7" at the solar limb for a body
+  behind the Sun, ~0 for one in front of it; inside the unobservable solar disc
+  deflection is smoothly faded to zero at the centre, keeping positions
+  continuous while differing from Swiss Ephemeris by up to ~4" inside the disc
+  with a small ~10"/day speed step at the limb), first-order annual aberration
+  and nutation.
+  The Moon uses light-time without the annual-aberration term (the two
+  cancel to first order for a body moving with the Earth).
+  `eph_tdb_minus_tt()` is provided for callers that want the TDB timescale
+  used by the dynamical theories.
+
+### The DE440 and DE441 tables themselves
+
+How faithfully the tables reproduce the kernel, apart from the apparent-place
+model: geometric positions through the library against the kernel in the
+same frame.  The DE440 tables are within 0.0017″ of DE440 (median
+0.00024″, 6,000 dates over 1550–2650).  The DE441 tables are within
+0.0017″ of DE441 (median 0.0002″, 12,000 dates over 13,000 BC – AD 17,000),
+speeds within 0.0085″/day (120,000 dates, against DE441's own velocities),
+the Moon's distance within 9 m.  In 1450–1550 and 2650–2750 the frame
+blends Vondrák's precession into IAU 2006 and differs from either by up to
+0.009″, the amount the two models differ by there.  Details and the commands
+in [data files](data.md).
+
+## Compared with Swiss Ephemeris
+
+Ephemera 1.1 against Swiss Ephemeris 2.10.04 with its full `.se1` files,
+December 2026: 1,500 random dates over 13,000 BC – AD 17,000 at random
+places, about 60 quantities (positions, houses, sidereal time, ayanamsas,
+stars, eclipses, crossings, rise and set), with Swiss Ephemeris given our
+ΔT so that UT results compare like for like.  Where the two disagreed, an
+independent reference decided: JPL DE441 (via Skyfield), ERFA's long-term
+precession with the CIO locator integrated along its pole, and NASA's Five
+Millennium Canon.  Swiss Ephemeris was a test oracle only: none of its code
+or data is in Ephemera.  Elsewhere the two agree within the differences of
+frame and ΔT model.
+
+| | Ephemera | Swiss Ephemeris | Reference |
+|---|---|---|---|
+| Data for 13,000 BC – AD 17,000 at 0.002″ | 112 MB (107 MB DE441 + 5.5 MB DE440) | 118 MB | |
+| Long-term precession | Vondrák et al. 2011: within 0.001 mas | 6″ off at 2000 BC, 36″ at 11,000 BC | ERFA |
+| Sidereal time | 0.38″ at AD 0, 10.5″ at 3000 BC, 0.06″ at AD 3000 | 323″, 2,404″, 133″ | ERFA, CIO locator integrated |
+| Eclipses | all 1,225 solar and 496 lunar of 2000 BC – AD 2800 found, saros exact | misses central eclipses at AD 12,339, 13,506 and 14,814 | NASA canon |
+| True node, 3000 BC – AD 1000 | 0.11″ max, 0.02″ median | 71″ max, 5.4″ median | DE441 osculating orbit |
+| Osculating Lilith, 3000 BC – AD 1000 | 1.2″ max, 0.19″ median | 0.8″ max, 0.13″ median | DE441 osculating orbit |
+| Osculating Lilith, 1900–2100 | 1.8″ max, 0.015″ median | 0.6″ max, 0.11″ median | DE441 osculating orbit |
+
+Far from 2000 both libraries are much finer than what limits accuracy
+there: ΔT, uncertain by minutes before about 500 BC and by hours at
+10,000 BC.  Ephemera follows the current standards for it (Stephenson,
+Morrison & Hohenkerk, 2021 update) and for the frame (Vondrák et al. 2011).
+
+## Performance
+
+With the pure-Chebyshev DE440 tables, each body evaluates a compact Chebyshev
+polynomial directly (no VSOP87/ELP trigonometric series), and the Earth, Moon,
+frame rotations and nutation are cached per date and thread.  With the analytical
+series files, each body's series is evaluated in a single pass with analytical
+first and second derivatives (position, velocity and acceleration together).
+A full chart (14 bodies with speeds, Asc/MC, houses) takes, on one core of a
+modern desktop/laptop CPU, ~0.025 ms with the DE440 tables (~0.42 s for 200,000
+Moon positions in Node WebAssembly), ~0.05 ms with the 1″ file, ~0.10 ms with
+the 0.1″ file, and ~0.20 ms with the full series.
+
+
+---
+
+# Methods
+
+## Theories and models
+
+Internally it evaluates:
+
+* **VSOP87D** (Bretagnon & Francou, 1988) for Mercury…Neptune — the
+  IMCCE coefficient tables (23,189 terms in full) for heliocentric spherical
+  coordinates in the *mean ecliptic and equinox of date*.
+* **ELP2000-82B** (Chapront-Touze & Chapront) full lunar theory for the
+  Moon; ~0.1" near J2000, growing to a few arcseconds at the range edges
+  because its constants are fitted to DE200/LE200.
+* Compact Chebyshev series for Ceres/Pallas/Juno/Vesta/Chiron fitted to JPL
+  Horizons (public data), heliocentric fit error <0.03" over 1600-2500
+  (Horizons' span for them).  Apparent positions match Horizons to ~0.02".
+* Chebyshev intervals for Pluto fitted to JPL DE440 (0.03" over 1550-2650),
+  and DE440 corrections for VSOP87D and ELP2000-82B over 1550-2650.
+* **IAU 2000B** nutation (77 terms, with the full polynomials of the
+  Delaunay arguments, so it holds far from 2000), a rotation from the series' native
+  IAU-1976 frame to the **IAU-2006** ecliptic of date (the frame Swiss
+  Ephemeris and JPL Horizons use), with the long-term precession of
+  **Vondrák, Capitaine & Wallace (2011)** outside 1550–2650 (blended over
+  the century beyond each end), and ΔT for UT↔TT: a yearly table over
+  1620–2150 (IERS observations; Stephenson, Morrison & Hohenkerk 2016
+  before 1973 and as the forecast to 2150), their splines before 1620
+  (Morrison et al. 2021, from 720 BC) and long-term parabola before
+  that, and Espenak–Meeus' extrapolation after 2150.
+
+Angles are radians, distances are AU, and time is Julian Date (TT or UT).
+
+## References
+
+* P. Bretagnon, G. Francou, *Astron. Astrophys.* **202**, 309 (1988).
+* J. Meeus, *Astronomical Algorithms*, 2nd ed. (Willmann-Bell, 1998).
+* J. Vondrák, N. Capitaine, P. Wallace, *Astron. Astrophys.* **534**, A22
+  (2011); erratum **541**, C1 (2012).
+* F. R. Stephenson, L. V. Morrison, C. Y. Hohenkerk, *Proc. R. Soc. A*
+  **472**, 20160404 (2016); L. V. Morrison, F. R. Stephenson,
+  C. Y. Hohenkerk, M. Zawilski, *Proc. R. Soc. A* **477**, 20200776 (2021).
+* F. Espenak, J. Meeus, *Five Millennium Canon of Solar Eclipses*, NASA/TP-2006-214141;
+  *Five Millennium Canon of Lunar Eclipses*, NASA/TP-2009-214172 (the
+  catalogues are the eclipse test reference, `tools/make_nasa_eclipse_reference.py`).
+* P. K. Seidelmann (ed.), *Explanatory Supplement to the Astronomical
+  Almanac* (University Science Books, 1992), ch. 8.
+
+## Data sources
+
+The data the library and its data files are built from:
+
+* JPL DE440 / DE440s and Horizons, NASA's eclipse catalogues: US
+  government works, public domain.
+* VSOP87 and ELP2000-82B (IMCCE, Bureau des longitudes): published
+  theories, free to use with citation.
+* Hipparcos new reduction (ESA; van Leeuwen 2007), SIMBAD radial
+  velocities (CDS, Strasbourg), IAU Working Group on Star Names: free to
+  use with acknowledgement.
+* The *Indian Astronomical Ephemeris* (Positional Astronomy Centre, IMD):
+  used only as test reference for the Lahiri ayanamsa.
+
+The tests compare against JPL DE440 (via Skyfield and ERFA), NASA's
+eclipse catalogues, the Indian Astronomical Ephemeris and independent
+implementations in `tools/`; no third-party code is included.
+
+
+---
+
+# TypeScript declarations
+
+```ts
+// Types for @astrologer/ephemera.  Angles in degrees, distances in AU,
+// times as Julian days (UT or TT as named).
+
+/** This wrapper's version, e.g. "1.0.0" (eph.version() gives the WebAssembly module's). */
+export declare const VERSION: string;
+
+export declare const Body: {
+  readonly Mercury: 0;
+  readonly Venus: 1;
+  readonly Earth: 2;
+  readonly Mars: 3;
+  readonly Jupiter: 4;
+  readonly Saturn: 5;
+  readonly Uranus: 6;
+  readonly Neptune: 7;
+  readonly Pluto: 8;
+  readonly Sun: 9;
+  readonly Moon: 10;
+  readonly Ceres: 11;
+  readonly Pallas: 12;
+  readonly Juno: 13;
+  readonly Vesta: 14;
+  readonly Chiron: 15;
+  readonly MeanNode: 16;
+  readonly TrueNode: 17;
+  readonly MeanLilith: 18;
+  readonly OscuLilith: 19;
+  readonly Cupido: 20;
+  readonly Hades: 21;
+  readonly Zeus: 22;
+  readonly Kronos: 23;
+  readonly Apollon: 24;
+  readonly Admetos: 25;
+  readonly Vulkanus: 26;
+  readonly Poseidon: 27;
+};
+export type Body = (typeof Body)[keyof typeof Body] | number; // or a minor-planet id
+
+export declare const Ayanamsa: {
+  readonly Lahiri: 0;
+  readonly FaganBradley: 1;
+  readonly Raman: 2;
+  readonly Krishnamurti: 3;
+  readonly Yukteshwar: 4;
+  readonly DeLuce: 5;
+  readonly UshaShashi: 6;
+  readonly DjwhalKhul: 7;
+  readonly JnBhasin: 8;
+  readonly BabylonianKugler1: 9;
+  readonly BabylonianKugler2: 10;
+  readonly BabylonianKugler3: 11;
+  readonly BabylonianHuber: 12;
+  readonly BabylonianEtaPiscium: 13;
+  readonly BabylonianAldebaran: 14;
+  readonly Hipparchos: 15;
+  readonly Sassanian: 16;
+  readonly J2000: 17;
+  readonly J1900: 18;
+  readonly B1950: 19;
+  readonly Suryasiddhanta: 20;
+  readonly SuryasiddhantaMeanSun: 21;
+  readonly Aryabhata: 22;
+  readonly AryabhataMeanSun: 23;
+  readonly SsRevati: 24;
+  readonly SsCitra: 25;
+  readonly Skydram: 26;
+  readonly Aryabhata522: 27;
+  readonly BabylonianBritton: 28;
+  readonly GalacticEquatorFiorenza: 29;
+  readonly VettiusValens: 30;
+  readonly Lahiri1940: 31;
+  readonly LahiriVp285: 32;
+  readonly KrishnamurtiSenthilathiban: 33;
+  readonly LahiriIcrc: 34;
+  readonly TrueCitra: 35;
+  readonly TrueRevati: 36;
+  readonly TruePushya: 37;
+  readonly TrueMula: 38;
+  readonly GalacticCenter: 39;
+  readonly GalacticCenterBrand: 40;
+  readonly GalacticCenterCochrane: 41;
+};
+export type Ayanamsa = (typeof Ayanamsa)[keyof typeof Ayanamsa];
+
+export declare const HouseSystem: {
+  readonly WholeSign: 0;
+  readonly Equal: 1;
+  readonly Porphyry: 2;
+  readonly Placidus: 3;
+  readonly Koch: 4;
+  readonly Regiomontanus: 5;
+  readonly Campanus: 6;
+  readonly Alcabitius: 7;
+  readonly Topocentric: 8;
+  readonly Vehlow: 9;
+  readonly EqualMC: 10;
+  readonly EqualAries: 11;
+  readonly Meridian: 12;
+  readonly Morinus: 13;
+  /** Carter's poli-equatorial: equal steps of right ascension from the Ascendant's. */
+  readonly Carter: 14;
+  /** Azimuthal: equal steps of azimuth from the east point. */
+  readonly Horizon: 15;
+  /** Krusinski-Pisa-Goelzer. */
+  readonly Krusinski: 16;
+  /** Knegt's APC: the Ascendant's parallel, its semi-arcs trisected. */
+  readonly APC: 17;
+  /** Midpoints of the Porphyry cusps. */
+  readonly Sripati: 18;
+  /** Pullen sinusoidal delta ("Neo-Porphyry"). */
+  readonly PullenSD: 19;
+  /** Pullen sinusoidal ratio. */
+  readonly PullenSR: 20;
+  /** Makransky's Sunshine houses: needs a data file; undefined where the Sun does not rise or set. */
+  readonly Sunshine: 21;
+};
+export type HouseSystem = (typeof HouseSystem)[keyof typeof HouseSystem];
+
+export declare const EclipseType: {
+  readonly Total: 1;
+  readonly Annular: 2;
+  readonly Hybrid: 4;
+  readonly Partial: 8;
+  readonly Penumbral: 16;
+  readonly NonCentral: 32;
+};
+export type EclipseType = (typeof EclipseType)[keyof typeof EclipseType];
+
+export declare const RiseEvent: {
+  readonly Rise: 0;
+  readonly Set: 1;
+  readonly UpperTransit: 2;
+  readonly LowerTransit: 3;
+};
+export type RiseEvent = (typeof RiseEvent)[keyof typeof RiseEvent];
+
+export declare const RiseFlag: {
+  readonly DiscUpper: 0;
+  readonly DiscCenter: 1;
+  readonly DiscLower: 2;
+  readonly NoRefraction: 4;
+};
+export type RiseFlag = (typeof RiseFlag)[keyof typeof RiseFlag];
+
+export declare const OrbitMethod: {
+  /** Secular mean elements (Simon et al. 1994 / Meeus ch. 31): Mercury..Neptune. */
+  readonly Mean: 0;
+  /** From the position and velocity: planets but the Earth, Pluto, minor bodies. */
+  readonly Osculating: 1;
+};
+export type OrbitMethod = (typeof OrbitMethod)[keyof typeof OrbitMethod];
+
+export interface OrbitPoints {
+  ascendingNode: Position;
+  descendingNode: Position;
+  perihelion: Position;
+  aphelion: Position;
+}
+
+/** A heliocentric orbit, mean ecliptic and equinox of date. */
+export interface Orbit {
+  semiMajorAxis: number;
+  eccentricity: number;
+  inclination: number;
+  /** Longitude of the ascending node. */
+  node: number;
+  /** Longitude of perihelion. */
+  perihelion: number;
+  heliocentric: OrbitPoints;
+  /** Geometric, with nutation in longitude (like the apparent positions). */
+  geocentric: OrbitPoints;
+}
+
+/** An ayanamsa system, or a custom one: its value (degrees) at a TT Julian
+ *  day, carried by the IAU 2006 precession. */
+export type AyanamsaOption = Ayanamsa | { jdT0: number; valueAtT0: number };
+
+export interface Position {
+  longitude: number;
+  latitude: number;
+  distance: number;
+  longitudeSpeed: number;
+  latitudeSpeed: number;
+  distanceSpeed: number;
+}
+
+export interface HouseAngles {
+  ascendant: number;
+  mc: number;
+  armc: number;
+  vertex: number;
+  equatorialAscendant: number;
+  coAscendantKoch: number;
+  coAscendantMunkasey: number;
+  polarAscendant: number;
+}
+
+export interface Phenomena {
+  phaseAngle: number;
+  /** Illuminated fraction, 0..1. */
+  phase: number;
+  elongation: number;
+  diameter: number;
+  magnitude: number;
+}
+
+export interface Horizontal {
+  /** Clockwise from north, degrees [0, 360). */
+  azimuth: number;
+  /** True (airless) topocentric altitude, degrees. */
+  altitude: number;
+  /** Refracted altitude, degrees. */
+  apparentAltitude: number;
+}
+
+export interface RiseSetOptions {
+  /** Bitwise combination of RiseFlag (default: DiscUpper + refraction). */
+  flags?: number;
+  /** Target altitude in degrees: 0 for the horizon.  For civil/nautical/
+   *  astronomical twilight use -6/-12/-18 with
+   *  flags: RiseFlag.DiscCenter | RiseFlag.NoRefraction (the default upper
+   *  limb + refraction gives dawn minutes early). */
+  horizonAlt?: number;
+  pressureHpa?: number;
+  tempC?: number;
+}
+
+/** Times are TT Julian days (or UT for *UT methods); 0 marks a phase that does not occur. */
+export interface SolarEclipse {
+  /** EclipseType flags. */
+  type: number;
+  maximum: number;
+  gamma: number;
+  magnitude: number;
+  latitude: number;
+  longitude: number;
+  saros: number;
+  /** 1-based member index within the Saros series (0 if outside 0..180). */
+  sarosMember: number;
+  partialBegin: number;
+  partialEnd: number;
+  centralBegin: number;
+  centralEnd: number;
+  centerLineBegin: number;
+  centerLineEnd: number;
+  /** Core shadow diameter at greatest eclipse, km (0 if non-central or partial). */
+  coreDiameterKm: number;
+}
+
+/**
+ * Local solar eclipse circumstances (TT, or UT for `solarEclipseLocalUT`).
+ * `maximum`, `magnitude`, `obscuration`, `altitude`, and `azimuth` always
+ * describe the geometric instant of greatest eclipse; when `maxVisible` is
+ * false and `partialVisible` is true, call `solarEclipseHow` (or
+ * `solarEclipseHowUT`) at `sunrise` or `sunset` for the maximum visible state.
+ */
+export interface LocalSolarEclipse {
+  type: number;
+  maximum: number;
+  firstContact: number;
+  secondContact: number;
+  thirdContact: number;
+  fourthContact: number;
+  magnitude: number;
+  obscuration: number;
+  /** True Sun altitude at maximum, degrees. */
+  altitude: number;
+  /** Sun azimuth clockwise from north at maximum, degrees. */
+  azimuth: number;
+  saros: number;
+  /** 1-based member index within the Saros series. */
+  sarosMember: number;
+  /** Sunrise between first and fourth contact (0 if none). */
+  sunrise: number;
+  /** Sunset between first and fourth contact (0 if none). */
+  sunset: number;
+  /** True if any phase of the eclipse occurs above the horizon. */
+  partialVisible: boolean;
+  /** True if maximum eclipse occurs above the horizon. */
+  maxVisible: boolean;
+}
+
+export interface LunarEclipse {
+  type: number;
+  maximum: number;
+  gamma: number;
+  umbralMagnitude: number;
+  penumbralMagnitude: number;
+  saros: number;
+  /** 1-based member index within the Saros series. */
+  sarosMember: number;
+  penumbralBegin: number;
+  penumbralEnd: number;
+  partialBegin: number;
+  partialEnd: number;
+  totalBegin: number;
+  totalEnd: number;
+}
+
+export interface Ephemeris {
+  /** Load a data file's bytes; false if rejected. */
+  loadData(bytes: Uint8Array): boolean;
+  unloadData(): void;
+  /** Reload the built-in data (false for modules without any). */
+  loadEmbedded(): boolean;
+
+  julianDate(year: number, month: number, day: number): number;
+  deltaT(year: number): number;
+  /** UT to TT and back, Delta-T taken at the date. */
+  utToTt(jdUt: number): number;
+  ttToUt(jdTt: number): number;
+  /** Inverse of julianDate; `day` carries the fraction of the day. */
+  calendarDate(jd: number): { year: number; month: number; day: number };
+  /** Civil UTC (leap seconds from 1972) to TT and UT; null for an invalid date. */
+  utcToJd(year: number, month: number, day: number, hour?: number, minute?: number,
+          second?: number): { jdTt: number; jdUt: number } | null;
+  /** TDB - TT, seconds. */
+  tdbMinusTt(jdTt: number): number;
+  /** Greenwich apparent sidereal time (IAU 2006), degrees. */
+  siderealTime(jdUt: number): number;
+  /** Apparent minus mean solar time, minutes; null without the Sun's data. */
+  equationOfTime(jdUt: number): number | null;
+  /** Mean obliquity of the ecliptic (IAU 2006), degrees. */
+  meanObliquity(jdTt: number): number;
+  /** True obliquity of the ecliptic (mean + nutation), degrees. */
+  trueObliquity(jdTt: number): number;
+  /** Nutation in longitude and obliquity (IAU 2000B), degrees. */
+  nutation(jdTt: number): { longitude: number; obliquity: number };
+  /** Apparent ecliptic to equatorial coordinates (true obliquity), degrees. */
+  eclipticToEquatorial(lon: number, lat: number, jdTt: number):
+    { rightAscension: number; declination: number };
+  /** Apparent ecliptic + daily speeds to equatorial RA/Dec + daily speeds (deg, deg/day). */
+  eclipticToEquatorialSpeed(lon: number, lat: number, lonSpeed: number, latSpeed: number,
+                            jdTt: number): {
+    rightAscension: number;
+    declination: number;
+    rightAscensionSpeed: number;
+    declinationSpeed: number;
+  };
+  /** Atmospheric refraction (degrees) to add to true altitude (Saemundsson 1986). */
+  refraction(trueAltDeg: number, options?: { pressureHpa?: number; tempC?: number }): number;
+  /** Equatorial RA/Dec to horizontal azimuth (clockwise from N) & true altitude, degrees. */
+  equatorialToHorizontal(ra: number, dec: number, jdUt: number, lon: number, lat: number):
+    { azimuth: number; altitude: number };
+  /** Topocentric horizontal coordinates with refraction; null without data. */
+  horizontal(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number,
+             options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
+  starHorizontal(index: number, jdUt: number, lon: number, lat: number, elevationM?: number,
+                 options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
+  /** Next rise, set, or transit after jdUt (UT in and out); null if circumpolar or never rises. */
+  riseSet(body: Body, event: RiseEvent, jdUt: number, lon: number, lat: number,
+          elevationM?: number, options?: RiseSetOptions): number | null;
+  starRiseSet(index: number, event: RiseEvent, jdUt: number, lon: number, lat: number,
+              elevationM?: number, options?: RiseSetOptions): number | null;
+
+  /** Geocentric position, apparent by default; null without data. */
+  position(body: Body, jdUt: number, options?: { apparent?: boolean }): Position | null;
+  positionTT(body: Body, jdTt: number, options?: { apparent?: boolean }): Position | null;
+  /** Heliocentric ecliptic of date; null for the Sun, the Moon or without data. */
+  heliocentric(body: Body, jdTt: number):
+    { longitude: number; latitude: number; distance: number } | null;
+  /** "Sun", "Moon", ... */
+  bodyName(body: Body): string;
+  topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number): Position | null;
+
+  ascMc(jdUt: number, lon: number, lat: number): { asc: number; mc: number };
+  /** Twelve cusps; null on error. */
+  houses(jdUt: number, lon: number, lat: number, system?: HouseSystem): number[] | null;
+  /** houses() plus `fallback`: true where the system is undefined (Placidus,
+   *  Koch, Alcabitius inside the polar circles) and Porphyry was used. */
+  housesInfo(jdUt: number, lon: number, lat: number, system?: HouseSystem):
+    { cusps: number[]; fallback: boolean } | null;
+  houseAngles(jdUt: number, lon: number, lat: number): HouseAngles;
+  /** House 1.0 .. 12.999 of a longitude, given cusps from houses(). */
+  housePosition(cusps: number[], lon: number): number;
+
+  phenomena(body: Body, jdTt: number): Phenomena | null;
+
+  /** UT in and out; null if not found within maxDays.  With `ayanamsa`
+   *  the longitude is sidereal, the ayanamsa taken at the crossing itself
+   *  (sidereal returns, ingresses). */
+  longitudeCrossing(body: Body, lon: number, jdUt: number, direction?: 1 | -1,
+                    maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+  /** Planetary nodes and apsides; null if unsupported or without data. */
+  orbit(body: Body, jdTt: number, method?: OrbitMethod): Orbit | null;
+  /** Heliocentric longitude crossing; TT in and out. */
+  heliocentricCrossing(body: Body, lon: number, jdTt: number, direction?: 1 | -1,
+                       maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+  /** TT in and out. */
+  nodeCrossing(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number):
+    { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
+  /** TT in and out. */
+  station(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number):
+    { jd: number; turns: 'retrograde' | 'direct' } | null;
+
+  solarEclipse(jdTt: number, direction?: 1 | -1): SolarEclipse | null;
+  solarEclipseUT(jdUt: number, direction?: 1 | -1): SolarEclipse | null;
+  /** Next/previous solar eclipse seen from a place (skips wholly below-horizon
+   *  eclipses by default). */
+  solarEclipseLocal(jdTt: number, lon: number, lat: number, elevationM?: number,
+                    direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
+  solarEclipseLocalUT(jdUt: number, lon: number, lat: number, elevationM?: number,
+                      direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
+  /** Where the shadow axis meets the Earth; null if it misses. */
+  solarEclipseWhere(jdTt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
+  solarEclipseWhereUT(jdUt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
+  /** The solar eclipse seen from a place at an instant (type 0: none). */
+  solarEclipseHow(jdTt: number, lon: number, lat: number, elevationM?: number):
+    { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
+  solarEclipseHowUT(jdUt: number, lon: number, lat: number, elevationM?: number):
+    { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
+  lunarEclipse(jdTt: number, direction?: 1 | -1): LunarEclipse | null;
+  lunarEclipseUT(jdUt: number, direction?: 1 | -1): LunarEclipse | null;
+
+  /** Star index by name, "alf Leo" or "HIP 49669"; -1 if unknown. */
+  starFind(name: string): number;
+  /** The body id of a loaded minor planet: "433", "Eros" or "433 Eros";
+   *  null if none is loaded.  Works with position(), searches, phenomena(),
+   *  orbit() and heliocentric(). */
+  minorBody(name: string): number | null;
+  minorCount(): number;
+  minorList(): { body: number; number: number; name: string }[];
+  /** Number of stars loaded (0 without eph-stars.bin); indices 0 .. count - 1. */
+  starCount(): number;
+  /** IAU name, e.g. "Regulus". */
+  starName(index: number): string;
+  /** Bayer designation, e.g. "alf Leo", or "". */
+  starDesignation(index: number): string;
+  /** V magnitude. */
+  starMagnitude(index: number): number;
+  starPosition(index: number, jdUt: number): Position | null;
+
+  ayanamsa(system: Ayanamsa, jdTt: number): number;
+  ayanamsaCustom(jdT0: number, valueAtT0: number, jdTt: number): number;
+  ayanamsaLahiri(jdTt: number): number;
+  /** "Lahiri", "Fagan/Bradley", ... */
+  ayanamsaName(system: Ayanamsa): string;
+  /** The linked library's version, e.g. "1.0.0". */
+  version(): string;
+
+  /** Midpoint of the shorter arc between two longitudes, degrees. */
+  midpoint(a: number, b: number): number;
+  /** Zodiac sign (0 = Aries .. 11) and the position within it. */
+  splitLongitude(lon: number): { sign: number; degrees: number; minutes: number; seconds: number };
+}
+
+/** Create an ephemeris from a packaged WebAssembly module and data files
+ *  (Node: read from the package; browsers and bundlers: fetched). */
+export declare function createEphemera(options?: {
+  module?: ModuleName;
+  data?: (DataName | Uint8Array)[];
+}): Promise<Ephemeris>;
+
+/** Synchronous version of createEphemera for Node / server runtimes. */
+export declare function createEphemeraSync(options?: {
+  module?: ModuleName;
+  data?: (DataName | Uint8Array)[];
+}): Ephemeris;
+
+/** Create an ephemeris from .wasm bytes (or a compiled module) you load
+ *  yourself. */
+export declare function fromWasm(
+  source: BufferSource | WebAssembly.Module): Promise<Ephemeris>;
+
+/** Synchronous version of fromWasm (Node, Workers, or a pre-compiled
+ *  WebAssembly.Module). */
+export declare function fromWasmSync(
+  source: BufferSource | WebAssembly.Module): Ephemeris;
+
+export type ModuleName = '1as' | '1as-chiron' | 'core' | 'lite';
+/** Packaged data files (data/eph-<name>.bin). */
+export type DataName =
+  | '1as' | '1as-chiron' | '01as' | '01as-chiron' | 'chiron' | 'asteroids' | 'stars';
+```

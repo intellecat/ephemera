@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methods and data sources | Ephemera</title>
+<meta name="description" content="The theories, constants and public data behind Ephemera: JPL DE440 and DE441, VSOP87D, ELP2000-82B, IAU 2006 precession and IAU 2000 nutation.">
+<link rel="canonical" href="https://ephemera.astrologer.com.br/docs/methods/">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ephemera">
+<meta property="og:url" content="https://ephemera.astrologer.com.br/docs/methods/">
+<meta property="og:title" content="Methods and data sources | Ephemera">
+<meta property="og:description" content="The theories, constants and public data behind Ephemera: JPL DE440 and DE441, VSOP87D, ELP2000-82B, IAU 2006 precession and IAU 2000 nutation.">
+<meta property="og:image" content="https://ephemera.astrologer.com.br/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/docs.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Methods and data sources","description":"The theories, constants and public data behind Ephemera: JPL DE440 and DE441, VSOP87D, ELP2000-82B, IAU 2006 precession and IAU 2000 nutation.","url":"https://ephemera.astrologer.com.br/docs/methods/","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Ephemera","url":"https://ephemera.astrologer.com.br/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ephemera","item":"https://ephemera.astrologer.com.br/"},{"@type":"ListItem","position":2,"name":"Methods","item":"https://ephemera.astrologer.com.br/docs/methods/"}]}]}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.theme||'dark'}catch{}</script>
+</head>
+<body>
+<header class="nav"><div class="container nav-inner"><a class="brand" href="/" aria-label="Ephemera">
+      <svg class="brand-mark" viewBox="22 22 172 156" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="18">
+          <path d="M164 100 A64 64 0 1 0 141.14 149.03"/>
+          <line x1="36" y1="100" x2="146" y2="100"/>
+        </g>
+        <circle cx="164" cy="100" r="20" fill="var(--accent)"/>
+      </svg>
+      <svg class="brand-wordmark" viewBox="3 -36 339 37" aria-hidden="true">
+        <path fill="currentColor" d="M5.488529924665179 0.0H22.3427978515625V-2.5256312779017858H5.488529924665179ZM5.488529924665179 -31.474368722098212H22.3427978515625V-34.0H5.488529924665179ZM5.488529924665179 -17.369195033482143H21.37136928013393V-19.894826311383927H5.488529924665179ZM4.080011858258929 -34.0V0.0H6.77078125V-34.0ZM45.560011858258925 -34.0V0.0H48.250781249999996V-34.0ZM47.0656787109375 -31.474368722098212H53.525649065290175Q57.25596086774553 -31.474368722098212 59.60197806222098 -29.54606166294643Q61.94799525669643 -27.617754603794644 61.94799525669643 -23.93600830078125Q61.94799525669643 -20.283403669084823 59.60197806222098 -18.340525774274553Q57.25596086774553 -16.397647879464287 53.525649065290175 -16.397647879464287H47.0656787109375V-13.8720166015625H53.525649065290175Q56.731357421874996 -13.8720166015625 59.23278006417411 -15.081443394252233Q61.73420270647321 -16.290870186941966 63.18648367745536 -18.559153529575894Q64.6387646484375 -20.82743687220982 64.6387646484375 -23.93600830078125Q64.6387646484375 -27.093151157924108 63.18648367745536 -29.337148786272323Q61.73420270647321 -31.581146414620534 59.23278006417411 -32.79057320731027Q56.731357421874996 -34.0 53.525649065290175 -34.0H47.0656787109375ZM87.83653111049107 -17.233186732700894H110.76222167968749V-19.758818010602678H87.83653111049107ZM108.96513811383929 -34.0V0.0H111.65590750558036V-34.0ZM86.40858328683035 -34.0V0.0H89.09935267857142V-34.0ZM136.77710135323662 0.0H153.63136928013392V-2.5256312779017858H136.77710135323662ZM136.77710135323662 -31.474368722098212H153.63136928013392V-34.0H136.77710135323662ZM136.77710135323662 -17.369195033482143H152.65994070870536V-19.894826311383927H136.77710135323662ZM135.36858328683036 -34.0V0.0H138.05935267857143V-34.0ZM180.68567278180802 -26.8990966796875 192.63429757254463 -3.9343331473214285 204.58292236328123 -26.8990966796875 207.47780203683035 0.0H210.16857142857143L206.23429757254462 -35.31140485491071L192.63429757254463 -9.189599260602678L179.03429757254463 -35.31140485491071L175.10002371651785 0.0H177.79079310825892ZM233.53138706752233 0.0H250.38565499441964V-2.5256312779017858H233.53138706752233ZM233.53138706752233 -31.474368722098212H250.38565499441964V-34.0H233.53138706752233ZM233.53138706752233 -17.369195033482143H249.41422642299108V-19.894826311383927H233.53138706752233ZM232.12286900111607 -34.0V0.0H234.81363839285714V-34.0ZM279.3634214564732 -16.213109654017856 290.6319691685267 0.0H293.9638612583705L282.3650373186384 -16.213109654017856ZM273.60286900111606 -34.0V0.0H276.29363839285713V-34.0ZM275.01138706752226 -31.60064732142857H281.37420863560266Q283.96794782366067 -31.60064732142857 285.9545382254464 -30.745785435267855Q287.9411286272321 -29.890923549107143 289.07285417829235 -28.239483119419642Q290.20457972935264 -26.58804268973214 290.20457972935264 -24.13030587332589Q290.20457972935264 -21.691998814174106 289.0825690569196 -20.021128627232144Q287.96055838448655 -18.35025844029018 285.9642531040736 -17.495396554129464Q283.96794782366067 -16.64053466796875 281.37420863560266 -16.64053466796875H275.01138706752226V-14.260611746651785H281.37420863560266Q284.6770657784598 -14.260611746651785 287.265922328404 -15.421464146205356Q289.85477887834816 -16.58231654575893 291.37506399972096 -18.802025495256697Q292.8953491210937 -21.021734444754465 292.8953491210937 -24.13030587332589Q292.8953491210937 -27.28744873046875 291.37506399972096 -29.482871965680804Q289.85477887834816 -31.678295200892858 287.265922328404 -32.83914760044643Q284.6770657784598 -34.0 281.37420863560266 -34.0H275.01138706752226ZM317.258835797991 -11.404644949776786H334.7056609235491L333.83141078404014 -13.930276227678572H318.13308593749997ZM325.9142501395089 -29.16245884486607 332.6171606445312 -12.939447544642857 332.86972377232144 -12.29832484654018 337.92115827287944 0.0H340.9227741350446L325.9142501395089 -35.31140485491071L310.9057261439732 0.0H313.9073420061384L319.0364896065848 -12.473174874441964L319.289052734375 -13.075443987165178Z"/>
+      </svg>
+    </a>
+<nav class="nav-links" aria-label="Primary"><a href="/docs/getting-started/">Docs</a><a href="/docs/from-swiss-ephemeris/">From Swiss Ephemeris</a><a href="/#explorer">Explorer</a></nav>
+<div class="nav-actions"><button id="theme-toggle" class="nav-icon-btn" type="button" aria-label="Toggle color theme" title="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button><a class="nav-pill" href="https://github.com/intellecat/ephemera" target="_blank" rel="noopener">
+        <svg class="icon-gh" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+        </svg>
+        <span>GitHub</span>
+      </a></div></div></header>
+<div class="container docs"><nav class="side" aria-label="Documentation"><a href="/docs/getting-started/">Getting started</a><a href="/docs/from-swiss-ephemeris/">Coming from Swiss Ephemeris</a><a href="/docs/guide/">Guide</a><a href="/docs/data/">Data files</a><a href="/docs/accuracy/">Accuracy</a><a href="/docs/methods/" aria-current="page">Methods</a></nav>
+<main class="prose"><details class="toc"><summary>On this page</summary><a href="#theories-and-models">Theories and models</a><a href="#references">References</a><a href="#data-sources">Data sources</a></details>
+<h1>Methods</h1>
+<h2 id="theories-and-models"><a class="anchor" href="#theories-and-models">Theories and models</a></h2>
+<p>Internally it evaluates:</p>
+<ul>
+<li><strong>VSOP87D</strong> (Bretagnon &amp; Francou, 1988) for Mercury…Neptune — the
+IMCCE coefficient tables (23,189 terms in full) for heliocentric spherical
+coordinates in the <em>mean ecliptic and equinox of date</em>.</li>
+<li><strong>ELP2000-82B</strong> (Chapront-Touze &amp; Chapront) full lunar theory for the
+Moon; ~0.1&quot; near J2000, growing to a few arcseconds at the range edges
+because its constants are fitted to DE200/LE200.</li>
+<li>Compact Chebyshev series for Ceres/Pallas/Juno/Vesta/Chiron fitted to JPL
+Horizons (public data), heliocentric fit error &lt;0.03&quot; over 1600-2500
+(Horizons&#39; span for them).  Apparent positions match Horizons to ~0.02&quot;.</li>
+<li>Chebyshev intervals for Pluto fitted to JPL DE440 (0.03&quot; over 1550-2650),
+and DE440 corrections for VSOP87D and ELP2000-82B over 1550-2650.</li>
+<li><strong>IAU 2000B</strong> nutation (77 terms, with the full polynomials of the
+Delaunay arguments, so it holds far from 2000), a rotation from the series&#39; native
+IAU-1976 frame to the <strong>IAU-2006</strong> ecliptic of date (the frame Swiss
+Ephemeris and JPL Horizons use), with the long-term precession of
+<strong>Vondrák, Capitaine &amp; Wallace (2011)</strong> outside 1550–2650 (blended over
+the century beyond each end), and ΔT for UT↔TT: a yearly table over
+1620–2150 (IERS observations; Stephenson, Morrison &amp; Hohenkerk 2016
+before 1973 and as the forecast to 2150), their splines before 1620
+(Morrison et al. 2021, from 720 BC) and long-term parabola before
+that, and Espenak–Meeus&#39; extrapolation after 2150.</li>
+</ul>
+<p>Angles are radians, distances are AU, and time is Julian Date (TT or UT).</p>
+<h2 id="references"><a class="anchor" href="#references">References</a></h2>
+<ul>
+<li>P. Bretagnon, G. Francou, <em>Astron. Astrophys.</em> <strong>202</strong>, 309 (1988).</li>
+<li>J. Meeus, <em>Astronomical Algorithms</em>, 2nd ed. (Willmann-Bell, 1998).</li>
+<li>J. Vondrák, N. Capitaine, P. Wallace, <em>Astron. Astrophys.</em> <strong>534</strong>, A22
+(2011); erratum <strong>541</strong>, C1 (2012).</li>
+<li>F. R. Stephenson, L. V. Morrison, C. Y. Hohenkerk, <em>Proc. R. Soc. A</em>
+<strong>472</strong>, 20160404 (2016); L. V. Morrison, F. R. Stephenson,
+C. Y. Hohenkerk, M. Zawilski, <em>Proc. R. Soc. A</em> <strong>477</strong>, 20200776 (2021).</li>
+<li>F. Espenak, J. Meeus, <em>Five Millennium Canon of Solar Eclipses</em>, NASA/TP-2006-214141;
+<em>Five Millennium Canon of Lunar Eclipses</em>, NASA/TP-2009-214172 (the
+catalogues are the eclipse test reference, <code>tools/make_nasa_eclipse_reference.py</code>).</li>
+<li>P. K. Seidelmann (ed.), <em>Explanatory Supplement to the Astronomical
+Almanac</em> (University Science Books, 1992), ch. 8.</li>
+</ul>
+<h2 id="data-sources"><a class="anchor" href="#data-sources">Data sources</a></h2>
+<p>The data the library and its data files are built from:</p>
+<ul>
+<li>JPL DE440 / DE440s and Horizons, NASA&#39;s eclipse catalogues: US
+government works, public domain.</li>
+<li>VSOP87 and ELP2000-82B (IMCCE, Bureau des longitudes): published
+theories, free to use with citation.</li>
+<li>Hipparcos new reduction (ESA; van Leeuwen 2007), SIMBAD radial
+velocities (CDS, Strasbourg), IAU Working Group on Star Names: free to
+use with acknowledgement.</li>
+<li>The <em>Indian Astronomical Ephemeris</em> (Positional Astronomy Centre, IMD):
+used only as test reference for the Lahiri ayanamsa.</li>
+</ul>
+<p>The tests compare against JPL DE440 (via Skyfield and ERFA), NASA&#39;s
+eclipse catalogues, the Indian Astronomical Ephemeris and independent
+implementations in <code>tools/</code>; no third-party code is included.</p>
+
+<p class="page-foot"><a href="https://github.com/intellecat/ephemera/edit/main/docs/methods.md">Edit this page</a></p>
+</main></div>
+<footer class="footer"><div class="container footer-inner"><div><strong>Ephemera</strong> · MIT License</div>
+<div class="footer-links"><a href="/">Home</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md">Stability</a><a href="https://github.com/intellecat/ephemera/blob/main/CHANGELOG.md">Changelog</a></div></div></footer>
+<script src="/docs.js" defer></script>
+</body>
+</html>

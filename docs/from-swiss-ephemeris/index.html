@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migrate from Swiss Ephemeris (swisseph, sweph, pyswisseph) | Ephemera</title>
+<meta name="description" content="An MIT-licensed Swiss Ephemeris alternative: every swe_ function, flag, planet, house system and ayanamsa mapped to Ephemera, with the same chart in both.">
+<link rel="canonical" href="https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ephemera">
+<meta property="og:url" content="https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/">
+<meta property="og:title" content="Migrate from Swiss Ephemeris (swisseph, sweph, pyswisseph) | Ephemera">
+<meta property="og:description" content="An MIT-licensed Swiss Ephemeris alternative: every swe_ function, flag, planet, house system and ayanamsa mapped to Ephemera, with the same chart in both.">
+<meta property="og:image" content="https://ephemera.astrologer.com.br/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/docs.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Migrate from Swiss Ephemeris (swisseph, sweph, pyswisseph)","description":"An MIT-licensed Swiss Ephemeris alternative: every swe_ function, flag, planet, house system and ayanamsa mapped to Ephemera, with the same chart in both.","url":"https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Ephemera","url":"https://ephemera.astrologer.com.br/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ephemera","item":"https://ephemera.astrologer.com.br/"},{"@type":"ListItem","position":2,"name":"Coming from Swiss Ephemeris","item":"https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/"}]}]}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.theme||'dark'}catch{}</script>
+</head>
+<body>
+<header class="nav"><div class="container nav-inner"><a class="brand" href="/" aria-label="Ephemera">
+      <svg class="brand-mark" viewBox="22 22 172 156" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="18">
+          <path d="M164 100 A64 64 0 1 0 141.14 149.03"/>
+          <line x1="36" y1="100" x2="146" y2="100"/>
+        </g>
+        <circle cx="164" cy="100" r="20" fill="var(--accent)"/>
+      </svg>
+      <svg class="brand-wordmark" viewBox="3 -36 339 37" aria-hidden="true">
+        <path fill="currentColor" d="M5.488529924665179 0.0H22.3427978515625V-2.5256312779017858H5.488529924665179ZM5.488529924665179 -31.474368722098212H22.3427978515625V-34.0H5.488529924665179ZM5.488529924665179 -17.369195033482143H21.37136928013393V-19.894826311383927H5.488529924665179ZM4.080011858258929 -34.0V0.0H6.77078125V-34.0ZM45.560011858258925 -34.0V0.0H48.250781249999996V-34.0ZM47.0656787109375 -31.474368722098212H53.525649065290175Q57.25596086774553 -31.474368722098212 59.60197806222098 -29.54606166294643Q61.94799525669643 -27.617754603794644 61.94799525669643 -23.93600830078125Q61.94799525669643 -20.283403669084823 59.60197806222098 -18.340525774274553Q57.25596086774553 -16.397647879464287 53.525649065290175 -16.397647879464287H47.0656787109375V-13.8720166015625H53.525649065290175Q56.731357421874996 -13.8720166015625 59.23278006417411 -15.081443394252233Q61.73420270647321 -16.290870186941966 63.18648367745536 -18.559153529575894Q64.6387646484375 -20.82743687220982 64.6387646484375 -23.93600830078125Q64.6387646484375 -27.093151157924108 63.18648367745536 -29.337148786272323Q61.73420270647321 -31.581146414620534 59.23278006417411 -32.79057320731027Q56.731357421874996 -34.0 53.525649065290175 -34.0H47.0656787109375ZM87.83653111049107 -17.233186732700894H110.76222167968749V-19.758818010602678H87.83653111049107ZM108.96513811383929 -34.0V0.0H111.65590750558036V-34.0ZM86.40858328683035 -34.0V0.0H89.09935267857142V-34.0ZM136.77710135323662 0.0H153.63136928013392V-2.5256312779017858H136.77710135323662ZM136.77710135323662 -31.474368722098212H153.63136928013392V-34.0H136.77710135323662ZM136.77710135323662 -17.369195033482143H152.65994070870536V-19.894826311383927H136.77710135323662ZM135.36858328683036 -34.0V0.0H138.05935267857143V-34.0ZM180.68567278180802 -26.8990966796875 192.63429757254463 -3.9343331473214285 204.58292236328123 -26.8990966796875 207.47780203683035 0.0H210.16857142857143L206.23429757254462 -35.31140485491071L192.63429757254463 -9.189599260602678L179.03429757254463 -35.31140485491071L175.10002371651785 0.0H177.79079310825892ZM233.53138706752233 0.0H250.38565499441964V-2.5256312779017858H233.53138706752233ZM233.53138706752233 -31.474368722098212H250.38565499441964V-34.0H233.53138706752233ZM233.53138706752233 -17.369195033482143H249.41422642299108V-19.894826311383927H233.53138706752233ZM232.12286900111607 -34.0V0.0H234.81363839285714V-34.0ZM279.3634214564732 -16.213109654017856 290.6319691685267 0.0H293.9638612583705L282.3650373186384 -16.213109654017856ZM273.60286900111606 -34.0V0.0H276.29363839285713V-34.0ZM275.01138706752226 -31.60064732142857H281.37420863560266Q283.96794782366067 -31.60064732142857 285.9545382254464 -30.745785435267855Q287.9411286272321 -29.890923549107143 289.07285417829235 -28.239483119419642Q290.20457972935264 -26.58804268973214 290.20457972935264 -24.13030587332589Q290.20457972935264 -21.691998814174106 289.0825690569196 -20.021128627232144Q287.96055838448655 -18.35025844029018 285.9642531040736 -17.495396554129464Q283.96794782366067 -16.64053466796875 281.37420863560266 -16.64053466796875H275.01138706752226V-14.260611746651785H281.37420863560266Q284.6770657784598 -14.260611746651785 287.265922328404 -15.421464146205356Q289.85477887834816 -16.58231654575893 291.37506399972096 -18.802025495256697Q292.8953491210937 -21.021734444754465 292.8953491210937 -24.13030587332589Q292.8953491210937 -27.28744873046875 291.37506399972096 -29.482871965680804Q289.85477887834816 -31.678295200892858 287.265922328404 -32.83914760044643Q284.6770657784598 -34.0 281.37420863560266 -34.0H275.01138706752226ZM317.258835797991 -11.404644949776786H334.7056609235491L333.83141078404014 -13.930276227678572H318.13308593749997ZM325.9142501395089 -29.16245884486607 332.6171606445312 -12.939447544642857 332.86972377232144 -12.29832484654018 337.92115827287944 0.0H340.9227741350446L325.9142501395089 -35.31140485491071L310.9057261439732 0.0H313.9073420061384L319.0364896065848 -12.473174874441964L319.289052734375 -13.075443987165178Z"/>
+      </svg>
+    </a>
+<nav class="nav-links" aria-label="Primary"><a href="/docs/getting-started/">Docs</a><a href="/docs/from-swiss-ephemeris/">From Swiss Ephemeris</a><a href="/#explorer">Explorer</a></nav>
+<div class="nav-actions"><button id="theme-toggle" class="nav-icon-btn" type="button" aria-label="Toggle color theme" title="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button><a class="nav-pill" href="https://github.com/intellecat/ephemera" target="_blank" rel="noopener">
+        <svg class="icon-gh" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+        </svg>
+        <span>GitHub</span>
+      </a></div></div></header>
+<div class="container docs"><nav class="side" aria-label="Documentation"><a href="/docs/getting-started/">Getting started</a><a href="/docs/from-swiss-ephemeris/" aria-current="page">Coming from Swiss Ephemeris</a><a href="/docs/guide/">Guide</a><a href="/docs/data/">Data files</a><a href="/docs/accuracy/">Accuracy</a><a href="/docs/methods/">Methods</a></nav>
+<main class="prose"><details class="toc"><summary>On this page</summary><a href="#check-these-first">Check these first</a><a href="#the-same-chart-in-both">The same chart in both</a><a href="#functions">Functions</a><a href="#flags">Flags</a><a href="#planets-and-points">Planets and points</a><a href="#house-systems">House systems</a><a href="#ayanamsas">Ayanamsas</a><a href="#small-differences-to-expect">Small differences to expect</a><a href="#licence">Licence</a></details>
+<h1>Coming from Swiss Ephemeris</h1>
+<p>Ephemera is an MIT-licensed alternative to Swiss Ephemeris (<code>swisseph</code>,
+<code>sweph</code>, <code>pyswisseph</code>).  It covers the same ground, but it is a new library
+with its own API, not a drop-in replacement.  This page maps each <code>swe_</code>
+function, flag and number to its counterpart, and lists the differences that
+give a wrong chart without an error.</p>
+<p>Planet positions agree with Swiss Ephemeris to about 0.002″ when you load the
+<a href="/docs/data/#getting-the-files">DE440 tables</a>, and to about 0.5″ with the data
+built into the packages.</p>
+<h2 id="check-these-first"><a class="anchor" href="#check-these-first">Check these first</a></h2>
+<p>These mistakes run without an error and give wrong results:</p>
+<ol>
+<li><strong>The numbers are different.</strong> Planet <code>0</code> is the Sun in Swiss Ephemeris and
+Mercury here.  Ayanamsa <code>1</code> is Lahiri there and Fagan/Bradley here.  Never
+carry a stored number over: use the names, and convert saved data with the
+tables below.</li>
+<li><strong>Longitude comes before latitude</strong>, everywhere.  <code>swe_houses(jd, lat, lon, …)</code>
+becomes <code>houses(jd, lon, lat, …)</code>.</li>
+<li><strong>Sidereal positions: subtract the nutation too.</strong>
+<code>sidereal = longitude − ayanamsa − nutation in longitude</code> matches
+<code>SEFLG_SIDEREAL</code>.  Without the last term you are up to 19″ off.  Do the same
+for cusps and angles to match <code>swe_houses_ex</code> with that flag.</li>
+<li><strong>UT and TT.</strong> Positions and houses take UT, like the <code>_ut</code> functions.
+<code>ayanamsa</code>, <code>nutation</code>, <code>phenomena</code>, <code>station</code>, <code>orbit</code>, <code>node_crossing</code> and
+the eclipse functions without <code>ut</code> in their name take TT: convert with
+<code>ut_to_tt(jd)</code>.</li>
+<li><strong>Azimuth is measured from north</strong>, clockwise.  <code>swe_azalt</code> measures from the
+south: add 180°.</li>
+<li><strong>C uses radians.</strong> The JavaScript, Python, Swift and Kotlin APIs use
+degrees; the C API uses radians throughout.</li>
+<li><strong>There is no global state</strong> for sidereal mode or observer: no
+<code>set_sid_mode</code>, no <code>set_topo</code>.  Pass the ayanamsa or the place to each call.
+Loaded data files are shared by the whole process.</li>
+<li><strong>Cusps start at index 0</strong> for house 1 in every language.  In C,
+<code>swe_houses</code> leaves index 0 unused; <code>pyswisseph</code> already starts at 0.</li>
+<li><strong>A missing result is <code>null</code>, <code>None</code> or <code>nil</code></strong> (a non-zero return in C), not
+an exception and not a silent switch to a less precise model.</li>
+<li><strong>Dates before 15 October 1582 are Julian calendar dates</strong>, in both
+directions.  <code>swe_julday</code> takes the calendar as an argument, and
+<code>pyswisseph</code> assumes Gregorian unless told otherwise: the same old date is
+then 10 days apart in 1500.</li>
+</ol>
+<h2 id="the-same-chart-in-both"><a class="anchor" href="#the-same-chart-in-both">The same chart in both</a></h2>
+<p>The Sun, Moon and Mars, Placidus cusps and Lahiri sidereal longitudes for
+London, 1 January 2026, 12:00 UT.</p>
+<p><strong>Before</strong> (Python, <code>pyswisseph</code>):</p>
+<pre tabindex="0"><code class="language-python">import swisseph as swe
+
+swe.set_ephe_path(&quot;/path/to/ephe&quot;)
+jd = swe.julday(2026, 1, 1, 12.0)
+flags = swe.FLG_SWIEPH | swe.FLG_SPEED
+
+for planet in (swe.SUN, swe.MOON, swe.MARS):
+    xx, _ = swe.calc_ut(jd, planet, flags)
+    print(swe.get_planet_name(planet), xx[0], xx[3])        # longitude, speed
+
+cusps, ascmc = swe.houses(jd, 51.5074, -0.1278, b&quot;P&quot;)       # lat, lon
+print(&quot;Asc&quot;, ascmc[0], &quot;MC&quot;, ascmc[1], &quot;2nd&quot;, cusps[1])
+
+swe.set_sid_mode(swe.SIDM_LAHIRI)
+print(&quot;sidereal Moon&quot;, swe.calc_ut(jd, swe.MOON, flags | swe.FLG_SIDEREAL)[0][0])</code></pre>
+<p><strong>After</strong>, in Python:</p>
+<pre tabindex="0"><code class="language-python">import ephemera as eph
+
+jd = eph.julian_date(2026, 1, 1.5)                          # the hour is part of the day
+
+for body in (eph.Body.SUN, eph.Body.MOON, eph.Body.MARS):
+    p = eph.position(body, jd)
+    print(eph.body_name(body), p.longitude, p.longitude_speed)
+
+cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)  # lon, lat
+angles = eph.house_angles(jd, -0.1278, 51.5074)
+print(&quot;Asc&quot;, angles.ascendant, &quot;MC&quot;, angles.mc, &quot;2nd&quot;, cusps[1])
+
+tt = eph.ut_to_tt(jd)
+offset = eph.ayanamsa(eph.Ayanamsa.LAHIRI, tt) + eph.nutation(tt).longitude
+print(&quot;sidereal Moon&quot;, (eph.position(eph.Body.MOON, jd).longitude - offset) % 360)</code></pre>
+<p>in JavaScript:</p>
+<pre tabindex="0"><code class="language-js">import { createEphemera, Body, HouseSystem, Ayanamsa } from '@astrologer/ephemera';
+
+const eph = await createEphemera();
+const jd = eph.julianDate(2026, 1, 1.5);                    // the hour is part of the day
+
+for (const body of [Body.Sun, Body.Moon, Body.Mars]) {
+  const p = eph.position(body, jd);
+  console.log(eph.bodyName(body), p.longitude, p.longitudeSpeed);
+}
+
+const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus);  // lon, lat
+const angles = eph.houseAngles(jd, -0.1278, 51.5074);
+console.log('Asc', angles.ascendant, 'MC', angles.mc, '2nd', cusps[1]);
+
+const tt = eph.utToTt(jd);
+const offset = eph.ayanamsa(Ayanamsa.Lahiri, tt) + eph.nutation(tt).longitude;
+console.log('sidereal Moon', (eph.position(Body.Moon, jd).longitude - offset + 360) % 360);</code></pre>
+<p>and in C:</p>
+<pre tabindex="0"><code class="language-c">#include &lt;math.h&gt;
+#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+#define DEG (180.0 / 3.14159265358979323846)
+
+int main(void) {
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;     /* once, at start-up */
+    double jd = eph_julian_date(2026, 1, 1.5);                /* the hour is part of the day */
+
+    const int bodies[] = {EPH_SUN, EPH_MOON, EPH_MARS};
+    eph_position p;
+    for (int i = 0; i &lt; 3; ++i) {
+        eph_position_apparent_ut(bodies[i], jd, &amp;p);
+        printf(&quot;%s %f %f\n&quot;, eph_body_name(bodies[i]), p.longitude * DEG, p.longitude_speed * DEG);
+    }
+
+    eph_observer london = {-0.1278 / DEG, 51.5074 / DEG, 0};  /* lon, lat, metres */
+    double cusps[12];                                         /* cusps[0] is house 1 */
+    eph_angles a;
+    eph_houses(jd, &amp;london, EPH_HOUSES_PLACIDUS, cusps);
+    eph_house_angles(jd, &amp;london, &amp;a);
+    printf(&quot;Asc %f MC %f 2nd %f\n&quot;, a.ascendant * DEG, a.mc * DEG, cusps[1] * DEG);
+
+    double tt = eph_ut_to_tt(jd), dpsi, deps;
+    eph_nutation(tt, &amp;dpsi, &amp;deps);
+    eph_position_apparent_ut(EPH_MOON, jd, &amp;p);
+    double sidereal = (p.longitude - eph_ayanamsa(EPH_AYANAMSA_LAHIRI, tt) - dpsi) * DEG;
+    printf(&quot;sidereal Moon %f\n&quot;, fmod(sidereal + 360.0, 360.0));
+    return 0;
+}</code></pre>
+<h2 id="functions"><a class="anchor" href="#functions">Functions</a></h2>
+<p>Python names are the JavaScript names in snake_case (<code>housesInfo</code> is
+<code>houses_info</code>).  Swift and Kotlin use the JavaScript names, with labelled
+arguments in Swift.  In C the prefix is <code>eph_</code>.</p>
+<div class="table"><table><thead><tr><th>Swiss Ephemeris</th><th>JavaScript</th><th>C</th><th>Notes</th></tr></thead><tbody><tr><td><code>swe_set_ephe_path</code></td><td><code>loadData(bytes)</code></td><td><code>eph_load_file</code></td><td>Load the files you want by name; see <a href="/docs/data/">data files</a></td></tr>
+<tr><td><code>swe_close</code></td><td><code>unloadData()</code></td><td><code>eph_unload_data</code></td><td>Rarely needed</td></tr>
+<tr><td><code>swe_calc_ut</code></td><td><code>position(body, jdUt)</code></td><td><code>eph_position_apparent_ut</code></td><td>Always returns speeds</td></tr>
+<tr><td><code>swe_calc</code></td><td><code>positionTT(body, jdTt)</code></td><td><code>eph_position_apparent_tt</code></td><td></td></tr>
+<tr><td><code>swe_calc_ut</code> + <code>SEFLG_TOPOCTR</code></td><td><code>topocentric(body, jdUt, lon, lat, metres)</code></td><td><code>eph_position_topocentric_ut</code></td><td>Replaces <code>swe_set_topo</code></td></tr>
+<tr><td><code>swe_calc_ut</code> + <code>SEFLG_EQUATORIAL</code></td><td><code>eclipticToEquatorial(lon, lat, jdTt)</code></td><td><code>eph_ecliptic_to_equatorial</code></td><td>Right ascension in degrees</td></tr>
+<tr><td><code>swe_calc_ut</code> + <code>SEFLG_HELCTR</code></td><td><code>heliocentric(body, jdTt)</code></td><td><code>eph_heliocentric_tt</code></td><td>Geometric, mean equinox: <code>SEFLG_TRUEPOS | SEFLG_NONUT</code></td></tr>
+<tr><td><code>swe_houses</code>, <code>swe_houses_ex</code></td><td><code>houses</code>, <code>housesInfo</code></td><td><code>eph_houses</code></td><td><code>housesInfo</code> also tells you if a polar fallback was used</td></tr>
+<tr><td><code>ascmc[]</code></td><td><code>houseAngles</code></td><td><code>eph_house_angles</code></td><td>Named: <code>ascendant</code>, <code>mc</code>, <code>armc</code>, <code>vertex</code>, …</td></tr>
+<tr><td><code>swe_house_pos</code></td><td><code>housePosition(cusps, longitude)</code></td><td><code>eph_house_position</code></td><td>By longitude between the cusps; Swiss Ephemeris divides the house&#39;s space, so fractions differ</td></tr>
+<tr><td><code>swe_set_sid_mode</code> + <code>swe_get_ayanamsa_ut</code></td><td><code>ayanamsa(system, jdTt)</code></td><td><code>eph_ayanamsa</code></td><td>No mode to set; TT</td></tr>
+<tr><td><code>SE_SIDM_USER</code></td><td><code>ayanamsaCustom(jdT0, value, jdTt)</code></td><td><code>eph_ayanamsa_custom</code></td><td></td></tr>
+<tr><td><code>swe_julday</code></td><td><code>julianDate(year, month, day)</code></td><td><code>eph_julian_date</code></td><td><code>day</code> carries the hour: 1.5 is noon</td></tr>
+<tr><td><code>swe_revjul</code></td><td><code>calendarDate(jd)</code></td><td><code>eph_calendar_date</code></td><td></td></tr>
+<tr><td><code>swe_utc_to_jd</code></td><td><code>utcToJd(…)</code></td><td><code>eph_utc_to_jd</code></td><td>Returns TT and UT</td></tr>
+<tr><td><code>swe_deltat</code></td><td><code>utToTt(jd) − jd</code></td><td><code>eph_ut_to_tt</code></td><td>In days; <code>deltaT(year)</code> gives seconds</td></tr>
+<tr><td><code>swe_sidtime</code></td><td><code>siderealTime(jdUt)</code></td><td><code>eph_sidereal_time</code></td><td>Degrees, not hours</td></tr>
+<tr><td><code>swe_time_equ</code></td><td><code>equationOfTime(jdUt)</code></td><td><code>eph_equation_of_time</code></td><td>Minutes in JavaScript and Python, days in C</td></tr>
+<tr><td><code>swe_rise_trans</code></td><td><code>riseSet(body, event, jdUt, lon, lat, metres)</code></td><td><code>eph_rise_set_ut</code></td><td><code>starRiseSet</code> for stars</td></tr>
+<tr><td><code>swe_azalt</code></td><td><code>horizontal(body, jdUt, lon, lat, metres)</code></td><td><code>eph_horizontal_ut</code></td><td>Azimuth from north</td></tr>
+<tr><td><code>swe_refrac</code></td><td><code>refraction(altitude)</code></td><td><code>eph_refraction</code></td><td>Returns the refraction to add</td></tr>
+<tr><td><code>swe_pheno_ut</code></td><td><code>phenomena(body, jdTt)</code></td><td><code>eph_phenomena_tt</code></td><td>Named fields; TT</td></tr>
+<tr><td><code>swe_solcross_ut</code>, <code>swe_mooncross_ut</code></td><td><code>longitudeCrossing(body, lon, jdUt)</code></td><td><code>eph_longitude_crossing_ut</code></td><td>Any body, forwards or backwards</td></tr>
+<tr><td><code>swe_helio_cross</code></td><td><code>heliocentricCrossing</code></td><td><code>eph_heliocentric_crossing</code></td><td>Geometric; TT</td></tr>
+<tr><td><code>swe_mooncross_node</code></td><td><code>nodeCrossing(body, jdTt)</code></td><td><code>eph_node_crossing</code></td><td>TT</td></tr>
+<tr><td>–</td><td><code>station(body, jdTt)</code></td><td><code>eph_station</code></td><td>Next retrograde or direct station</td></tr>
+<tr><td><code>swe_sol_eclipse_when_glob</code></td><td><code>solarEclipseUT(jdUt)</code></td><td><code>eph_solar_eclipse_next_ut</code></td><td>Named fields instead of <code>tret[]</code></td></tr>
+<tr><td><code>swe_sol_eclipse_when_loc</code></td><td><code>solarEclipseLocalUT(jdUt, lon, lat)</code></td><td><code>eph_solar_eclipse_local_ut</code></td><td></td></tr>
+<tr><td><code>swe_sol_eclipse_where</code>, <code>_how</code></td><td><code>solarEclipseWhereUT</code>, <code>solarEclipseHowUT</code></td><td><code>eph_solar_eclipse_where_ut</code>, <code>_how_ut</code></td><td></td></tr>
+<tr><td><code>swe_lun_eclipse_when</code></td><td><code>lunarEclipseUT(jdUt)</code></td><td><code>eph_lunar_eclipse_next_ut</code></td><td></td></tr>
+<tr><td><code>swe_fixstar2_ut</code></td><td><code>starPosition(starFind(name), jdUt)</code></td><td><code>eph_star_position_apparent_ut</code></td><td>411 named stars; load <code>eph-stars.bin</code></td></tr>
+<tr><td><code>swe_nod_aps_ut</code>, <code>swe_get_orbital_elements</code></td><td><code>orbit(body, jdTt, method)</code></td><td><code>eph_orbit_tt</code></td><td>Elements in the ecliptic of date, longitude of perihelion</td></tr>
+<tr><td><code>swe_get_planet_name</code>, <code>swe_get_ayanamsa_name</code></td><td><code>bodyName</code>, <code>ayanamsaName</code></td><td><code>eph_body_name</code>, <code>eph_ayanamsa_name</code></td><td></td></tr>
+<tr><td><code>swe_split_deg</code></td><td><code>splitLongitude(longitude)</code></td><td><code>eph_split_longitude</code></td><td>Sign, degrees, minutes, seconds</td></tr>
+<tr><td><code>swe_deg_midp</code></td><td><code>midpoint(a, b)</code></td><td><code>eph_midpoint</code></td><td></td></tr></tbody></table></div>
+<p><strong>Not available:</strong> <code>swe_gauquelin_sector</code>, lunar occultations (<code>swe_lun_occult_*</code>),
+heliacal events (<code>swe_heliacal_*</code>, <code>swe_vis_limit_mag</code>), planetary moons,
+planetocentric positions (<code>swe_calc_pctr</code>), <code>swe_houses_armc</code>, fictitious bodies
+other than the eight Uranian points, and asteroids outside the
+<a href="/docs/data/#getting-the-files">supplied files</a>.</p>
+<h2 id="flags"><a class="anchor" href="#flags">Flags</a></h2>
+<div class="table"><table><thead><tr><th>Swiss Ephemeris</th><th>Ephemera</th></tr></thead><tbody><tr><td><code>SEFLG_SWIEPH</code>, <code>SEFLG_JPLEPH</code>, <code>SEFLG_MOSEPH</code></td><td>None: the files you load decide</td></tr>
+<tr><td><code>SEFLG_SPEED</code></td><td>None: speeds always come with the position</td></tr>
+<tr><td><code>SEFLG_SIDEREAL</code></td><td>Subtract <code>ayanamsa</code> and the nutation in longitude yourself, as above</td></tr>
+<tr><td><code>SEFLG_TOPOCTR</code></td><td><code>topocentric</code></td></tr>
+<tr><td><code>SEFLG_EQUATORIAL</code></td><td><code>eclipticToEquatorial</code></td></tr>
+<tr><td><code>SEFLG_HELCTR</code></td><td><code>heliocentric</code></td></tr>
+<tr><td><code>SEFLG_TRUEPOS | SEFLG_NONUT | SEFLG_NOABERR | SEFLG_NOGDEFL</code></td><td><code>position(body, jd, { apparent: false })</code>; <code>eph_position_ut</code> in C</td></tr>
+<tr><td><code>SEFLG_J2000</code>, <code>SEFLG_ICRS</code>, <code>SEFLG_BARYCTR</code>, <code>SEFLG_XYZ</code></td><td>Not available</td></tr></tbody></table></div>
+<h2 id="planets-and-points"><a class="anchor" href="#planets-and-points">Planets and points</a></h2>
+<div class="table"><table><thead><tr><th>Swiss Ephemeris</th><th>Number there</th><th>Ephemera</th><th>Number here</th></tr></thead><tbody><tr><td><code>SE_SUN</code></td><td>0</td><td><code>Sun</code></td><td>9</td></tr>
+<tr><td><code>SE_MOON</code></td><td>1</td><td><code>Moon</code></td><td>10</td></tr>
+<tr><td><code>SE_MERCURY</code></td><td>2</td><td><code>Mercury</code></td><td>0</td></tr>
+<tr><td><code>SE_VENUS</code></td><td>3</td><td><code>Venus</code></td><td>1</td></tr>
+<tr><td><code>SE_MARS</code></td><td>4</td><td><code>Mars</code></td><td>3</td></tr>
+<tr><td><code>SE_JUPITER</code></td><td>5</td><td><code>Jupiter</code></td><td>4</td></tr>
+<tr><td><code>SE_SATURN</code></td><td>6</td><td><code>Saturn</code></td><td>5</td></tr>
+<tr><td><code>SE_URANUS</code></td><td>7</td><td><code>Uranus</code></td><td>6</td></tr>
+<tr><td><code>SE_NEPTUNE</code></td><td>8</td><td><code>Neptune</code></td><td>7</td></tr>
+<tr><td><code>SE_PLUTO</code></td><td>9</td><td><code>Pluto</code></td><td>8</td></tr>
+<tr><td><code>SE_MEAN_NODE</code></td><td>10</td><td><code>MeanNode</code></td><td>16</td></tr>
+<tr><td><code>SE_TRUE_NODE</code></td><td>11</td><td><code>TrueNode</code></td><td>17</td></tr>
+<tr><td><code>SE_MEAN_APOG</code></td><td>12</td><td><code>MeanLilith</code></td><td>18</td></tr>
+<tr><td><code>SE_OSCU_APOG</code></td><td>13</td><td><code>OscuLilith</code></td><td>19</td></tr>
+<tr><td><code>SE_EARTH</code></td><td>14</td><td><code>Earth</code> (heliocentric only)</td><td>2</td></tr>
+<tr><td><code>SE_CHIRON</code></td><td>15</td><td><code>Chiron</code></td><td>15</td></tr>
+<tr><td><code>SE_CERES</code> … <code>SE_VESTA</code></td><td>17–20</td><td><code>Ceres</code>, <code>Pallas</code>, <code>Juno</code>, <code>Vesta</code></td><td>11–14</td></tr>
+<tr><td><code>SE_CUPIDO</code> … <code>SE_POSEIDON</code></td><td>40–47</td><td><code>Cupido</code> … <code>Poseidon</code></td><td>20–27</td></tr>
+<tr><td><code>SE_AST_OFFSET + n</code></td><td>10000 + n</td><td><code>minorBody(&#39;Eros&#39;)</code> or <code>minorBody(&#39;433&#39;)</code></td><td>from 1000</td></tr></tbody></table></div>
+<p>The names above are JavaScript&#39;s (<code>Body.MeanNode</code>).  C has <code>EPH_MEAN_NODE</code>,
+Python and Kotlin <code>Body.MEAN_NODE</code>, Swift <code>.meanNode</code>.</p>
+<p>The nodes, Lilith and Chiron agree to 0.4″.  The Uranian points
+differ by 3–12″ in longitude and up to 1′ in latitude, because Ephemera
+follows James Neely&#39;s published elements (see the
+<a href="/docs/guide/#uranian-points">guide</a>).</p>
+<h2 id="house-systems"><a class="anchor" href="#house-systems">House systems</a></h2>
+<p>At the same place and time all of these agree with Swiss Ephemeris to 0.01″.</p>
+<div class="table"><table><thead><tr><th>Letter</th><th>Ephemera</th><th>Letter</th><th>Ephemera</th></tr></thead><tbody><tr><td><code>P</code></td><td><code>Placidus</code></td><td><code>X</code></td><td><code>Meridian</code></td></tr>
+<tr><td><code>K</code></td><td><code>Koch</code></td><td><code>M</code></td><td><code>Morinus</code></td></tr>
+<tr><td><code>O</code></td><td><code>Porphyry</code></td><td><code>F</code></td><td><code>Carter</code></td></tr>
+<tr><td><code>R</code></td><td><code>Regiomontanus</code></td><td><code>H</code></td><td><code>Horizon</code></td></tr>
+<tr><td><code>C</code></td><td><code>Campanus</code></td><td><code>U</code></td><td><code>Krusinski</code></td></tr>
+<tr><td><code>B</code></td><td><code>Alcabitius</code></td><td><code>Y</code></td><td><code>APC</code></td></tr>
+<tr><td><code>T</code></td><td><code>Topocentric</code></td><td><code>S</code></td><td><code>Sripati</code></td></tr>
+<tr><td><code>W</code></td><td><code>WholeSign</code></td><td><code>L</code></td><td><code>PullenSD</code></td></tr>
+<tr><td><code>A</code>, <code>E</code></td><td><code>Equal</code></td><td><code>Q</code></td><td><code>PullenSR</code></td></tr>
+<tr><td><code>V</code></td><td><code>Vehlow</code></td><td><code>I</code>, <code>i</code></td><td><code>Sunshine</code></td></tr>
+<tr><td><code>D</code></td><td><code>EqualMC</code></td><td><code>G</code></td><td>Not available</td></tr>
+<tr><td><code>N</code></td><td><code>EqualAries</code></td><td></td><td></td></tr></tbody></table></div>
+<p>Inside the polar circles Placidus and Koch are undefined in both libraries.
+Ephemera returns Porphyry cusps and sets <code>fallback</code> in <code>housesInfo</code>; in C
+<code>eph_houses</code> returns 1.</p>
+<h2 id="ayanamsas"><a class="anchor" href="#ayanamsas">Ayanamsas</a></h2>
+<div class="table"><table><thead><tr><th><code>SE_SIDM_</code></th><th>Number there</th><th>Ephemera</th><th>Number here</th></tr></thead><tbody><tr><td><code>FAGAN_BRADLEY</code></td><td>0</td><td><code>FaganBradley</code></td><td>1</td></tr>
+<tr><td><code>LAHIRI</code></td><td>1</td><td><code>Lahiri</code></td><td>0</td></tr>
+<tr><td><code>DELUCE</code></td><td>2</td><td><code>DeLuce</code></td><td>5</td></tr>
+<tr><td><code>RAMAN</code></td><td>3</td><td><code>Raman</code></td><td>2</td></tr>
+<tr><td><code>USHASHASHI</code></td><td>4</td><td><code>UshaShashi</code></td><td>6</td></tr>
+<tr><td><code>KRISHNAMURTI</code></td><td>5</td><td><code>Krishnamurti</code></td><td>3</td></tr>
+<tr><td><code>DJWHAL_KHUL</code></td><td>6</td><td><code>DjwhalKhul</code></td><td>7</td></tr>
+<tr><td><code>YUKTESHWAR</code></td><td>7</td><td><code>Yukteshwar</code></td><td>4</td></tr>
+<tr><td><code>JN_BHASIN</code></td><td>8</td><td><code>JnBhasin</code></td><td>8</td></tr>
+<tr><td><code>BABYL_KUGLER1</code></td><td>9</td><td><code>BabylonianKugler1</code></td><td>9</td></tr>
+<tr><td><code>BABYL_KUGLER2</code></td><td>10</td><td><code>BabylonianKugler2</code></td><td>10</td></tr>
+<tr><td><code>BABYL_KUGLER3</code></td><td>11</td><td><code>BabylonianKugler3</code></td><td>11</td></tr>
+<tr><td><code>BABYL_HUBER</code></td><td>12</td><td><code>BabylonianHuber</code></td><td>12</td></tr>
+<tr><td><code>BABYL_ETPSC</code></td><td>13</td><td><code>BabylonianEtaPiscium</code></td><td>13</td></tr>
+<tr><td><code>ALDEBARAN_15TAU</code></td><td>14</td><td><code>BabylonianAldebaran</code></td><td>14</td></tr>
+<tr><td><code>HIPPARCHOS</code></td><td>15</td><td><code>Hipparchos</code></td><td>15</td></tr>
+<tr><td><code>SASSANIAN</code></td><td>16</td><td><code>Sassanian</code></td><td>16</td></tr>
+<tr><td><code>GALCENT_0SAG</code></td><td>17</td><td><code>GalacticCenter</code></td><td>39</td></tr>
+<tr><td><code>J2000</code></td><td>18</td><td><code>J2000</code></td><td>17</td></tr>
+<tr><td><code>J1900</code></td><td>19</td><td><code>J1900</code></td><td>18</td></tr>
+<tr><td><code>B1950</code></td><td>20</td><td><code>B1950</code></td><td>19</td></tr>
+<tr><td><code>SURYASIDDHANTA</code></td><td>21</td><td><code>Suryasiddhanta</code></td><td>20</td></tr>
+<tr><td><code>SURYASIDDHANTA_MSUN</code></td><td>22</td><td><code>SuryasiddhantaMeanSun</code></td><td>21</td></tr>
+<tr><td><code>ARYABHATA</code></td><td>23</td><td><code>Aryabhata</code></td><td>22</td></tr>
+<tr><td><code>ARYABHATA_MSUN</code></td><td>24</td><td><code>AryabhataMeanSun</code></td><td>23</td></tr>
+<tr><td><code>SS_REVATI</code></td><td>25</td><td><code>SsRevati</code></td><td>24</td></tr>
+<tr><td><code>SS_CITRA</code></td><td>26</td><td><code>SsCitra</code></td><td>25</td></tr>
+<tr><td><code>TRUE_CITRA</code></td><td>27</td><td><code>TrueCitra</code></td><td>35</td></tr>
+<tr><td><code>TRUE_REVATI</code></td><td>28</td><td><code>TrueRevati</code></td><td>36</td></tr>
+<tr><td><code>TRUE_PUSHYA</code></td><td>29</td><td><code>TruePushya</code></td><td>37</td></tr>
+<tr><td><code>GALCENT_RGILBRAND</code></td><td>30</td><td><code>GalacticCenterBrand</code></td><td>40</td></tr>
+<tr><td><code>GALALIGN_MARDYKS</code></td><td>34</td><td><code>Skydram</code></td><td>26</td></tr>
+<tr><td><code>TRUE_MULA</code></td><td>35</td><td><code>TrueMula</code></td><td>38</td></tr>
+<tr><td><code>ARYABHATA_522</code></td><td>37</td><td><code>Aryabhata522</code></td><td>27</td></tr>
+<tr><td><code>BABYL_BRITTON</code></td><td>38</td><td><code>BabylonianBritton</code></td><td>28</td></tr>
+<tr><td><code>GALCENT_COCHRANE</code></td><td>40</td><td><code>GalacticCenterCochrane</code></td><td>41</td></tr>
+<tr><td><code>GALEQU_FIORENZA</code></td><td>41</td><td><code>GalacticEquatorFiorenza</code></td><td>29</td></tr>
+<tr><td><code>VALENS_MOON</code></td><td>42</td><td><code>VettiusValens</code></td><td>30</td></tr>
+<tr><td><code>LAHIRI_1940</code></td><td>43</td><td><code>Lahiri1940</code></td><td>31</td></tr>
+<tr><td><code>LAHIRI_VP285</code></td><td>44</td><td><code>LahiriVp285</code></td><td>32</td></tr>
+<tr><td><code>KRISHNAMURTI_VP291</code></td><td>45</td><td><code>KrishnamurtiSenthilathiban</code></td><td>33</td></tr>
+<tr><td><code>LAHIRI_ICRC</code></td><td>46</td><td><code>LahiriIcrc</code></td><td>34</td></tr></tbody></table></div>
+<p>Not available: <code>GALEQU_IAU1958</code> (31), <code>GALEQU_TRUE</code> (32), <code>GALEQU_MULA</code> (33),
+<code>GALCENT_MULA_WILHELM</code> (36) and <code>TRUE_SHEORAN</code> (39).  Any of them can be
+approximated with <code>ayanamsaCustom</code>.  The <code>True…</code> and <code>GalacticCenter…</code> systems need
+<code>eph-stars.bin</code>.</p>
+<h2 id="small-differences-to-expect"><a class="anchor" href="#small-differences-to-expect">Small differences to expect</a></h2>
+<ul>
+<li><strong>Rise and set</strong> differ by about a second, eclipse maxima by a few seconds.</li>
+<li><strong>UT dates in the future</strong> differ slightly, because each library predicts ΔT
+its own way: up to 2.4″ for the Moon by 2100.</li>
+<li><strong><code>swe_mooncross_node_ut</code></strong> returns its time in TT although its name says UT
+(version 2.10.03), so it differs from ours by ΔT, 69 seconds in 2026.</li>
+<li><strong>Sidereal searches</strong> (<code>longitudeCrossing</code> with an ayanamsa) do not remove the
+nutation: a sidereal solar return can differ from Swiss Ephemeris by up to 8
+minutes, a lunar one by about 40 seconds.</li>
+<li><strong>Outside 1550–2650</strong> load the <a href="/docs/data/#getting-the-files">DE441 tables</a>.
+Without them positions come from a less precise series, and Pluto returns
+nothing.  Far from the present the two libraries also differ in ΔT and
+precession: see <a href="/docs/accuracy/#compared-with-swiss-ephemeris">accuracy</a>.</li>
+</ul>
+<h2 id="licence"><a class="anchor" href="#licence">Licence</a></h2>
+<p>Ephemera is MIT-licensed: closed-source and commercial use is free, with no
+AGPL terms.  It contains no Swiss Ephemeris code or data.</p>
+
+<p class="page-foot"><a href="https://github.com/intellecat/ephemera/edit/site/pages/from-swiss-ephemeris.md">Edit this page</a><a href="/docs/guide/">Next: Guide →</a></p>
+</main></div>
+<footer class="footer"><div class="container footer-inner"><div><strong>Ephemera</strong> · MIT License</div>
+<div class="footer-links"><a href="/">Home</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md">Stability</a><a href="https://github.com/intellecat/ephemera/blob/main/CHANGELOG.md">Changelog</a></div></div></footer>
+<script src="/docs.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+# Ephemera
+
+> MIT-licensed ephemeris library for astrology and astronomy (planets, houses, ayanamsas, eclipses, stars, rise/set). A C core with JavaScript/WebAssembly, Python, Swift and Kotlin bindings. It is an alternative to Swiss Ephemeris with its own API: do not write `swe_` calls or reuse Swiss Ephemeris numbers.
+
+- JavaScript/TypeScript: `npm install @astrologer/ephemera`
+- Python: `pip install pyephemera`, then `import ephemera as eph`
+- Swift: package `https://github.com/intellecat/ephemera`, from 1.2.0
+- Kotlin/Java: JitPack `com.github.intellecat:ephemera:1.2.0`
+- C: `#include "ephemeris/ephemeris.h"`, link `build/libephemeris.a -lstdc++ -lm`
+
+## Rules that are easy to get wrong
+
+1. Longitude comes BEFORE latitude in every call: `houses(jd, lon, lat, system)`. East is positive.
+2. Always use the named constants. The numbers differ from Swiss Ephemeris: `Body.Sun` is 9 and 0 is Mercury; `Ayanamsa.Lahiri` is 0 and 1 is Fagan/Bradley.
+3. `julianDate(year, month, day)` has no hour argument. The hour is part of the day: noon on the 1st is `1.5`. Dates before 1582-10-15 are Julian calendar dates. Years are astronomical (1 BC is 0).
+4. Two time scales. UT: `position`, `topocentric`, `houses`, `houseAngles`, `ascMc`, `horizontal`, `riseSet`, `starPosition`, `longitudeCrossing`, `siderealTime` and every function ending in `UT`. TT: `ayanamsa`, `nutation`, `phenomena`, `station`, `orbit`, `nodeCrossing`, `heliocentric`, `heliocentricCrossing`, `eclipticToEquatorial`, `positionTT`, and `solarEclipse`/`lunarEclipse` without `UT`. Convert with `utToTt(jd)` and `ttToUt(jd)`. A TT input gives a TT result.
+5. Local time: convert to UTC yourself (time zone rules are not included), then `utcToJd(y, mo, d, h, mi, s)` gives `{ jdUt, jdTt }`.
+6. Sidereal longitude = `position().longitude - ayanamsa(system, tt) - nutation(tt).longitude`, modulo 360. Leaving out the nutation is up to 19 arcseconds off from Swiss Ephemeris. Sidereal cusps and angles: the same subtraction.
+7. Functions return `null` (Python `None`, Swift `nil`, Kotlin `null`) when there is no data or no event. Check for it. C returns non-zero.
+8. JavaScript, Python, Swift and Kotlin use degrees, AU and degrees/day. C uses radians.
+9. `cusps[0]` is house 1. Speeds are always included; `longitudeSpeed < 0` means retrograde.
+10. Placidus and Koch do not exist inside the polar circles: `housesInfo` returns Porphyry cusps with `fallback: true`.
+11. Built-in data covers 1550-2650 to about 0.5 arcseconds. Stars, other asteroids and other dates need a data file loaded once: see "Data" below.
+12. There is no global sidereal mode or observer to set.
+
+## JavaScript
+
+```js
+import { createEphemera, Body, HouseSystem, Ayanamsa, RiseEvent } from '@astrologer/ephemera';
+
+const eph = await createEphemera({ module: '1as-chiron', data: ['stars'] });  // default module has no Chiron
+
+// 15 June 1990, 14:30 in London (UTC+1), so 13:30 UTC
+const { jdUt, jdTt } = eph.utcToJd(1990, 6, 15, 13, 30);
+const lon = -0.1278, lat = 51.5074;
+
+// Birth chart
+const { cusps, fallback } = eph.housesInfo(jdUt, lon, lat, HouseSystem.Placidus);
+const { ascendant, mc, vertex } = eph.houseAngles(jdUt, lon, lat);
+const chart = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Chiron', 'TrueNode', 'MeanLilith']
+  .map((name) => {
+    const p = eph.position(Body[name], jdUt);
+    return { name, longitude: p.longitude, retrograde: p.longitudeSpeed < 0, house: Math.floor(eph.housePosition(cusps, p.longitude)) };
+  });
+
+// Sidereal (Lahiri)
+const offset = eph.ayanamsa(Ayanamsa.Lahiri, jdTt) + eph.nutation(jdTt).longitude;
+const siderealMoon = (chart[1].longitude - offset + 360) % 360;
+
+// Events after a date; times in UT
+const now = eph.julianDate(2026, 1, 1.0);
+const solarReturn = eph.longitudeCrossing(Body.Sun, chart[0].longitude, now);
+const eclipse = eph.solarEclipseUT(now);                       // .maximum, .type, .magnitude, .saros, ...
+const seenHere = eph.solarEclipseLocalUT(now, lon, lat);
+const sunrise = eph.riseSet(Body.Sun, RiseEvent.Rise, now, lon, lat);
+const station = eph.station(Body.Mercury, eph.utToTt(now));    // TT: { jd, turns: 'retrograde' | 'direct' }
+const regulus = eph.starPosition(eph.starFind('Regulus'), jdUt);
+const { year, month, day } = eph.calendarDate(solarReturn);    // day has the fraction
+console.log(chart, ascendant, mc, vertex, fallback, siderealMoon, eclipse, seenHere, sunrise, station, regulus, year, month, day);
+```
+
+## Python
+
+```python
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import ephemera as eph
+
+eph.load_package_data("stars")                                 # Chiron is built in
+
+jd_tt, jd_ut = eph.utc_to_jd(datetime(1990, 6, 15, 14, 30, tzinfo=ZoneInfo("Europe/London")))  # TT first
+lon, lat = -0.1278, 51.5074
+
+# Birth chart
+cusps, fallback = eph.houses_info(jd_ut, lon, lat, eph.HouseSystem.PLACIDUS)
+angles = eph.house_angles(jd_ut, lon, lat)                     # .ascendant, .mc, .vertex, ...  (pyephemera 1.2.1+)
+for body in (eph.Body.SUN, eph.Body.MOON, eph.Body.MERCURY, eph.Body.CHIRON, eph.Body.TRUE_NODE):
+    p = eph.position(body, jd_ut)
+    print(eph.body_name(body), p.longitude, p.longitude_speed < 0, int(eph.house_position(cusps, p.longitude)))
+
+# Sidereal (Lahiri)
+offset = eph.ayanamsa(eph.Ayanamsa.LAHIRI, jd_tt) + eph.nutation(jd_tt).longitude
+sidereal_moon = (eph.position(eph.Body.MOON, jd_ut).longitude - offset) % 360
+
+# Events after a date; times in UT
+now = eph.julian_date(2026, 1, 1.0)
+solar_return = eph.longitude_crossing(eph.Body.SUN, eph.position(eph.Body.SUN, jd_ut).longitude, now)
+eclipse = eph.solar_eclipse_ut(now)
+sunrise = eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, now, lon, lat)
+station = eph.station(eph.Body.MERCURY, eph.ut_to_tt(now))     # TT
+regulus = eph.star_position(eph.star_find("Regulus"), jd_ut)
+year, month, day = eph.calendar_date(solar_return)
+```
+
+Python names are the JavaScript names in snake_case; constants are UPPER_CASE.
+
+## Functions (JavaScript signatures)
+
+```ts
+loadData(bytes: Uint8Array): boolean;
+unloadData(): void;
+loadEmbedded(): boolean;
+julianDate(year: number, month: number, day: number): number;
+deltaT(year: number): number;
+utToTt(jdUt: number): number;
+ttToUt(jdTt: number): number;
+calendarDate(jd: number): { year: number; month: number; day: number };
+utcToJd(year: number, month: number, day: number, hour?: number, minute?: number, second?: number): { jdTt: number; jdUt: number } | null;
+tdbMinusTt(jdTt: number): number;
+siderealTime(jdUt: number): number;
+equationOfTime(jdUt: number): number | null;
+meanObliquity(jdTt: number): number;
+trueObliquity(jdTt: number): number;
+nutation(jdTt: number): { longitude: number; obliquity: number };
+eclipticToEquatorial(lon: number, lat: number, jdTt: number): { rightAscension: number; declination: number };
+eclipticToEquatorialSpeed(lon: number, lat: number, lonSpeed: number, latSpeed: number, jdTt: number): { rightAscension: number; declination: number; rightAscensionSpeed: number; declinationSpeed: number; };
+refraction(trueAltDeg: number, options?: { pressureHpa?: number; tempC?: number }): number;
+equatorialToHorizontal(ra: number, dec: number, jdUt: number, lon: number, lat: number): { azimuth: number; altitude: number };
+horizontal(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number, options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
+starHorizontal(index: number, jdUt: number, lon: number, lat: number, elevationM?: number, options?: { pressureHpa?: number; tempC?: number }): Horizontal | null;
+riseSet(body: Body, event: RiseEvent, jdUt: number, lon: number, lat: number, elevationM?: number, options?: RiseSetOptions): number | null;
+starRiseSet(index: number, event: RiseEvent, jdUt: number, lon: number, lat: number, elevationM?: number, options?: RiseSetOptions): number | null;
+position(body: Body, jdUt: number, options?: { apparent?: boolean }): Position | null;
+positionTT(body: Body, jdTt: number, options?: { apparent?: boolean }): Position | null;
+heliocentric(body: Body, jdTt: number): { longitude: number; latitude: number; distance: number } | null;
+bodyName(body: Body): string;
+topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number): Position | null;
+ascMc(jdUt: number, lon: number, lat: number): { asc: number; mc: number };
+houses(jdUt: number, lon: number, lat: number, system?: HouseSystem): number[] | null;
+housesInfo(jdUt: number, lon: number, lat: number, system?: HouseSystem): { cusps: number[]; fallback: boolean } | null;
+houseAngles(jdUt: number, lon: number, lat: number): HouseAngles;
+housePosition(cusps: number[], lon: number): number;
+phenomena(body: Body, jdTt: number): Phenomena | null;
+longitudeCrossing(body: Body, lon: number, jdUt: number, direction?: 1 | -1, maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+orbit(body: Body, jdTt: number, method?: OrbitMethod): Orbit | null;
+heliocentricCrossing(body: Body, lon: number, jdTt: number, direction?: 1 | -1, maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+nodeCrossing(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number): { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
+station(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number): { jd: number; turns: 'retrograde' | 'direct' } | null;
+solarEclipse(jdTt: number, direction?: 1 | -1): SolarEclipse | null;
+solarEclipseUT(jdUt: number, direction?: 1 | -1): SolarEclipse | null;
+solarEclipseLocal(jdTt: number, lon: number, lat: number, elevationM?: number, direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
+solarEclipseLocalUT(jdUt: number, lon: number, lat: number, elevationM?: number, direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
+solarEclipseWhere(jdTt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
+solarEclipseWhereUT(jdUt: number): { latitude: number; longitude: number; coreDiameterKm: number } | null;
+solarEclipseHow(jdTt: number, lon: number, lat: number, elevationM?: number): { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
+solarEclipseHowUT(jdUt: number, lon: number, lat: number, elevationM?: number): { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
+lunarEclipse(jdTt: number, direction?: 1 | -1): LunarEclipse | null;
+lunarEclipseUT(jdUt: number, direction?: 1 | -1): LunarEclipse | null;
+starFind(name: string): number;
+minorBody(name: string): number | null;
+minorCount(): number;
+minorList(): { body: number; number: number; name: string }[];
+starCount(): number;
+starName(index: number): string;
+starDesignation(index: number): string;
+starMagnitude(index: number): number;
+starPosition(index: number, jdUt: number): Position | null;
+ayanamsa(system: Ayanamsa, jdTt: number): number;
+ayanamsaCustom(jdT0: number, valueAtT0: number, jdTt: number): number;
+ayanamsaLahiri(jdTt: number): number;
+ayanamsaName(system: Ayanamsa): string;
+version(): string;
+midpoint(a: number, b: number): number;
+splitLongitude(lon: number): { sign: number; degrees: number; minutes: number; seconds: number };
+```
+
+Body: Sun Moon Mercury Venus Earth Mars Jupiter Saturn Uranus Neptune Pluto Chiron Ceres Pallas Juno Vesta MeanNode TrueNode MeanLilith OscuLilith Cupido Hades Zeus Kronos Apollon Admetos Vulkanus Poseidon. Minor planets: `minorBody('Eros')` after loading `eph-minor.bin`.
+
+HouseSystem: WholeSign Equal Porphyry Placidus Koch Regiomontanus Campanus Alcabitius Topocentric Vehlow EqualMC EqualAries Meridian Morinus Carter Horizon Krusinski APC Sripati PullenSD PullenSR Sunshine
+
+Ayanamsa: Lahiri FaganBradley Raman Krishnamurti Yukteshwar DeLuce UshaShashi DjwhalKhul JnBhasin BabylonianKugler1 BabylonianKugler2 BabylonianKugler3 BabylonianHuber BabylonianEtaPiscium BabylonianAldebaran Hipparchos Sassanian J2000 J1900 B1950 Suryasiddhanta SuryasiddhantaMeanSun Aryabhata AryabhataMeanSun SsRevati SsCitra Skydram Aryabhata522 BabylonianBritton GalacticEquatorFiorenza VettiusValens Lahiri1940 LahiriVp285 KrishnamurtiSenthilathiban LahiriIcrc TrueCitra TrueRevati TruePushya TrueMula GalacticCenter GalacticCenterBrand GalacticCenterCochrane (`True...` and `GalacticCenter...` need `data: ['stars']`; `ayanamsaCustom` for others).
+
+Swift: same names with labels, e.g. `Ephemera.houses(jdUT: jd, longitude: lon, latitude: lat, system: .placidus)`; `UT`/`TT` in capitals. Kotlin: `Ephemera.houses(jd, lon, lat, HouseSystem.PLACIDUS)`; `Ut`/`Tt`. C: `eph_houses(jd, &observer, EPH_HOUSES_PLACIDUS, cusps)` with `eph_observer{lon_rad, lat_rad, metres}`; C has no built-in data, so call `eph_load_file("data/eph-1as.bin")` first.
+
+## Data
+
+- JavaScript: `createEphemera({ data: ['stars', 'asteroids'] })`. Python: `eph.load_package_data("stars", "asteroids")`.
+- 0.005 arcsecond precision for 1550-2650: `@astrologer/ephemera-de440`, `await loadDe440(eph, { from: 1900, to: 2100 })`.
+- 3000 BC to AD 3000: `@astrologer/ephemera-de441`, `await loadDe441(eph, { from: -800, to: -300 })`. Years are astronomical: 1 BC is 0.
+- Other languages and dates: `loadData` with a file from https://ephemera.astrologer.com.br/docs/data/#getting-the-files
+
+## Not available
+
+Gauquelin sectors, lunar occultations, heliacal events, planetary moons, J2000/ICRS or barycentric output, time zone conversion. Do not invent functions for these.
+
+## Docs
+
+- [Getting started](https://ephemera.astrologer.com.br/docs/getting-started/): install and a first chart in five languages
+- [Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/): every `swe_` function, flag, planet, house letter and ayanamsa mapped
+- [Guide](https://ephemera.astrologer.com.br/docs/guide/): every feature in detail
+- [Data files](https://ephemera.astrologer.com.br/docs/data/): ranges, sizes and download addresses
+- [Accuracy](https://ephemera.astrologer.com.br/docs/accuracy/)
+- [All of the above in one file](https://ephemera.astrologer.com.br/llms-full.txt)
+- [Source](https://github.com/intellecat/ephemera)

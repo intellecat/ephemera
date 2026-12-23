@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accuracy against JPL DE440, NASA and Swiss Ephemeris | Ephemera</title>
+<meta name="description" content="What each Ephemera feature is checked against, with the measured errors: planets within 0.005 arcseconds of JPL DE440, and a comparison with Swiss Ephemeris.">
+<link rel="canonical" href="https://ephemera.astrologer.com.br/docs/accuracy/">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ephemera">
+<meta property="og:url" content="https://ephemera.astrologer.com.br/docs/accuracy/">
+<meta property="og:title" content="Accuracy against JPL DE440, NASA and Swiss Ephemeris | Ephemera">
+<meta property="og:description" content="What each Ephemera feature is checked against, with the measured errors: planets within 0.005 arcseconds of JPL DE440, and a comparison with Swiss Ephemeris.">
+<meta property="og:image" content="https://ephemera.astrologer.com.br/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/docs.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Accuracy against JPL DE440, NASA and Swiss Ephemeris","description":"What each Ephemera feature is checked against, with the measured errors: planets within 0.005 arcseconds of JPL DE440, and a comparison with Swiss Ephemeris.","url":"https://ephemera.astrologer.com.br/docs/accuracy/","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Ephemera","url":"https://ephemera.astrologer.com.br/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ephemera","item":"https://ephemera.astrologer.com.br/"},{"@type":"ListItem","position":2,"name":"Accuracy","item":"https://ephemera.astrologer.com.br/docs/accuracy/"}]}]}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.theme||'dark'}catch{}</script>
+</head>
+<body>
+<header class="nav"><div class="container nav-inner"><a class="brand" href="/" aria-label="Ephemera">
+      <svg class="brand-mark" viewBox="22 22 172 156" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="18">
+          <path d="M164 100 A64 64 0 1 0 141.14 149.03"/>
+          <line x1="36" y1="100" x2="146" y2="100"/>
+        </g>
+        <circle cx="164" cy="100" r="20" fill="var(--accent)"/>
+      </svg>
+      <svg class="brand-wordmark" viewBox="3 -36 339 37" aria-hidden="true">
+        <path fill="currentColor" d="M5.488529924665179 0.0H22.3427978515625V-2.5256312779017858H5.488529924665179ZM5.488529924665179 -31.474368722098212H22.3427978515625V-34.0H5.488529924665179ZM5.488529924665179 -17.369195033482143H21.37136928013393V-19.894826311383927H5.488529924665179ZM4.080011858258929 -34.0V0.0H6.77078125V-34.0ZM45.560011858258925 -34.0V0.0H48.250781249999996V-34.0ZM47.0656787109375 -31.474368722098212H53.525649065290175Q57.25596086774553 -31.474368722098212 59.60197806222098 -29.54606166294643Q61.94799525669643 -27.617754603794644 61.94799525669643 -23.93600830078125Q61.94799525669643 -20.283403669084823 59.60197806222098 -18.340525774274553Q57.25596086774553 -16.397647879464287 53.525649065290175 -16.397647879464287H47.0656787109375V-13.8720166015625H53.525649065290175Q56.731357421874996 -13.8720166015625 59.23278006417411 -15.081443394252233Q61.73420270647321 -16.290870186941966 63.18648367745536 -18.559153529575894Q64.6387646484375 -20.82743687220982 64.6387646484375 -23.93600830078125Q64.6387646484375 -27.093151157924108 63.18648367745536 -29.337148786272323Q61.73420270647321 -31.581146414620534 59.23278006417411 -32.79057320731027Q56.731357421874996 -34.0 53.525649065290175 -34.0H47.0656787109375ZM87.83653111049107 -17.233186732700894H110.76222167968749V-19.758818010602678H87.83653111049107ZM108.96513811383929 -34.0V0.0H111.65590750558036V-34.0ZM86.40858328683035 -34.0V0.0H89.09935267857142V-34.0ZM136.77710135323662 0.0H153.63136928013392V-2.5256312779017858H136.77710135323662ZM136.77710135323662 -31.474368722098212H153.63136928013392V-34.0H136.77710135323662ZM136.77710135323662 -17.369195033482143H152.65994070870536V-19.894826311383927H136.77710135323662ZM135.36858328683036 -34.0V0.0H138.05935267857143V-34.0ZM180.68567278180802 -26.8990966796875 192.63429757254463 -3.9343331473214285 204.58292236328123 -26.8990966796875 207.47780203683035 0.0H210.16857142857143L206.23429757254462 -35.31140485491071L192.63429757254463 -9.189599260602678L179.03429757254463 -35.31140485491071L175.10002371651785 0.0H177.79079310825892ZM233.53138706752233 0.0H250.38565499441964V-2.5256312779017858H233.53138706752233ZM233.53138706752233 -31.474368722098212H250.38565499441964V-34.0H233.53138706752233ZM233.53138706752233 -17.369195033482143H249.41422642299108V-19.894826311383927H233.53138706752233ZM232.12286900111607 -34.0V0.0H234.81363839285714V-34.0ZM279.3634214564732 -16.213109654017856 290.6319691685267 0.0H293.9638612583705L282.3650373186384 -16.213109654017856ZM273.60286900111606 -34.0V0.0H276.29363839285713V-34.0ZM275.01138706752226 -31.60064732142857H281.37420863560266Q283.96794782366067 -31.60064732142857 285.9545382254464 -30.745785435267855Q287.9411286272321 -29.890923549107143 289.07285417829235 -28.239483119419642Q290.20457972935264 -26.58804268973214 290.20457972935264 -24.13030587332589Q290.20457972935264 -21.691998814174106 289.0825690569196 -20.021128627232144Q287.96055838448655 -18.35025844029018 285.9642531040736 -17.495396554129464Q283.96794782366067 -16.64053466796875 281.37420863560266 -16.64053466796875H275.01138706752226V-14.260611746651785H281.37420863560266Q284.6770657784598 -14.260611746651785 287.265922328404 -15.421464146205356Q289.85477887834816 -16.58231654575893 291.37506399972096 -18.802025495256697Q292.8953491210937 -21.021734444754465 292.8953491210937 -24.13030587332589Q292.8953491210937 -27.28744873046875 291.37506399972096 -29.482871965680804Q289.85477887834816 -31.678295200892858 287.265922328404 -32.83914760044643Q284.6770657784598 -34.0 281.37420863560266 -34.0H275.01138706752226ZM317.258835797991 -11.404644949776786H334.7056609235491L333.83141078404014 -13.930276227678572H318.13308593749997ZM325.9142501395089 -29.16245884486607 332.6171606445312 -12.939447544642857 332.86972377232144 -12.29832484654018 337.92115827287944 0.0H340.9227741350446L325.9142501395089 -35.31140485491071L310.9057261439732 0.0H313.9073420061384L319.0364896065848 -12.473174874441964L319.289052734375 -13.075443987165178Z"/>
+      </svg>
+    </a>
+<nav class="nav-links" aria-label="Primary"><a href="/docs/getting-started/">Docs</a><a href="/docs/from-swiss-ephemeris/">From Swiss Ephemeris</a><a href="/#explorer">Explorer</a></nav>
+<div class="nav-actions"><button id="theme-toggle" class="nav-icon-btn" type="button" aria-label="Toggle color theme" title="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button><a class="nav-pill" href="https://github.com/intellecat/ephemera" target="_blank" rel="noopener">
+        <svg class="icon-gh" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+        </svg>
+        <span>GitHub</span>
+      </a></div></div></header>
+<div class="container docs"><nav class="side" aria-label="Documentation"><a href="/docs/getting-started/">Getting started</a><a href="/docs/from-swiss-ephemeris/">Coming from Swiss Ephemeris</a><a href="/docs/guide/">Guide</a><a href="/docs/data/">Data files</a><a href="/docs/accuracy/" aria-current="page">Accuracy</a><a href="/docs/methods/">Methods</a></nav>
+<main class="prose"><details class="toc"><summary>On this page</summary><a href="#at-a-glance">At a glance</a><a href="#planets-sun-and-moon">Planets, Sun and Moon</a><a href="#compared-with-swiss-ephemeris">Compared with Swiss Ephemeris</a><a href="#performance">Performance</a></details>
+<h1>Accuracy</h1>
+<p>Every figure here comes from a test or tool in this repository; see also the per-feature figures in the <a href="/docs/guide/">guide</a>.</p>
+<h2 id="at-a-glance"><a class="anchor" href="#at-a-glance">At a glance</a></h2>
+<div class="table"><table><thead><tr><th>What</th><th>Checked against</th><th>Agreement</th></tr></thead><tbody><tr><td>Planets, Sun, Moon (1550–2650)</td><td>JPL DE440</td><td>0.002″ (DE440 tables, geometric), 0.005″ (apparent); 0.16″ (full series), 0.6″ (83 KB file)</td></tr>
+<tr><td>Planets, Sun, Moon (13,000 BC – AD 17,000)</td><td>JPL DE441</td><td>0.002″ (DE441 tables, geometric), speeds 0.01″/day</td></tr>
+<tr><td>Houses (22 systems) and angles</td><td>independent geometric implementation with ERFA</td><td>0.017″</td></tr>
+<tr><td>Ayanamsas</td><td>IAU 2006 precession (ERFA); <em>Indian Astronomical Ephemeris</em> (Lahiri)</td><td>exact; 0.05″</td></tr>
+<tr><td>Lunar nodes, Lilith</td><td>ELP2000-82B mean elements; DE440 osculating orbit</td><td>0.12″ / 0.54″ (mean); 0.15″ / 1.9″ (true, DE440 tables)</td></tr>
+<tr><td>Fixed stars (411)</td><td>ERFA + DE440</td><td>0.015″</td></tr>
+<tr><td>Eclipses (909, 1901–2100)</td><td>NASA <em>Five Millennium Canon</em></td><td>types and saros exact; gamma, magnitude 0.0002; maximum 0.6 s</td></tr>
+<tr><td>Eclipse contacts</td><td>brute-force DE440 reference</td><td>0.3 s (2 s for grazing eclipses)</td></tr>
+<tr><td>Returns, ingresses</td><td>JPL DE440</td><td>Sun 0.13 s, Moon 0.02 s</td></tr>
+<tr><td>Phenomena (phase, magnitude)</td><td>DE440 + Mallama &amp; Hilton 2018</td><td>0.05″, 0.002 mag</td></tr>
+<tr><td>Planetary nodes and apsides</td><td>VSOP87 secular terms; DE440 osculating elements</td><td>exact; 0.8″</td></tr>
+<tr><td>Minor planets (1,083)</td><td>JPL Horizons</td><td>0.25″</td></tr>
+<tr><td>Hand-entered constants</td><td>IERS, JPL SBDB, DE440 constants, VSOP87 (<code>tools/audit_constants.py</code>)</td><td>all match</td></tr></tbody></table></div>
+<h2 id="planets-sun-and-moon"><a class="anchor" href="#planets-sun-and-moon">Planets, Sun and Moon</a></h2>
+<p>Maximum error in apparent geocentric ecliptic longitude/latitude against
+JPL DE440 on 3000 random dates in <strong>1550–2650</strong>, for each data file
+(<code>tools/check_accuracy.py</code>).  The reference is DE440 via Skyfield in the
+IAU-2006/2000A ecliptic of date -- the frame Swiss Ephemeris and Horizons
+report:</p>
+<div class="table"><table><thead><tr><th>Body</th><th>full series</th><th>0.1″ file</th><th>1″ file</th><th>DE440 tables</th></tr></thead><tbody><tr><td>Mercury</td><td>0.03″</td><td>0.09″</td><td>0.48″</td><td>0.004″</td></tr>
+<tr><td>Venus</td><td>0.04″</td><td>0.11″</td><td>0.57″</td><td>0.004″</td></tr>
+<tr><td>Mars</td><td>0.13″</td><td>0.13″</td><td>0.56″</td><td>0.004″</td></tr>
+<tr><td>Jupiter</td><td>0.09″</td><td>0.11″</td><td>0.36″</td><td>0.004″</td></tr>
+<tr><td>Saturn</td><td>0.04″</td><td>0.05″</td><td>0.47″</td><td>0.004″</td></tr>
+<tr><td>Uranus</td><td>0.03″</td><td>0.07″</td><td>0.48″</td><td>0.004″</td></tr>
+<tr><td>Neptune</td><td>0.01″</td><td>0.04″</td><td>0.46″</td><td>0.004″</td></tr>
+<tr><td>Pluto</td><td>0.03″</td><td>0.03″</td><td>0.03″</td><td>0.004″</td></tr>
+<tr><td>Sun</td><td>0.02″</td><td>0.02″</td><td>0.11″</td><td>0.004″</td></tr>
+<tr><td>Moon</td><td>0.16″</td><td>0.21″</td><td>0.62″</td><td>0.004″</td></tr>
+<tr><td>median</td><td>0.002–0.03″</td><td>0.004–0.04″</td><td>0.007–0.11″</td><td>0.0008″</td></tr></tbody></table></div>
+<p>(Maximum of two runs with different dates, rounded up.)  Over 12,000 dates
+the DE440 tables stay within 0.005″ across the whole range, up to the edge
+of the Sun&#39;s disc; before 1.1 the nutation model took them to 0.03″ near
+1550 and 2650.  Planets behind the disc are left out: they cannot be seen,
+and there the reference bends their light as if the Sun were a point (by up
+to 20″) while Ephemera fades the bending to zero at the centre.  The 1″
+file is comparable to Swiss Ephemeris&#39; Moshier mode in size and better
+for the Moon and the outer planets (Moshier, 1850–2140: Moon 3.2&quot;,
+Neptune 2.1&quot;, Pluto 2.5&quot; max).  Outside 1550–2650 positions come from the
+series alone and degrade gradually (Pluto has no data there): against
+DE441, the planets are within 4&quot; at 1500, 16&quot; at 2700 and 21&quot; at AD 1000
+and AD 3000 (Uranus and Neptune 42&quot; at AD 0; Jupiter, Saturn and Neptune
+2–6&#39; at 3000 BC), the Moon within 15&quot; at 1500 and 2&#39; at AD 1000; load the
+DE441 tables there.  The frame
+there follows the long-term precession of Vondrák et al. (2011), checked
+against ERFA to &lt; 0.001 mas from 13,000 BC to AD 17,000.</p>
+<h3 id="where-the-remaining-error-comes-from"><a class="anchor" href="#where-the-remaining-error-comes-from">Where the remaining error comes from</a></h3>
+<ul>
+<li><strong>Planets and Moon.</strong>  VSOP87D and ELP2000-82B are fitted to DE200/
+LE200.  Against DE440 they drift slowly (Uranus/Neptune by ~10&quot; over
+1550–2650) and, because their orbital elements&#39; rates differ slightly,
+periodically with growing amplitude (the Moon by 49&quot;, Mars by 2.6&quot;).
+<code>tools/fit_correction.py</code> fits both: a Chebyshev polynomial in time plus
+slowly varying amplitudes of each body&#39;s fundamental arguments
+(harmonics of a planet&#39;s mean longitude; 20 combinations of the Moon&#39;s
+Delaunay arguments).  The corrections leave 0.01–0.07&quot; heliocentric and
+0.16&quot; for the Moon.  Outside 1550–2650 the planets&#39; corrections fade out
+over a century (extrapolated, their harmonics would beat to degrees:
+Uranus 10° ten years out, as in versions before 1.1); the Moon&#39;s keeps its
+edge amplitudes.  The Moon&#39;s apparent
+place applies light-time (~0.7&quot;) and nutation but no annual aberration,
+matching the reference to ~0.001&quot;.</li>
+<li><strong>Frame.</strong>  The series are evaluated in their native IAU-1976 frame and
+rotated to the IAU-2006 ecliptic of date (<code>frame_1976_to_2006</code>, checked
+against ERFA to &lt;0.001 mas; Vondrák et al. 2011 outside 1550–2650).  Without it longitudes drift by 0.3&quot;/century
+and the ecliptic is tilted by 0.04&quot;.  Nutation is IAU 2000B&#39;s 77 terms
+with the full polynomials of their arguments, within 2 mas of IAU 2000A
+over AD 0–3000, 4 mas at 3000 BC and 9 mas at 13,000 BC and AD 17,000
+(IAU 2000B&#39;s linear arguments drift to 1.4&quot; at 3000 BC; IAU 1980 was off
+by up to 18 mas over 1850–2140).</li>
+<li><strong>Apparent place.</strong>  Iterated light-time, relativistic light deflection
+by the Sun (finite-distance form: up to ~1.7&quot; at the solar limb for a body
+behind the Sun, ~0 for one in front of it; inside the unobservable solar disc
+deflection is smoothly faded to zero at the centre, keeping positions
+continuous while differing from Swiss Ephemeris by up to ~4&quot; inside the disc
+with a small ~10&quot;/day speed step at the limb), first-order annual aberration
+and nutation.
+The Moon uses light-time without the annual-aberration term (the two
+cancel to first order for a body moving with the Earth).
+<code>eph_tdb_minus_tt()</code> is provided for callers that want the TDB timescale
+used by the dynamical theories.</li>
+</ul>
+<h3 id="the-de440-and-de441-tables-themselves"><a class="anchor" href="#the-de440-and-de441-tables-themselves">The DE440 and DE441 tables themselves</a></h3>
+<p>How faithfully the tables reproduce the kernel, apart from the apparent-place
+model: geometric positions through the library against the kernel in the
+same frame.  The DE440 tables are within 0.0017″ of DE440 (median
+0.00024″, 6,000 dates over 1550–2650).  The DE441 tables are within
+0.0017″ of DE441 (median 0.0002″, 12,000 dates over 13,000 BC – AD 17,000),
+speeds within 0.0085″/day (120,000 dates, against DE441&#39;s own velocities),
+the Moon&#39;s distance within 9 m.  In 1450–1550 and 2650–2750 the frame
+blends Vondrák&#39;s precession into IAU 2006 and differs from either by up to
+0.009″, the amount the two models differ by there.  Details and the commands
+in <a href="/docs/data/">data files</a>.</p>
+<h2 id="compared-with-swiss-ephemeris"><a class="anchor" href="#compared-with-swiss-ephemeris">Compared with Swiss Ephemeris</a></h2>
+<p>Ephemera 1.1 against Swiss Ephemeris 2.10.04 with its full <code>.se1</code> files,
+December 2026: 1,500 random dates over 13,000 BC – AD 17,000 at random
+places, about 60 quantities (positions, houses, sidereal time, ayanamsas,
+stars, eclipses, crossings, rise and set), with Swiss Ephemeris given our
+ΔT so that UT results compare like for like.  Where the two disagreed, an
+independent reference decided: JPL DE441 (via Skyfield), ERFA&#39;s long-term
+precession with the CIO locator integrated along its pole, and NASA&#39;s Five
+Millennium Canon.  Swiss Ephemeris was a test oracle only: none of its code
+or data is in Ephemera.  Elsewhere the two agree within the differences of
+frame and ΔT model.</p>
+<div class="table"><table><thead><tr><th></th><th>Ephemera</th><th>Swiss Ephemeris</th><th>Reference</th></tr></thead><tbody><tr><td>Data for 13,000 BC – AD 17,000 at 0.002″</td><td>112 MB (107 MB DE441 + 5.5 MB DE440)</td><td>118 MB</td><td></td></tr>
+<tr><td>Long-term precession</td><td>Vondrák et al. 2011: within 0.001 mas</td><td>6″ off at 2000 BC, 36″ at 11,000 BC</td><td>ERFA</td></tr>
+<tr><td>Sidereal time</td><td>0.38″ at AD 0, 10.5″ at 3000 BC, 0.06″ at AD 3000</td><td>323″, 2,404″, 133″</td><td>ERFA, CIO locator integrated</td></tr>
+<tr><td>Eclipses</td><td>all 1,225 solar and 496 lunar of 2000 BC – AD 2800 found, saros exact</td><td>misses central eclipses at AD 12,339, 13,506 and 14,814</td><td>NASA canon</td></tr>
+<tr><td>True node, 3000 BC – AD 1000</td><td>0.11″ max, 0.02″ median</td><td>71″ max, 5.4″ median</td><td>DE441 osculating orbit</td></tr>
+<tr><td>Osculating Lilith, 3000 BC – AD 1000</td><td>1.2″ max, 0.19″ median</td><td>0.8″ max, 0.13″ median</td><td>DE441 osculating orbit</td></tr>
+<tr><td>Osculating Lilith, 1900–2100</td><td>1.8″ max, 0.015″ median</td><td>0.6″ max, 0.11″ median</td><td>DE441 osculating orbit</td></tr></tbody></table></div>
+<p>Far from 2000 both libraries are much finer than what limits accuracy
+there: ΔT, uncertain by minutes before about 500 BC and by hours at
+10,000 BC.  Ephemera follows the current standards for it (Stephenson,
+Morrison &amp; Hohenkerk, 2021 update) and for the frame (Vondrák et al. 2011).</p>
+<h2 id="performance"><a class="anchor" href="#performance">Performance</a></h2>
+<p>With the pure-Chebyshev DE440 tables, each body evaluates a compact Chebyshev
+polynomial directly (no VSOP87/ELP trigonometric series), and the Earth, Moon,
+frame rotations and nutation are cached per date and thread.  With the analytical
+series files, each body&#39;s series is evaluated in a single pass with analytical
+first and second derivatives (position, velocity and acceleration together).
+A full chart (14 bodies with speeds, Asc/MC, houses) takes, on one core of a
+modern desktop/laptop CPU, ~0.025 ms with the DE440 tables (~0.42 s for 200,000
+Moon positions in Node WebAssembly), ~0.05 ms with the 1″ file, ~0.10 ms with
+the 0.1″ file, and ~0.20 ms with the full series.</p>
+
+<p class="page-foot"><a href="https://github.com/intellecat/ephemera/edit/main/docs/accuracy.md">Edit this page</a><a href="/docs/methods/">Next: Methods →</a></p>
+</main></div>
+<footer class="footer"><div class="container footer-inner"><div><strong>Ephemera</strong> · MIT License</div>
+<div class="footer-links"><a href="/">Home</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/intellecat/ephemera/blob/main/STABILITY.md">Stability</a><a href="https://github.com/intellecat/ephemera/blob/main/CHANGELOG.md">Changelog</a></div></div></footer>
+<script src="/docs.js" defer></script>
+</body>
+</html>
