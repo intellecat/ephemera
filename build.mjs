@@ -26,6 +26,8 @@ const PAGES = [
     description: 'Install Ephemera and calculate planets, houses and eclipses in JavaScript, Python, Swift, Kotlin or C. MIT-licensed, with planetary data built in.' },
   { slug: 'from-swiss-ephemeris', nav: 'Coming from Swiss Ephemeris', title: 'Migrate from Swiss Ephemeris (swisseph, sweph, pyswisseph)',
     description: 'An MIT-licensed Swiss Ephemeris alternative: every swe_ function, flag, planet, house system and ayanamsa mapped to Ephemera, with the same chart in both.' },
+  { slug: 'recipes', nav: 'Recipes', title: 'Recipes: birth chart, transits, eclipses, sunrise',
+    description: 'Copy-ready programs in JavaScript, Python, Swift, Kotlin and C: birth and sidereal charts, transits, returns, eclipses, sunrise, twilight and retrogrades.' },
   { slug: 'guide', nav: 'Guide', title: 'Guide: positions, houses, ayanamsas, eclipses, stars',
     description: 'How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, returns, rise and set, fixed stars and minor planets.' },
   { slug: 'data', nav: 'Data files', title: 'Ephemeris data files: JPL DE440 and DE441 downloads',
