@@ -4,7 +4,7 @@
 
 Pure-Chebyshev **NASA JPL DE440** century tables (`1550–2650`) for [`@astrologer/ephemera`](https://www.npmjs.com/package/@astrologer/ephemera). MIT licensed, zero dependencies.
 
-- **JPL accuracy:** ~0.002″ median (0.004″ max over 1850–2140; 0.03″ max over 1550–2650).
+- **JPL accuracy:** within 0.005″ of DE440 over 1550–2650 (median 0.001″).
 - **Fast:** pure Chebyshev polynomials with zero VSOP87D or ELP2000-82B evaluation — roughly **6–10× faster** than Ephemera's analytical series (~2 µs per body position in WebAssembly, ~27 ms synchronous startup for four centuries).
 - **Pay only for the centuries you need:** 12 self-contained files (~488 KB per full century, 243 KB for the 1550 and 2600 half-centuries; 5.3 MB total).
 

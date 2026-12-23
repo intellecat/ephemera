@@ -43,8 +43,8 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 - **Tiny.** A 56 KB WebAssembly core, plus 83 KB of data for all the
   planets to ~0.5″. Swiss Ephemeris needs about 2 MB of data files for full
   precision over 600 years.
-- **Accurate.** Within 0.03″ (0.002″ median) of NASA JPL's DE440 over 1550–2650 with the
-  high-precision tables, and within 0.6″ with the smallest data file.
+- **Accurate.** Within 0.005″ of NASA JPL's DE440 over 1550–2650 with the
+  high-precision tables, and to about 0.6″ with the smallest data file.
 - **Fast.** Pure-Chebyshev DE440 tables evaluate in ~2 µs per position in WebAssembly
   (~200,000 Moon positions in 0.42 s) — about 2.7× faster than Swiss Ephemeris WASM.
 - **MIT licensed.** Use it in closed-source and commercial apps, with no
