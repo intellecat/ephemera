@@ -1,14 +1,15 @@
 # The JavaScript, Python, Kotlin and Swift bindings against each other: the
 # same calls in each, every returned field compared (tests/bindings), every
-# public function covered, and the homepage's code samples run.
+# public function covered, and the examples of the documentation and the
+# homepage run as written.
 name: Bindings
 
 on:
   push:
     branches: [main]
-    paths: ["src/**", "include/**", "data/**", "bindings/**", "tests/bindings/**", "Package.swift", "Makefile", ".github/workflows/bindings.yml"]
+    paths: ["src/**", "include/**", "data/**", "bindings/**", "tests/bindings/**", "docs/**", "tools/llms.mjs", "README.md", "Package.swift", "Makefile", ".github/workflows/bindings.yml"]
   pull_request:
-    paths: ["src/**", "include/**", "data/**", "bindings/**", "tests/bindings/**", "Package.swift", "Makefile", ".github/workflows/bindings.yml"]
+    paths: ["src/**", "include/**", "data/**", "bindings/**", "tests/bindings/**", "docs/**", "tools/llms.mjs", "README.md", "Package.swift", "Makefile", ".github/workflows/bindings.yml"]
   workflow_dispatch:
 
 jobs:
@@ -40,8 +41,5 @@ jobs:
       - run: make bindings-py
       - run: make bindings-kotlin KOTLINC="$RUNNER_TEMP/kotlinc/bin/kotlinc"
       - run: make bindings-swift
-      - name: Homepage samples
-        run: |
-          git fetch -q --depth 1 origin gh-pages
-          git show FETCH_HEAD:app.js > build/bindings/app.js
-          make site-samples
+      - name: Examples of the documentation and the homepage
+        run: make doc-examples KOTLINC="$RUNNER_TEMP/kotlinc/bin/kotlinc"

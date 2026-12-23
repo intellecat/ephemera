@@ -30,7 +30,7 @@ endif
 LIB_OBJ = $(patsubst %.cpp,$(BUILD)/%.o,$(patsubst $(BUILD)/%,%,$(LIB_SRC)))
 LIB     = $(BUILD)/libephemeris.a
 
-.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test npm-de441 npm-de441-test python python-test kotlin-test swift-test bindings-js bindings-py bindings-kotlin bindings-swift bindings-test site-samples sanitize tsan clean
+.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test npm-de441 npm-de441-test python python-test kotlin-test swift-test bindings-js bindings-py bindings-kotlin bindings-swift bindings-test doc-examples sanitize tsan clean
 
 # The DE440 tables covering the test reference (1850-2140).
 DE440_1800_2200 = $(foreach y,1800 1900 2000 2100,data/de440/de440-$(y).bin)
@@ -253,6 +253,7 @@ npm: wasm
 	cp bindings/js/package.json bindings/js/README.md bindings/js/index.mjs \
 	   bindings/js/index.d.ts bindings/js/ephemeris.mjs bindings/js/demo.html \
 	   LICENSE $(BUILD)/npm/
+	node tools/llms.mjs > $(BUILD)/npm/llms.txt
 	cp $(BUILD)/wasm/*.wasm $(BUILD)/npm/wasm/
 	cp $(foreach d,$(NPM_DATA),data/eph-$(d).bin) $(BUILD)/npm/data/
 
@@ -315,6 +316,7 @@ python:
 	cp tools/embed.cmake $(PY)/csrc/tools/
 	cp data/eph-1as-chiron.bin $(PY)/csrc/
 	mkdir -p $(PY)/src/ephemera/data
+	node tools/llms.mjs > $(PY)/src/ephemera/llms.txt
 	cp $(foreach d,$(NPM_DATA),data/eph-$(d).bin) $(PY)/src/ephemera/data/
 
 # Builds a wheel, installs it in a fresh virtual environment and runs the
@@ -390,14 +392,33 @@ bindings-swift:
 bindings-test: bindings-js bindings-py bindings-kotlin bindings-swift
 	$(XB_CASES) coverage
 
-# The homepage's JavaScript and Python samples (SITE_APP: app.js of the
-# gh-pages branch), after bindings-js and bindings-py.
-SITE_APP ?= $(XB)/app.js
-site-samples:
-	mkdir -p $(XB)/site/node_modules/@astrologer
-	ln -sfn $(abspath $(BUILD))/npm $(XB)/site/node_modules/@astrologer/ephemera
-	node tests/bindings/site_samples.mjs $(SITE_APP) js $(XB)/site node
-	node tests/bindings/site_samples.mjs $(SITE_APP) py $(XB)/site $(BUILD)/python-venv/bin/python
+# Every complete example in the documentation, and the homepage's JavaScript
+# and Python samples, run as written; after bindings-test (which builds the
+# packages).  Some download a data file.
+DOCEX = $(BUILD)/docs
+DOC_RUN = python3 tests/bindings/doc_examples.py
+doc-examples: npm-de440 npm-de441 $(LIB)
+	rm -rf $(DOCEX)
+	mkdir -p $(DOCEX)/js/node_modules/@astrologer $(DOCEX)/c
+	$(foreach p,ephemera ephemera-de440 ephemera-de441,ln -sfn $(abspath $(BUILD))/$(p:ephemera%=npm%) $(DOCEX)/js/node_modules/@astrologer/$(p) &&) true
+	curl -sSLf https://ephemera.astrologer.com.br/app.js -o $(DOCEX)/app.js
+	$(DOC_RUN) js $(DOCEX)/js node {file}
+	$(DOC_RUN) python $(DOCEX)/py $(abspath $(BUILD))/python-venv/bin/python {file}
+	ln -sfn $(abspath data) $(DOCEX)/c/data
+	cp data/de441/de441-m1000.bin $(DOCEX)/c/
+	$(DOC_RUN) c $(DOCEX)/c '$(CC) -w {file} -I$(abspath include) $(abspath $(LIB)) -lstdc++ -lm -o {exe} && {exe}'
+	$(DOC_RUN) kotlin $(DOCEX)/c
+	$(KOTLINC) bindings/kotlin/src/main/kotlin $(DOCEX)/c/Main.kt -include-runtime -nowarn -d $(DOCEX)/kotlin.jar
+	cd $(DOCEX)/c && $(JAVA_HOME)/bin/java -Djava.library.path=$(abspath $(KT)) -jar ../kotlin.jar
+	$(DOC_RUN) swift $(DOCEX)/c
+	mkdir -p $(XB)/swift/Sources/Docs && cp $(DOCEX)/c/main.swift $(XB)/swift/Sources/Docs/main.swift
+	printf '%s\n' '// swift-tools-version:5.9' 'import PackageDescription' \
+	  'let package = Package(name: "Cases", dependencies: [.package(name: "Ephemera", path: "$(CURDIR)")],' \
+	  '    targets: [.executableTarget(name: "Cases", dependencies: ["Ephemera"]), .executableTarget(name: "Docs", dependencies: ["Ephemera"])])' > $(XB)/swift/Package.swift
+	swift build --package-path $(XB)/swift --product Docs
+	cd $(DOCEX)/c && $(abspath $(XB))/swift/.build/debug/Docs
+	node tests/bindings/site_samples.mjs $(DOCEX)/app.js js $(DOCEX)/js node
+	node tests/bindings/site_samples.mjs $(DOCEX)/app.js py $(DOCEX)/py $(abspath $(BUILD))/python-venv/bin/python
 
 clean:
 	rm -rf $(BUILD)

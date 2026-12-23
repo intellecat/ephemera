@@ -83,6 +83,8 @@ Built as a drop-in, **MIT-licensed alternative to Swiss Ephemeris** for commerci
 | **House systems** | 22 | 24 (adds Gauquelin sectors) |
 | **Verification** | Tested against JPL, NASA, ERFA & IAE | Long track record in astrology software |
 
+The API is different: [Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/) maps every function, flag and number. For AI coding agents: [llms.txt](https://ephemera.astrologer.com.br/llms.txt).
+
 How we measured, and where Swiss Ephemeris is ahead: [accuracy](https://github.com/intellecat/ephemera/blob/main/docs/accuracy.md#compared-with-swiss-ephemeris).
 
 ## Recipes
