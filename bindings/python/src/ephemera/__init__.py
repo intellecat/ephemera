@@ -29,7 +29,7 @@ from typing import List, NamedTuple, Optional, Union
 from . import _native as _n
 from ._native import lib as _lib
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 DEG = 180.0 / math.pi
 _RAD = math.pi / 180.0
@@ -683,7 +683,7 @@ def house_angles(jd_ut: float, lon: float, lat: float) -> HouseAngles:
     out = _n.Angles()
     obs = _observer(lon, lat)
     _lib.eph_house_angles(jd_ut, byref(obs), byref(out))
-    return HouseAngles(*(getattr(out, f) * DEG for f, _ in _n.Angles._fields_))
+    return HouseAngles(*(getattr(out, f) * DEG for f in HouseAngles.__dataclass_fields__))
 
 
 def house_position(cusps: List[float], lon: float) -> float:
