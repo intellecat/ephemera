@@ -291,6 +291,8 @@ def tolerance(k, x):
         return 0.02 / 86400  # Julian days: an event is found to about 10 ms
     if re.search(r"\.(se|sel|le|seu|selu|leu|rs|lc|station|starrs)|^(sid|below)", k):
         return 1e-4  # follows the event's time
+    if "orbitosculating" in k:
+        return 1e-6  # the perihelion's direction magnifies the compiler's rounding
     return 1e-8
 
 
