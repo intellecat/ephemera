@@ -8,7 +8,7 @@
 
   <p>
     Planetary positions, 22 house systems, 42 ayanamsas, solar &amp; lunar eclipses, rise/set/twilight,<br>
-    411 fixed stars, and 1,000+ asteroids — in a dependency-free C library and a <strong>56 KB</strong> WebAssembly core.
+    411 fixed stars, and 1,000+ asteroids — in a dependency-free C library and a <strong>58 KB</strong> WebAssembly core.
   </p>
 
   <p>
@@ -16,7 +16,7 @@
     <a href="https://pypi.org/project/pyephemera/"><img src="https://img.shields.io/pypi/v/pyephemera?color=3775a9" alt="PyPI"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license: MIT"></a>
     <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="dependencies: 0">
-    <img src="https://img.shields.io/badge/wasm%20core-56%20KB%20brotli-informational" alt="wasm core: 56 KB">
+    <img src="https://img.shields.io/badge/wasm%20core-58%20KB%20brotli-informational" alt="wasm core: 58 KB">
     <a href="STABILITY.md"><img src="https://img.shields.io/badge/stability-1.x%20SemVer-success" alt="1.x SemVer"></a>
   </p>
 
@@ -41,7 +41,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 
 ## Why Ephemera
 
-- **Tiny.** A 56 KB WebAssembly core, plus 83 KB of data for all the
+- **Tiny.** A 58 KB WebAssembly core, plus 83 KB of data for all the
   planets to ~0.5″. Swiss Ephemeris needs about 2 MB of data files for full
   precision over 600 years.
 - **Accurate.** Within 0.005″ of NASA JPL's DE440 over 1550–2650 with the
@@ -65,7 +65,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 |  | Ephemera | Swiss Ephemeris |
 |---|---|---|
 | Licence | **MIT** | AGPL or paid commercial licence |
-| WebAssembly core | **139 KB (56 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
+| WebAssembly core | **145 KB (58 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
 | Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | none (Moshier mode), but up to 3.2″ off |
 | High-precision data, 1550–2650 | 0.002″: 5.3 MB (`@astrologer/ephemera-de440`) | about 2 MB per 600 years |
 | WASM speed (DE440) | **~2 µs / position** | ~5.5 µs / position |
