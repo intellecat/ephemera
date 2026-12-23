@@ -35,10 +35,10 @@ const BODY_META = [
 ];
 
 const ACCURACY_DATA = {
-  '1as':   { maxScale: 0.65, rows: [['Mercury',0.50],['Venus',0.58],['Mars',0.55],['Jupiter',0.32],['Saturn',0.49],['Uranus',0.46],['Neptune',0.47],['Pluto',0.04],['Sun',0.11],['Moon',0.47]] },
-  '01as':  { maxScale: 0.25, rows: [['Mercury',0.09],['Venus',0.11],['Mars',0.14],['Jupiter',0.10],['Saturn',0.05],['Uranus',0.07],['Neptune',0.04],['Pluto',0.04],['Sun',0.04],['Moon',0.22]] },
-  'full':  { maxScale: 0.20, rows: [['Mercury',0.04],['Venus',0.05],['Mars',0.14],['Jupiter',0.09],['Saturn',0.04],['Uranus',0.04],['Neptune',0.03],['Pluto',0.04],['Sun',0.04],['Moon',0.15]] },
-  'de440': { maxScale: 0.05, rows: [['Mercury',0.03],['Venus',0.03],['Mars',0.03],['Jupiter',0.03],['Saturn',0.03],['Uranus',0.03],['Neptune',0.03],['Pluto',0.03],['Sun',0.03],['Moon',0.03]] },
+  '1as': { maxScale: 0.65, rows: [['Mercury',0.48],['Venus',0.57],['Mars',0.56],['Jupiter',0.36],['Saturn',0.47],['Uranus',0.48],['Neptune',0.46],['Pluto',0.03],['Sun',0.11],['Moon',0.62]] },
+  '01as': { maxScale: 0.25, rows: [['Mercury',0.09],['Venus',0.11],['Mars',0.13],['Jupiter',0.11],['Saturn',0.05],['Uranus',0.07],['Neptune',0.04],['Pluto',0.03],['Sun',0.02],['Moon',0.21]] },
+  'full': { maxScale: 0.2, rows: [['Mercury',0.03],['Venus',0.04],['Mars',0.13],['Jupiter',0.09],['Saturn',0.04],['Uranus',0.03],['Neptune',0.01],['Pluto',0.03],['Sun',0.02],['Moon',0.16]] },
+  'de440': { maxScale: 0.005, rows: [['Mercury',0.004],['Venus',0.004],['Mars',0.004],['Jupiter',0.004],['Saturn',0.004],['Uranus',0.004],['Neptune',0.004],['Pluto',0.004],['Sun',0.004],['Moon',0.004]] },
 };
 
 const norm360 = (a) => ((a % 360) + 360) % 360;
@@ -211,7 +211,7 @@ function renderAccuracy(tier) {
       <div class="acc-row">
         <span>${body}</span>
         <div class="acc-track"><div class="acc-fill" style="width:${pct.toFixed(1)}%"></div></div>
-        <span class="mono" style="text-align:right;color:var(--ink-2)">${val.toFixed(2)}″</span>
+        <span class="mono" style="text-align:right;color:var(--ink-2)">${val < 0.01 ? val.toFixed(3) : val.toFixed(2)}″</span>
       </div>`;
   }).join('');
 }

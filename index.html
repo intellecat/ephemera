@@ -296,9 +296,9 @@
         <div class="bento-card col-12">
           <div>
             <div class="card-kicker">Accuracy vs NASA JPL DE440 (1550–2650)</div>
-            <h3 class="card-title">Scale from 83 KB to 0.002″ DE440 tables with one file swap.</h3>
+            <h3 class="card-title">Scale from 83 KB to 0.005″ DE440 tables with one file swap.</h3>
             <p class="card-desc">
-              Maximum apparent angular error across 3,000 random dates in the IAU 2006 / 2000A ecliptic of date.
+              Maximum apparent angular error across 6,000 random dates in the IAU 2006 / 2000A ecliptic of date, except planets hidden behind the Sun.
               Pure-Chebyshev DE440 century tables ship as <code class="mono">@astrologer/ephemera-de440</code> (~6–10× faster than analytical series).
               For ancient and far-future dates, <code class="mono">@astrologer/ephemera-de441</code> adds 3000 BC – AD 3000 at the same precision,
               and files for 13,000 BC – AD 17,000 are on GitHub. Optional packs stack cleanly: Chiron (26 KB), Asteroids (254 KB), 411 Stars (21 KB), 1,000 Minor Planets.
@@ -319,7 +319,7 @@
               <div class="tier-pill-sz">323 KB <span style="font-size:11px;font-weight:400;color:var(--ink-3)">(238 KB br)</span></div>
             </button>
             <button class="tier-pill" data-tier="de440" type="button">
-              <div class="tier-pill-top"><span>de440-*.bin</span><span>0.002″ med</span></div>
+              <div class="tier-pill-top"><span>de440-*.bin</span><span>&lt;0.005″</span></div>
               <div class="tier-pill-sz">~488 KB <span style="font-size:11px;font-weight:400;color:var(--ink-3)">/ century</span></div>
             </button>
           </div>
