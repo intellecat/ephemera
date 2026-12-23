@@ -287,6 +287,10 @@ def fields(path):
 
 
 def tolerance(k, x):
+    if re.search(r"\.selu?-?1\.|^below", k):
+        # A local eclipse's maximum is flat: its time follows the processor's
+        # rounding to ~0.03 s, and the Sun's azimuth and altitude follow it.
+        return 0.1 / 86400 if x > 1e6 else 5e-4
     if abs(x) > 1e6:
         return 0.02 / 86400  # Julian days: an event is found to about 10 ms
     if re.search(r"\.(se|sel|le|seu|selu|leu|rs|lc|station|starrs)|^(sid|below)", k):
