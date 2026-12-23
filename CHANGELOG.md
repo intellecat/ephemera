@@ -4,9 +4,27 @@ All notable changes to Ephemera are documented here.
 
 ## Unreleased
 
-- Documentation: [recipes](docs/recipes.md), complete programs for everyday
+### Added
+
+- **Lunar occultations** of planets and named stars: the next one anywhere
+  (`eph_occultation_next_ut`, `eph_star_occultation_next_ut`) or seen from a
+  place, with the contacts (`eph_occultation_local_ut`,
+  `eph_star_occultation_local_ut`).  In the bindings `occultation`,
+  `occultationLocal`, `starOccultation`, `starOccultationLocal`.  Contacts
+  agree with JPL DE440 within 0.06 s for a circular limb.
+
+### Documentation
+
+- [Recipes](docs/recipes.md): complete programs for everyday
   tasks (birth and sidereal charts, transits, eclipses, sunrise, retrogrades)
   in five languages; CI checks that they print the output shown.
+
+### Tests
+
+- The eclipse reference uses the Moon's distance in the observer's frame, and
+  its tool reads the current ΔT table.  Contacts with the DE440 tables agree
+  within 0.1 s; the 0.3 s documented before was for the full series.
+  Eclipse results are unchanged.
 
 ## 1.2.2
 

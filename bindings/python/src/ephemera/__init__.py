@@ -361,6 +361,34 @@ class LunarEclipse:
     total_end: float
 
 
+@dataclass(frozen=True)
+class Occultation:
+    """The Moon hides a planet or a star, seen from anywhere; UT."""
+    maximum: float     # the Moon's shadow axis nearest the Earth's centre
+    begin: float       # first and last contact anywhere on the Earth
+    end: float
+    latitude: float    # where it is central, or nearest to it
+    longitude: float
+    gamma: float       # axis distance from the Earth's centre, Earth radii
+
+
+@dataclass(frozen=True)
+class LocalOccultation:
+    """An occultation seen from a place; UT."""
+    type: EclipseType      # TOTAL, or PARTIAL when a planet is only grazed
+    maximum: float
+    first_contact: float   # the disappearance begins (planets) ...
+    second_contact: float  # ... and is complete; the same for a star
+    third_contact: float   # the reappearance begins ...
+    fourth_contact: float  # ... and is complete
+    magnitude: float       # fraction of the planet's diameter covered
+    altitude: float        # of the body at maximum
+    azimuth: float
+    sun_altitude: float    # at maximum: above 0 it is daylight
+    begin_visible: bool    # the body is above the horizon at first contact ...
+    end_visible: bool      # ... and at fourth contact
+
+
 class GeoPoint(NamedTuple):
     latitude: float
     longitude: float
@@ -902,6 +930,60 @@ def lunar_eclipse_ut(jd_ut: float, direction: int = 1) -> Optional[LunarEclipse]
     if _lib.eph_lunar_eclipse_next_ut(jd_ut, direction, byref(o)) != 0:
         return None
     return _lunar_eclipse(o)
+
+
+# ---- occultations -------------------------------------------------------------------
+
+
+def _occultation(rc: int, o: _n.Occultation) -> Optional[Occultation]:
+    if rc != 0:
+        return None
+    return Occultation(o.maximum, o.begin, o.end, o.latitude * DEG, o.longitude * DEG, o.gamma)
+
+
+def _local_occultation(rc: int, o: _n.LocalOccultation) -> Optional[LocalOccultation]:
+    if rc != 0:
+        return None
+    return LocalOccultation(EclipseType(o.type), o.maximum, o.first_contact, o.second_contact,
+                            o.third_contact, o.fourth_contact, o.magnitude, o.altitude * DEG,
+                            o.azimuth * DEG, o.sun_altitude * DEG, bool(o.begin_visible),
+                            bool(o.end_visible))
+
+
+def occultation(body: int, jd_ut: float, direction: int = 1,
+                max_days: float = 7300.0) -> Optional[Occultation]:
+    """The next (or previous, direction -1) time the Moon hides a planet from
+    somewhere on the Earth; UT in and out.  None if not within max_days."""
+    o = _n.Occultation()
+    return _occultation(_lib.eph_occultation_next_ut(body, jd_ut, direction, max_days, byref(o)), o)
+
+
+def star_occultation(index: int, jd_ut: float, direction: int = 1,
+                     max_days: float = 7300.0) -> Optional[Occultation]:
+    """The same for a star (index from star_find)."""
+    o = _n.Occultation()
+    return _occultation(_lib.eph_star_occultation_next_ut(index, jd_ut, direction, max_days, byref(o)), o)
+
+
+def occultation_local(body: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
+                      direction: int = 1, max_days: float = 7300.0,
+                      include_below_horizon: bool = False) -> Optional[LocalOccultation]:
+    """The next time the Moon hides a planet, seen from a place, with the
+    contacts (skips those below the horizon by default); UT in and out."""
+    o = _n.LocalOccultation()
+    obs = _observer(lon, lat, elevation)
+    return _local_occultation(_lib.eph_occultation_local_ut(
+        body, jd_ut, byref(obs), direction, max_days, 1 if include_below_horizon else 0, byref(o)), o)
+
+
+def star_occultation_local(index: int, jd_ut: float, lon: float, lat: float, elevation: float = 0.0,
+                           direction: int = 1, max_days: float = 7300.0,
+                           include_below_horizon: bool = False) -> Optional[LocalOccultation]:
+    """The same for a star (index from star_find)."""
+    o = _n.LocalOccultation()
+    obs = _observer(lon, lat, elevation)
+    return _local_occultation(_lib.eph_star_occultation_local_ut(
+        index, jd_ut, byref(obs), direction, max_days, 1 if include_below_horizon else 0, byref(o)), o)
 
 
 # ---- minor planets ------------------------------------------------------------------

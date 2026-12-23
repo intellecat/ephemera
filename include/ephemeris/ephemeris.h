@@ -532,6 +532,51 @@ int eph_solar_eclipse_local_ut(double jd_ut, const eph_observer* observer,
                                eph_local_solar_eclipse* out);
 int eph_lunar_eclipse_next_ut(double jd_ut, int direction, eph_lunar_eclipse* out);
 
+/* ---- occultations ---------------------------------------------------- *
+ * When the Moon hides a planet (Mercury to Pluto, an asteroid or a minor
+ * planet) or a named star.  Times are UT in and out.  The search goes
+ * forward (direction +1) or backward (-1) for at most max_days: a planet is
+ * hidden from somewhere several times a year or not for years, and a star in
+ * runs of months 9 or 18.6 years apart; stars more than 6.7 degrees from the
+ * ecliptic never are.  Returns 0, 1 if there is none in that time, or -1 on
+ * bad arguments or without data.  The Moon's limb is a circle: its mountains
+ * and valleys shift the contacts by a second or two, more near a graze. */
+typedef struct {
+    double maximum;             /* the Moon's shadow axis nearest the Earth's centre */
+    double begin, end;          /* first and last contact anywhere on the Earth      */
+    double latitude, longitude; /* where it is central, or nearest to it, radians    */
+    double gamma;               /* axis distance from the centre, Earth radii        */
+    double reserved[8];         /* zero; room for fields added in 1.x */
+} eph_occultation;
+
+typedef struct {
+    int type;                   /* EPH_ECLIPSE_TOTAL, or PARTIAL (a planet grazed)   */
+    double maximum;             /* deepest behind the limb                           */
+    double first_contact;       /* the disappearance begins (planets), ...           */
+    double second_contact;      /* ... is complete; the same for a star              */
+    double third_contact;       /* the reappearance begins, ...                      */
+    double fourth_contact;      /* ... is complete                                   */
+    double magnitude;           /* fraction of the body's diameter covered           */
+    double altitude, azimuth;   /* of the body at maximum, radians                   */
+    double sun_altitude;        /* at maximum: above 0 it is daylight                */
+    int begin_visible;          /* 1 if the body is above the horizon at first ...   */
+    int end_visible;            /* ... and at fourth contact                         */
+    double reserved[8];         /* zero; room for fields added in 1.x */
+} eph_local_occultation;
+
+int eph_occultation_next_ut(int body, double jd_ut, int direction, double max_days,
+                            eph_occultation* out);
+int eph_star_occultation_next_ut(int star_index, double jd_ut, int direction, double max_days,
+                                 eph_occultation* out);
+/* Seen from a place.  flags: EPH_ECLIPSE_VISIBLE_ONLY (0) skips those with
+ * the body below the horizon throughout; EPH_ECLIPSE_INCLUDE_BELOW_HORIZON
+ * returns them too.  Daylight is not a reason to skip: see sun_altitude. */
+int eph_occultation_local_ut(int body, double jd_ut, const eph_observer* observer, int direction,
+                             double max_days, int flags, eph_local_occultation* out);
+int eph_star_occultation_local_ut(int star_index, double jd_ut, const eph_observer* observer,
+                                  int direction, double max_days, int flags,
+                                  eph_local_occultation* out);
+
 /* ---- event searches -------------------------------------------------- *
  * Search forward (direction +1) or backward (-1) from a date for at most
  * max_days.  Return -1 if there is no event in that window or a position

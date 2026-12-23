@@ -58,8 +58,9 @@ def nasa():
 
 def delta_t_table():
     text = open(os.path.join(ROOT, "data", "delta_t_data.cpp")).read()
-    vals = [float(v) for v in re.findall(r"(-?\d+\.\d+)f", text)]
-    return np.float32(vals).astype(float)
+    table = text[text.index("kTable["):text.index("};")]
+    table = re.sub(r"/\*.*?\*/", "", table[table.index("{"):])
+    return np.array([int(v) for v in re.findall(r"-?\d+", table)]) / 100.0
 
 
 DT = delta_t_table()
@@ -112,6 +113,23 @@ def golden(f, a, b, tol=1e-8):
     return (a + b) / 2
 
 
+def rest_km(observer, astrometric):
+    """The distance (km) in the observer's own frame.  Skyfield's is the light's
+    path in the barycentric frame, where the observer moves during the light
+    time; aberration shrinks angles by the same factor, so parallaxes and
+    semidiameters go with this one (the Moon: up to 38 km, 0.3" of parallax)."""
+    p = astrometric.position.km
+    v = observer.velocity.km_per_s
+    return np.linalg.norm(p, axis=0) + np.sum(v * p, axis=0) / 299792.458
+
+
+def apparent_km(observer, target):
+    """Apparent vector (km) in ICRS axes, with the distance above."""
+    a = observer.observe(target)
+    p = a.apparent().position.km
+    return p / np.linalg.norm(p) * rest_km(observer, a)
+
+
 class Sky:
     def __init__(self, kernel):
         load = Loader(os.path.dirname(kernel) or ".")
@@ -124,8 +142,7 @@ class Sky:
         """Apparent geocentric Sun and Moon (km), true equator of date."""
         t = self.ts.tt_jd(jd)
         e = self.earth.at(t)
-        s = e.observe(self.sun).apparent().position.km
-        m = e.observe(self.moon).apparent().position.km
+        s, m = apparent_km(e, self.sun), apparent_km(e, self.moon)
         return t.M @ s, t.M @ m
 
     # ---- local circumstances ------------------------------------------
@@ -138,9 +155,9 @@ class Sky:
 
         def state(x):
             o = obs.at(ts.tt_jd(x))
-            s = o.observe(self.sun).apparent()
-            m = o.observe(self.moon).apparent()
-            ds, dm = s.distance().km, m.distance().km
+            sa, ma = o.observe(self.sun), o.observe(self.moon)
+            ds, dm = rest_km(o, sa), rest_km(o, ma)
+            s, m = sa.apparent(), ma.apparent()
             sep = s.separation_from(m).radians
             rs = math.asin(SUN_KM / ds)
             alt = s.altaz()[0].radians

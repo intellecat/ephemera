@@ -188,6 +188,25 @@ function wrapInstance(instance) {
     };
   };
 
+  const readOccultation = (rc) => {
+    if (rc !== 0) return null;
+    const [maximum, begin, end, latitude, longitude, gamma] = f64(scratch, 6);
+    return { maximum, begin, end, latitude: latitude * DEG, longitude: longitude * DEG, gamma };
+  };
+
+  const readLocalOccultation = (rc) => {
+    if (rc !== 0) return null;
+    const type = i32(scratch, 1)[0];
+    const [maximum, firstContact, secondContact, thirdContact, fourthContact, magnitude,
+           altitude, azimuth, sunAltitude] = f64(scratch + 8, 9);
+    const [beginVisible, endVisible] = i32(scratch + 80, 2);
+    return {
+      type, maximum, firstContact, secondContact, thirdContact, fourthContact, magnitude,
+      altitude: altitude * DEG, azimuth: azimuth * DEG, sunAltitude: sunAltitude * DEG,
+      beginVisible: beginVisible !== 0, endVisible: endVisible !== 0,
+    };
+  };
+
   return {
     // Load a data file (Uint8Array); returns true on success.
     loadData(bytes) {
@@ -482,6 +501,27 @@ function wrapInstance(instance) {
     },
     lunarEclipseUT(jdUt, direction = 1) {
       return readLunarEclipse(e.eph_lunar_eclipse_next_ut(jdUt, direction, scratch));
+    },
+    // When the Moon hides a planet, or a star (starFind's index); UT in and
+    // out; null if it does not within maxDays.
+    occultation(body, jdUt, direction = 1, maxDays = 7300) {
+      return readOccultation(e.eph_occultation_next_ut(body, jdUt, direction, maxDays, scratch));
+    },
+    starOccultation(index, jdUt, direction = 1, maxDays = 7300) {
+      return readOccultation(e.eph_star_occultation_next_ut(index, jdUt, direction, maxDays, scratch));
+    },
+    // Seen from a place, with the contacts.
+    occultationLocal(body, jdUt, lonDeg, latDeg, elevationM = 0, direction = 1, maxDays = 7300,
+                     { includeBelowHorizon = false } = {}) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      return readLocalOccultation(e.eph_occultation_local_ut(
+        body, jdUt, obs, direction, maxDays, includeBelowHorizon ? 1 : 0, scratch));
+    },
+    starOccultationLocal(index, jdUt, lonDeg, latDeg, elevationM = 0, direction = 1, maxDays = 7300,
+                         { includeBelowHorizon = false } = {}) {
+      const obs = writeObserver(lonDeg, latDeg, elevationM);
+      return readLocalOccultation(e.eph_star_occultation_local_ut(
+        index, jdUt, obs, direction, maxDays, includeBelowHorizon ? 1 : 0, scratch));
     },
     // Minor planets (load a minor-planet file such as eph-minor.bin): the
     // body id for "433", "Eros" or "433 Eros" (usable with position(),

@@ -230,6 +230,31 @@ extension Ephemera {
         public let totalBegin, totalEnd: Double
     }
 
+    /// The Moon hides a planet or a star, seen from anywhere; UT.
+    public struct Occultation: Hashable, Sendable {
+        /// The Moon's shadow axis nearest the Earth's centre; first and last contact anywhere.
+        public let maximum, begin, end: Double
+        /// Where it is central, or nearest to it, degrees.
+        public let latitude, longitude: Double
+        /// Axis distance from the Earth's centre, Earth radii.
+        public let gamma: Double
+    }
+
+    /// An occultation seen from a place; UT.
+    public struct LocalOccultation: Hashable, Sendable {
+        /// `.total`, or `.partial` when a planet is only grazed.
+        public let type: EclipseType
+        /// The disappearance is from first to second contact and the reappearance
+        /// from third to fourth; for a star each is one instant.
+        public let maximum, firstContact, secondContact, thirdContact, fourthContact: Double
+        /// Fraction of the planet's diameter covered.
+        public let magnitude: Double
+        /// The body's true altitude and azimuth, and the Sun's altitude, at maximum.
+        public let altitude, azimuth, sunAltitude: Double
+        /// Whether the body is above the horizon at first and at fourth contact.
+        public let beginVisible, endVisible: Bool
+    }
+
     public struct GeoPoint: Hashable, Sendable {
         public let latitude, longitude: Double
         public let coreDiameterKm: Double
@@ -813,6 +838,64 @@ extension Ephemera {
         var e = eph_lunar_eclipse()
         guard eph_lunar_eclipse_next_ut(jdUT, Int32(direction), &e) == 0 else { return nil }
         return makeLunarEclipse(e)
+    }
+}
+
+// MARK: - Occultations
+
+extension Ephemera {
+    private static func makeLocalOccultation(_ o: eph_local_occultation) -> LocalOccultation {
+        LocalOccultation(type: EclipseType(rawValue: o.type), maximum: o.maximum,
+                         firstContact: o.first_contact, secondContact: o.second_contact,
+                         thirdContact: o.third_contact, fourthContact: o.fourth_contact,
+                         magnitude: o.magnitude, altitude: o.altitude * deg, azimuth: o.azimuth * deg,
+                         sunAltitude: o.sun_altitude * deg,
+                         beginVisible: o.begin_visible != 0, endVisible: o.end_visible != 0)
+    }
+
+    /// The next (or previous) time the Moon hides a planet from somewhere on the
+    /// Earth; UT.  nil if not within `maxDays`.
+    public static func occultation(_ body: Body, jdUT: Double, direction: Int = 1,
+                                   maxDays: Double = 7300) -> Occultation? {
+        ready()
+        var o = eph_occultation()
+        guard eph_occultation_next_ut(body.rawValue, jdUT, Int32(direction), maxDays, &o) == 0 else { return nil }
+        return Occultation(maximum: o.maximum, begin: o.begin, end: o.end, latitude: o.latitude * deg,
+                           longitude: o.longitude * deg, gamma: o.gamma)
+    }
+
+    /// The same for a star (index from `starFind`).
+    public static func starOccultation(_ index: Int, jdUT: Double, direction: Int = 1,
+                                   maxDays: Double = 7300) -> Occultation? {
+        ready()
+        var o = eph_occultation()
+        guard eph_star_occultation_next_ut(Int32(index), jdUT, Int32(direction), maxDays, &o) == 0 else { return nil }
+        return Occultation(maximum: o.maximum, begin: o.begin, end: o.end, latitude: o.latitude * deg,
+                           longitude: o.longitude * deg, gamma: o.gamma)
+    }
+
+    /// Seen from a place, with the contacts (skips those below the horizon by default); UT.
+    public static func occultationLocal(_ body: Body, jdUT: Double, longitude: Double, latitude: Double,
+                                        elevation: Double = 0, direction: Int = 1, maxDays: Double = 7300,
+                                        includeBelowHorizon: Bool = false) -> LocalOccultation? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var o = eph_local_occultation()
+        guard eph_occultation_local_ut(body.rawValue, jdUT, &obs, Int32(direction), maxDays,
+                    includeBelowHorizon ? 1 : 0, &o) == 0 else { return nil }
+        return makeLocalOccultation(o)
+    }
+
+    /// The same for a star (index from `starFind`).
+    public static func starOccultationLocal(_ index: Int, jdUT: Double, longitude: Double, latitude: Double,
+                                        elevation: Double = 0, direction: Int = 1, maxDays: Double = 7300,
+                                        includeBelowHorizon: Bool = false) -> LocalOccultation? {
+        ready()
+        var obs = observer(longitude, latitude, elevation)
+        var o = eph_local_occultation()
+        guard eph_star_occultation_local_ut(Int32(index), jdUT, &obs, Int32(direction), maxDays,
+                    includeBelowHorizon ? 1 : 0, &o) == 0 else { return nil }
+        return makeLocalOccultation(o)
     }
 }
 

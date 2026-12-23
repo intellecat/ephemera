@@ -54,7 +54,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
   Java (Android), WebAssembly, Node and browsers, from one codebase with no
   dependencies and no runtime imports.
 - **Complete for astrology.** 22 house systems, 42 ayanamsas, nodes and
-  Lilith, Uranian points, fixed stars, eclipses, returns, stations and
+  Lilith, Uranian points, fixed stars, eclipses, occultations, returns, stations and
   1,000+ asteroids.
 - **Independently verified.** Every feature is tested against JPL, NASA's
   eclipse canon, India's official ephemeris or an independent

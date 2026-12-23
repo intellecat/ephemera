@@ -60,10 +60,10 @@ runtime: `WebAssembly.instantiate(bytes, {})` is enough):
 
 | Module                                 | Size   | brotli | Data built in               |
 |----------------------------------------|--------|--------|-----------------------------|
-| `build/wasm/ephemeris.wasm`            | 139 KB | 56 KB  | none: load a file           |
+| `build/wasm/ephemeris.wasm`            | 145 KB | 58 KB  | none: load a file           |
 | `build/wasm/ephemeris-lite.wasm`       | 114 KB | 47 KB  | none; no eclipses or stars  |
-| `build/wasm/ephemeris-1as.wasm`        | 222 KB | 125 KB | `eph-1as.bin`               |
-| `build/wasm/ephemeris-1as-chiron.wasm` | 248 KB | 150 KB | `eph-1as-chiron.bin`        |
+| `build/wasm/ephemeris-1as.wasm`        | 228 KB | 126 KB | `eph-1as.bin`               |
+| `build/wasm/ephemeris-1as-chiron.wasm` | 254 KB | 151 KB | `eph-1as-chiron.bin`        |
 
 They ship as the npm package **`@astrologer/ephemera`** (`bindings/js/`:
 the wrapper `ephemeris.mjs`, `createEphemera()`, TypeScript types and a
@@ -437,12 +437,49 @@ Against NASA's *Five Millennium Canon* for all 909 eclipses of 1901–2100,
 types and saros series agree everywhere. Gamma and magnitudes agree within
 0.0002, the greatest eclipse within 0.6 s (lunar 3 s), and lunar phase
 durations within 0.5 min.  Against a brute-force reference from DE440
-(Skyfield; `tools/make_eclipse_reference.py`), contacts agree within 0.3 s
-(local, and global for non-grazing eclipses; up to 2 s where the shadow
-only grazes the Earth), local magnitudes within 0.0003 and obscuration
+(Skyfield; `tools/make_eclipse_reference.py`), contacts agree within 0.1 s
+with the DE440 tables and 0.6 s with the full series (1 s and 2 s where the
+shadow only grazes the Earth), local magnitudes within 0.0003 and obscuration
 within 0.002. With the 1″ file the only change is 1986 Oct 3, a hybrid of
 magnitude 1.0000 that becomes annular.  A search takes ~2.5 ms with the full
 series and ~0.6 ms with the 1″ file.
+
+## Occultations
+
+When the Moon hides a planet or a named star, from 1.3.  UT in and out:
+
+```c
+eph_occultation o;                        /* from anywhere on the Earth */
+eph_occultation_next_ut(EPH_VENUS, jd_ut, +1, 7300, &o);
+/* o.maximum, o.begin, o.end, and where it is central */
+
+eph_local_occultation l;                  /* seen from a place */
+eph_star_occultation_local_ut(eph_star_find("Regulus"), jd_ut, &london,
+                              +1, 7300, EPH_ECLIPSE_VISIBLE_ONLY, &l);
+/* l.first_contact .. l.fourth_contact: disappearance and reappearance */
+```
+
+* The fourth argument is how many days to search: a star is hidden every
+  month for a year or more, then not for years.  The functions return 1 when
+  there is none in that time (null in the bindings, whose default is 7,300 days).
+  Only stars within 6.6° of the ecliptic are ever hidden: Aldebaran, Regulus,
+  Spica and Antares among the bright ones.
+* A planet takes seconds to a few minutes to disappear: from first to second contact, and
+  back from third to fourth.  For a star the two are the same instant.
+  A planet that is only grazed gives `EPH_ECLIPSE_PARTIAL`, without second
+  and third contacts.
+* Occultations with the body below the horizon throughout are skipped unless
+  you pass `EPH_ECLIPSE_INCLUDE_BELOW_HORIZON` (`includeBelowHorizon` in the
+  bindings).  Daylight ones are returned: `sun_altitude` tells.
+  `begin_visible` and `end_visible` tell whether the body is up at first and
+  at fourth contact.
+* Planets, Pluto and minor bodies, not the Sun (use the eclipse functions).
+* In the bindings: `occultation`, `occultationLocal`, `starOccultation` and
+  `starOccultationLocal`.
+
+The Moon's limb is a circle of its mean radius (k = 0.2725076) and planets are
+spheres.  Mountains and valleys on the real limb shift a contact by a second
+or two, and more near a graze.
 
 ## Fixed stars
 
