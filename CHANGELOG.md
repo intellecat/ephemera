@@ -2,6 +2,21 @@
 
 All notable changes to Ephemera are documented here.
 
+## 1.2.1 (Python package only)
+
+The C library and the other packages stay at 1.2.0.
+
+### Fixed
+
+- **`house_angles()` raised a `TypeError`** in every 1.x release so far.
+
+### Tests
+
+- The JavaScript, Python, Swift and Kotlin bindings now make the same 339
+  calls in CI and every returned field is compared (`tests/bindings`).  A
+  public function without a test there fails CI, and the homepage's
+  JavaScript and Python samples are run.
+
 ## 1.2.0
 
 ### Added

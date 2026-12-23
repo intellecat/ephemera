@@ -125,9 +125,8 @@ def test_nan_input_does_not_crash():
 
 
 def test_version():
-    # SemVer 1.1.0-rc.1 in the library is PEP 440 1.1.0rc1 in the package.
-    import re
-    assert re.sub(r"-(a|b|rc)\.(\d+)$", r"\1\2", eph.native_version()) == eph.__version__
+    # The package may be a patch release ahead of the library (1.2.1 around 1.2.0).
+    assert eph.native_version().split(".")[:2] == eph.__version__.split(".")[:2]
     assert eph.__version__.startswith("1.")
 
 
@@ -137,3 +136,63 @@ def test_utc_to_jd_datetime_before_1582():
     for d in (dt.datetime(1500, 3, 1, 12), dt.datetime(1582, 10, 15), dt.datetime(2026, 1, 1, 12)):
         jd = d.toordinal() + 1721424.5 + (d.hour * 3600 + d.minute * 60 + d.second) / 86400
         assert eph.utc_to_jd(d).jd_ut == pytest.approx(jd, abs=1e-6)
+
+
+def test_house_angles():
+    # Failed with a TypeError from 1.0.0 to 1.2.0 (the struct's reserved fields).
+    a = eph.house_angles(JD, *LONDON)
+    am = eph.asc_mc(JD, *LONDON)
+    assert a.ascendant == pytest.approx(am.asc, abs=1e-9)
+    assert a.mc == pytest.approx(am.mc, abs=1e-9)
+    assert a.armc == pytest.approx((eph.sidereal_time(JD) + LONDON[0]) % 360, abs=1e-6)
+    assert a.polar_ascendant == pytest.approx((a.co_ascendant_koch + 180) % 360, abs=1e-9)
+
+
+def test_functions_without_other_tests():
+    """Each call runs and agrees with a related one."""
+    tt = eph.ut_to_tt(JD)
+    assert eph.tt_to_ut(tt) == pytest.approx(JD, abs=1e-8)
+    assert abs(eph.tdb_minus_tt(tt)) < 0.002
+    assert -20 < eph.equation_of_time(JD) < 20
+    sun = eph.position(eph.Body.SUN, JD)
+    ra, dec = eph.ecliptic_to_equatorial(sun.longitude, sun.latitude, tt)
+    assert dec == pytest.approx(-23.0, abs=0.2)
+    az, alt = eph.equatorial_to_horizontal(ra, dec, JD, *LONDON)
+    hz = eph.horizontal(eph.Body.SUN, JD, *LONDON)
+    assert (az, alt) == (pytest.approx(hz.azimuth, abs=0.01), pytest.approx(hz.altitude, abs=0.01))
+    moon, topo = eph.position(eph.Body.MOON, JD), eph.topocentric(eph.Body.MOON, JD, *LONDON)
+    assert 0 < abs(moon.longitude - topo.longitude) + abs(moon.latitude - topo.latitude) < 2
+    assert 0 <= eph.phenomena(eph.Body.MOON, tt).phase <= 1
+    mars = eph.heliocentric_crossing(eph.Body.MARS, 0.0, tt)
+    lon = eph.heliocentric(eph.Body.MARS, mars).longitude
+    assert (lon + 180) % 360 - 180 == pytest.approx(0.0, abs=1e-5)
+    node = eph.node_crossing(eph.Body.MOON, tt)
+    assert node is not None
+    assert eph.ayanamsa_lahiri(tt) == eph.ayanamsa(eph.Ayanamsa.LAHIRI, tt)
+    assert eph.ayanamsa_custom(tt, 24.0, tt) == pytest.approx(24.0, abs=1e-9)
+
+    # The total solar eclipse of 12 August 2026, in TT and UT.
+    start = eph.julian_date(2026, 8, 1.0)
+    e_ut, e_tt = eph.solar_eclipse_ut(start), eph.solar_eclipse(eph.ut_to_tt(start))
+    assert eph.tt_to_ut(e_tt.maximum) == pytest.approx(e_ut.maximum, abs=1e-6)
+    where = eph.solar_eclipse_where_ut(e_ut.maximum)
+    assert where.latitude == pytest.approx(e_ut.latitude, abs=0.01)
+    madrid = (-3.7038, 40.4168)
+    assert eph.solar_eclipse_local(eph.ut_to_tt(start), *madrid) is not None
+    how_ut = eph.solar_eclipse_how_ut(e_ut.maximum, e_ut.longitude, e_ut.latitude)
+    how = eph.solar_eclipse_how(e_tt.maximum, e_ut.longitude, e_ut.latitude)
+    assert how_ut.magnitude > 1
+    assert how.magnitude == pytest.approx(how_ut.magnitude, abs=1e-3)
+    m = eph.julian_date(2026, 3, 1.0)
+    assert eph.tt_to_ut(eph.lunar_eclipse(eph.ut_to_tt(m)).maximum) == pytest.approx(
+        eph.lunar_eclipse_ut(m).maximum, abs=1e-6)
+
+    eph.load_package_data("stars")
+    i = eph.star_find("Regulus")
+    assert eph.star_horizontal(i, JD, *LONDON) is not None
+    rise = eph.star_rise_set(i, eph.RiseEvent.RISE, JD, *LONDON)
+    assert JD < rise < JD + 1.1
+    assert eph.minor_count() == 0 and eph.minor_list() == []
+    assert not eph.minor_name(1000)
+    assert eph.minor_body("Eros") is None
+    assert eph.load_data(b"not a data file") is False
