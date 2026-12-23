@@ -45,7 +45,11 @@ This package has no files inside 1550–2650. Load `@astrologer/ephemera-de440`
 for that range (0.002″), or rely on the core's built-in series (0.5″):
 
 ```js
+import { createEphemera } from '@astrologer/ephemera';
 import { loadDe440 } from '@astrologer/ephemera-de440';
+import { loadDe441 } from '@astrologer/ephemera-de441';
+
+const eph = await createEphemera();
 await loadDe441(eph);   // 3000 BC – 1550 and 2650 – AD 3000
 await loadDe440(eph);   // 1550 – 2650
 ```

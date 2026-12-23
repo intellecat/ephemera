@@ -865,7 +865,7 @@ extension Ephemera {
 // MARK: - Ayanamsas
 
 extension Ephemera {
-    /// Ayanamsa in degrees: sidereal = tropical - ayanamsa.
+    /// Ayanamsa in degrees: sidereal = apparent longitude - ayanamsa - nutation.
     public static func ayanamsa(_ system: Ayanamsa, jdTT: Double) -> Double {
         ready()
         return eph_ayanamsa(system.rawValue, jdTT) * deg

@@ -381,7 +381,7 @@ object Ephemera {
 
     // ---- ayanamsas ----
 
-    /** Ayanamsa in degrees: sidereal = tropical - ayanamsa. */
+    /** Ayanamsa in degrees: sidereal = apparent longitude - ayanamsa - nutation. */
     @JvmStatic fun ayanamsa(system: Ayanamsa, jdTt: Double): Double = Native.ayanamsa(system.ordinal, jdTt) * DEG
 
     /** A user-defined ayanamsa (degrees at jdT0) carried by the precession. */

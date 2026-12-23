@@ -1,0 +1,39 @@
+# The website https://ephemera.astrologer.com.br: site/home and docs/*.md,
+# built and link-checked, and published to the gh-pages branch from main.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "site/**", "bindings/js/index.d.ts", "bindings/js/ephemeris.mjs", ".github/workflows/site.yml"]
+  pull_request:
+    paths: ["docs/**", "site/**", "bindings/js/index.d.ts", "bindings/js/ephemeris.mjs", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: site-${{ github.ref }}
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: make site
+      - name: Publish to gh-pages
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          git worktree add -q ../pages FETCH_HEAD
+          cd ../pages
+          git rm -rq .
+          cp -r "$GITHUB_WORKSPACE/build/site/." .
+          git add -A
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Site from ${GITHUB_SHA::7}"
+          git push -q origin HEAD:gh-pages

@@ -966,7 +966,7 @@ def star_position(index: int, jd_ut: float) -> Optional[Position]:
 
 
 def ayanamsa(system: int, jd_tt: float) -> float:
-    """Ayanamsa in degrees: sidereal = tropical - ayanamsa."""
+    """Ayanamsa in degrees: sidereal = apparent longitude - ayanamsa - nutation."""
     return _lib.eph_ayanamsa(system, jd_tt) * DEG
 
 

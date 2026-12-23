@@ -2,6 +2,16 @@
 
 All notable changes to Ephemera are documented here.
 
+## Unreleased
+
+- Documentation: a site at https://ephemera.astrologer.com.br/docs/, with
+  [Coming from Swiss Ephemeris](docs/from-swiss-ephemeris.md) and
+  [Getting started](docs/getting-started.md).  `llms.txt`, the API on one page
+  for AI coding agents, also ships in the npm and Python packages.
+- Documentation: the sidereal longitude is the apparent longitude minus the
+  ayanamsa **and the nutation in longitude** (up to 19″), as in Swiss
+  Ephemeris.  The nutation was missing from the examples.
+
 ## 1.2.1 (Python package only)
 
 The C library and the other packages stay at 1.2.0.

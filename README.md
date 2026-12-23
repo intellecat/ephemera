@@ -22,7 +22,8 @@
 
   <p>
     <a href="https://ephemera.astrologer.com.br"><strong>Live Interactive Demo</strong></a> ·
-    <a href="docs/guide.md">Guide</a> ·
+    <a href="https://ephemera.astrologer.com.br/docs/getting-started/">Docs</a> ·
+    <a href="https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/">From Swiss Ephemeris</a> ·
     <a href="docs/accuracy.md">Accuracy</a> ·
     <a href="docs/data.md">Data Files</a> ·
     <a href="STABILITY.md">Stability</a> ·
@@ -80,6 +81,10 @@ measured, and more rows, in [accuracy](docs/accuracy.md#compared-with-swiss-ephe
 
 ## Quick start
 
+Moving from `swisseph` or `pyswisseph`? The API is different:
+[Coming from Swiss Ephemeris](docs/from-swiss-ephemeris.md) maps every
+function, flag and number. For AI coding agents: [llms.txt](https://ephemera.astrologer.com.br/llms.txt).
+
 **JavaScript or TypeScript** (Node 20.16+, Bun, Deno, browsers, Vite, Webpack, esbuild):
 
 ```sh
@@ -95,7 +100,7 @@ const eph = await createEphemera();                                   // or crea
 const jd = eph.julianDate(2026, 1, 1.5);                              // UT
 const sun = eph.position(Body.Sun, jd);                               // degrees, AU, per day
 const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus); // London
-const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));         // sidereal = tropical − ayanamsa
+const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));         // subtract, with the nutation, for sidereal
 const eclipse = eph.solarEclipseUT(jd);                               // the next solar eclipse (UT)
 ```
 

@@ -280,7 +280,7 @@ evaluated at the limb altitude so upper-limb sunrise occurs near the standard
 ## Sidereal zodiac and houses
 
 ```c
-double ayan = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, jd_tt); /* sidereal = tropical - ayan */
+double ayan = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, jd_tt); /* sidereal = apparent longitude - ayan - nutation in longitude */
 double asc, mc;
 eph_asc_mc(jd_ut, &obs, &asc, &mc);
 double cusps[12];

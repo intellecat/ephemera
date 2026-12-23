@@ -29,7 +29,7 @@ import ephemera as eph
 jd = eph.julian_date(2026, 1, 1.5)                    # 1 Jan 2026, 12:00 UT
 moon = eph.position(eph.Body.MOON, jd)                # degrees, AU, per day
 cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)  # London
-lahiri = eph.ayanamsa(eph.Ayanamsa.LAHIRI, eph.ut_to_tt(jd))        # sidereal = tropical − ayanamsa
+lahiri = eph.ayanamsa(eph.Ayanamsa.LAHIRI, eph.ut_to_tt(jd))        # subtract, with the nutation, for sidereal
 eclipse = eph.solar_eclipse(eph.ut_to_tt(jd))         # the next solar eclipse
 ```
 
@@ -42,6 +42,7 @@ Positions take a **UT** Julian day; searches, eclipses and orbits take
 ```python
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import ephemera as eph
 
 jd_tt, jd_ut = eph.utc_to_jd(datetime(1990, 6, 15, 14, 30, tzinfo=ZoneInfo("Europe/London")))
 ```
@@ -63,6 +64,10 @@ see [getting the files](https://github.com/intellecat/ephemera/blob/main/docs/da
 Loaded data is shared by the whole process.
 
 ## Documentation
+
+Coming from `pyswisseph`? The API and the planet numbers are different: see
+[Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/). For AI coding
+agents, the API on one page: [llms.txt](https://ephemera.astrologer.com.br/llms.txt).
 
 The [guide](https://github.com/intellecat/ephemera/blob/main/docs/guide.md)
 covers every feature. The Python names follow the JavaScript API in
