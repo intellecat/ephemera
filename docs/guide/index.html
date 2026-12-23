@@ -52,7 +52,7 @@
         <span>GitHub</span>
       </a></div></div></header>
 <div class="container docs"><nav class="side" aria-label="Documentation"><a href="/docs/getting-started/">Getting started</a><a href="/docs/from-swiss-ephemeris/">Coming from Swiss Ephemeris</a><a href="/docs/recipes/">Recipes</a><a href="/docs/guide/" aria-current="page">Guide</a><a href="/docs/data/">Data files</a><a href="/docs/accuracy/">Accuracy</a><a href="/docs/methods/">Methods</a></nav>
-<main class="prose"><details class="toc"><summary>On this page</summary><a href="#building">Building</a><a href="#webassembly">WebAssembly</a><a href="#python">Python</a><a href="#swift-and-kotlin">Swift and Kotlin</a><a href="#using-the-api">Using the API</a><a href="#conventions">Conventions</a><a href="#sidereal-zodiac-and-houses">Sidereal zodiac and houses</a><a href="#lunar-nodes-and-lilith">Lunar nodes and Lilith</a><a href="#event-searches-and-time">Event searches and time</a><a href="#eclipses">Eclipses</a><a href="#fixed-stars">Fixed stars</a><a href="#minor-planets">Minor planets</a><a href="#uranian-points">Uranian points</a><a href="#planetary-nodes-and-apsides">Planetary nodes and apsides</a></details>
+<main class="prose"><details class="toc"><summary>On this page</summary><a href="#building">Building</a><a href="#webassembly">WebAssembly</a><a href="#python">Python</a><a href="#swift-and-kotlin">Swift and Kotlin</a><a href="#using-the-api">Using the API</a><a href="#conventions">Conventions</a><a href="#sidereal-zodiac-and-houses">Sidereal zodiac and houses</a><a href="#lunar-nodes-and-lilith">Lunar nodes and Lilith</a><a href="#event-searches-and-time">Event searches and time</a><a href="#eclipses">Eclipses</a><a href="#occultations">Occultations</a><a href="#fixed-stars">Fixed stars</a><a href="#minor-planets">Minor planets</a><a href="#uranian-points">Uranian points</a><a href="#planetary-nodes-and-apsides">Planetary nodes and apsides</a></details>
 <h1>Guide</h1>
 <p>How to build Ephemera and use each feature. Angles are radians, distances are AU, and time is Julian Date (TT or UT) in the C API; the JS wrapper uses degrees.</p>
 <h2 id="building"><a class="anchor" href="#building">Building</a></h2>
@@ -85,10 +85,10 @@ table), and <code>eph_load_embedded()</code> reloads the built-in data after
 make wasm-test     # compares the modules with the native library (needs node)</code></pre>
 <p>builds modules that need <strong>no imports</strong> (no WASI, no Emscripten
 runtime: <code>WebAssembly.instantiate(bytes, {})</code> is enough):</p>
-<div class="table"><table><thead><tr><th>Module</th><th>Size</th><th>brotli</th><th>Data built in</th></tr></thead><tbody><tr><td><code>build/wasm/ephemeris.wasm</code></td><td>139 KB</td><td>56 KB</td><td>none: load a file</td></tr>
+<div class="table"><table><thead><tr><th>Module</th><th>Size</th><th>brotli</th><th>Data built in</th></tr></thead><tbody><tr><td><code>build/wasm/ephemeris.wasm</code></td><td>145 KB</td><td>58 KB</td><td>none: load a file</td></tr>
 <tr><td><code>build/wasm/ephemeris-lite.wasm</code></td><td>114 KB</td><td>47 KB</td><td>none; no eclipses or stars</td></tr>
-<tr><td><code>build/wasm/ephemeris-1as.wasm</code></td><td>222 KB</td><td>125 KB</td><td><code>eph-1as.bin</code></td></tr>
-<tr><td><code>build/wasm/ephemeris-1as-chiron.wasm</code></td><td>248 KB</td><td>150 KB</td><td><code>eph-1as-chiron.bin</code></td></tr></tbody></table></div>
+<tr><td><code>build/wasm/ephemeris-1as.wasm</code></td><td>228 KB</td><td>126 KB</td><td><code>eph-1as.bin</code></td></tr>
+<tr><td><code>build/wasm/ephemeris-1as-chiron.wasm</code></td><td>254 KB</td><td>151 KB</td><td><code>eph-1as-chiron.bin</code></td></tr></tbody></table></div>
 <p>They ship as the npm package <strong><code>@astrologer/ephemera</code></strong> (<code>bindings/js/</code>:
 the wrapper <code>ephemeris.mjs</code>, <code>createEphemera()</code>, TypeScript types and a
 demo page; angles in degrees):</p>
@@ -389,12 +389,44 @@ is enlarged for the atmosphere by Danjon&#39;s rule.</li>
 types and saros series agree everywhere. Gamma and magnitudes agree within
 0.0002, the greatest eclipse within 0.6 s (lunar 3 s), and lunar phase
 durations within 0.5 min.  Against a brute-force reference from DE440
-(Skyfield; <code>tools/make_eclipse_reference.py</code>), contacts agree within 0.3 s
-(local, and global for non-grazing eclipses; up to 2 s where the shadow
-only grazes the Earth), local magnitudes within 0.0003 and obscuration
+(Skyfield; <code>tools/make_eclipse_reference.py</code>), contacts agree within 0.1 s
+with the DE440 tables and 0.6 s with the full series (1 s and 2 s where the
+shadow only grazes the Earth), local magnitudes within 0.0003 and obscuration
 within 0.002. With the 1″ file the only change is 1986 Oct 3, a hybrid of
 magnitude 1.0000 that becomes annular.  A search takes ~2.5 ms with the full
 series and ~0.6 ms with the 1″ file.</p>
+<h2 id="occultations"><a class="anchor" href="#occultations">Occultations</a></h2>
+<p>When the Moon hides a planet or a named star, from 1.3.  UT in and out:</p>
+<pre tabindex="0"><code class="language-c">eph_occultation o;                        /* from anywhere on the Earth */
+eph_occultation_next_ut(EPH_VENUS, jd_ut, +1, 7300, &amp;o);
+/* o.maximum, o.begin, o.end, and where it is central */
+
+eph_local_occultation l;                  /* seen from a place */
+eph_star_occultation_local_ut(eph_star_find(&quot;Regulus&quot;), jd_ut, &amp;london,
+                              +1, 7300, EPH_ECLIPSE_VISIBLE_ONLY, &amp;l);
+/* l.first_contact .. l.fourth_contact: disappearance and reappearance */</code></pre>
+<ul>
+<li>The fourth argument is how many days to search: a star is hidden every
+month for a year or more, then not for years.  The functions return 1 when
+there is none in that time (null in the bindings, whose default is 7,300 days).
+Only stars within 6.6° of the ecliptic are ever hidden: Aldebaran, Regulus,
+Spica and Antares among the bright ones.</li>
+<li>A planet takes seconds to a few minutes to disappear: from first to second contact, and
+back from third to fourth.  For a star the two are the same instant.
+A planet that is only grazed gives <code>EPH_ECLIPSE_PARTIAL</code>, without second
+and third contacts.</li>
+<li>Occultations with the body below the horizon throughout are skipped unless
+you pass <code>EPH_ECLIPSE_INCLUDE_BELOW_HORIZON</code> (<code>includeBelowHorizon</code> in the
+bindings).  Daylight ones are returned: <code>sun_altitude</code> tells.
+<code>begin_visible</code> and <code>end_visible</code> tell whether the body is up at first and
+at fourth contact.</li>
+<li>Planets, Pluto and minor bodies, not the Sun (use the eclipse functions).</li>
+<li>In the bindings: <code>occultation</code>, <code>occultationLocal</code>, <code>starOccultation</code> and
+<code>starOccultationLocal</code>.</li>
+</ul>
+<p>The Moon&#39;s limb is a circle of its mean radius (k = 0.2725076) and planets are
+spheres.  Mountains and valleys on the real limb shift a contact by a second
+or two, and more near a graze.</p>
 <h2 id="fixed-stars"><a class="anchor" href="#fixed-stars">Fixed stars</a></h2>
 <p><code>data/eph-stars.bin</code> (21 KB) holds the 410 stars with IAU-approved names
 that have a Hipparcos number, plus the Galactic Center (Sgr A*):
