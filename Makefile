@@ -30,7 +30,7 @@ endif
 LIB_OBJ = $(patsubst %.cpp,$(BUILD)/%.o,$(patsubst $(BUILD)/%,%,$(LIB_SRC)))
 LIB     = $(BUILD)/libephemeris.a
 
-.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test npm-de441 npm-de441-test python python-test kotlin-test swift-test sanitize tsan clean
+.PHONY: all test tools data wasm wasm-test npm npm-test npm-de440 npm-de440-test npm-de441 npm-de441-test python python-test kotlin-test swift-test bindings-js bindings-py bindings-kotlin bindings-swift bindings-test site-samples sanitize tsan clean
 
 # The DE440 tables covering the test reference (1850-2140).
 DE440_1800_2200 = $(foreach y,1800 1900 2000 2100,data/de440/de440-$(y).bin)
@@ -351,6 +351,53 @@ kotlin-test:
 swift-test:
 	cmp data/eph-1as-chiron.bin bindings/swift/Sources/Ephemera/Resources/eph-1as-chiron.bin
 	swift test
+
+# The same calls through every binding, every returned field compared with
+# tests/bindings/expected.txt (see tests/bindings/cases.py).
+XB = $(BUILD)/bindings
+XB_CASES = python3 tests/bindings/cases.py
+XB_DATA = $(abspath data)/eph-stars.bin $(abspath data)/eph-minor.bin
+
+bindings-js: npm
+	mkdir -p $(XB)
+	$(XB_CASES) emit js > $(XB)/cases.mjs
+	node $(XB)/cases.mjs $(abspath $(BUILD))/npm $(XB_DATA) > $(XB)/js.txt
+	$(XB_CASES) check js $(XB)/js.txt
+
+bindings-py: python-test
+	mkdir -p $(XB)
+	$(XB_CASES) emit py > $(XB)/cases.py
+	$(BUILD)/python-venv/bin/python $(XB)/cases.py $(XB_DATA) > $(XB)/py.txt
+	$(XB_CASES) check py $(XB)/py.txt
+
+bindings-kotlin: kotlin-test
+	mkdir -p $(XB)
+	$(XB_CASES) emit kotlin > $(XB)/Cases.kt
+	$(KOTLINC) bindings/kotlin/src/main/kotlin $(XB)/Cases.kt -include-runtime -nowarn -d $(XB)/cases.jar
+	$(JAVA_HOME)/bin/java -Djava.library.path=$(KT) -jar $(XB)/cases.jar $(XB_DATA) > $(XB)/kotlin.txt
+	$(XB_CASES) check kotlin $(XB)/kotlin.txt
+
+bindings-swift:
+	mkdir -p $(XB)/swift/Sources/Cases
+	$(XB_CASES) emit swift > $(XB)/swift/Sources/Cases/main.swift
+	printf '%s\n' '// swift-tools-version:5.9' 'import PackageDescription' \
+	  'let package = Package(name: "Cases", dependencies: [.package(name: "Ephemera", path: "$(CURDIR)")],' \
+	  '    targets: [.executableTarget(name: "Cases", dependencies: ["Ephemera"])])' > $(XB)/swift/Package.swift
+	swift build --package-path $(XB)/swift
+	$(XB)/swift/.build/debug/Cases $(XB_DATA) > $(XB)/swift.txt
+	$(XB_CASES) check swift $(XB)/swift.txt
+
+bindings-test: bindings-js bindings-py bindings-kotlin bindings-swift
+	$(XB_CASES) coverage
+
+# The homepage's JavaScript and Python samples (SITE_APP: app.js of the
+# gh-pages branch), after bindings-js and bindings-py.
+SITE_APP ?= $(XB)/app.js
+site-samples:
+	mkdir -p $(XB)/site/node_modules/@astrologer
+	ln -sfn $(abspath $(BUILD))/npm $(XB)/site/node_modules/@astrologer/ephemera
+	node tests/bindings/site_samples.mjs $(SITE_APP) js $(XB)/site node
+	node tests/bindings/site_samples.mjs $(SITE_APP) py $(XB)/site $(BUILD)/python-venv/bin/python
 
 clean:
 	rm -rf $(BUILD)
