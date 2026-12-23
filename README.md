@@ -83,7 +83,8 @@ measured, and more rows, in [accuracy](docs/accuracy.md#compared-with-swiss-ephe
 
 Moving from `swisseph` or `pyswisseph`? The API is different:
 [Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/) maps every
-function, flag and number. For AI coding agents: [llms.txt](https://ephemera.astrologer.com.br/llms.txt).
+function, flag and number. Common tasks,
+copy-ready: [recipes](docs/recipes.md). For AI coding agents: [llms.txt](https://ephemera.astrologer.com.br/llms.txt).
 
 **JavaScript or TypeScript** (Node 20.16+, Bun, Deno, browsers, Vite, Webpack, esbuild):
 

@@ -2,6 +2,12 @@
 
 All notable changes to Ephemera are documented here.
 
+## Unreleased
+
+- Documentation: [recipes](docs/recipes.md), complete programs for everyday
+  tasks (birth and sidereal charts, transits, eclipses, sunrise, retrogrades)
+  in five languages; CI checks that they print the output shown.
+
 ## 1.2.2
 
 All packages.  1.2.1 was a Python-only release; the DE440 and DE441 tables

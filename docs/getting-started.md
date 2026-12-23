@@ -144,6 +144,7 @@ Compile with `cc chart.c -Iinclude build/libephemeris.a -lstdc++ -lm`.
 
 ## Next
 
+- [Recipes](recipes.md): birth and sidereal charts, transits, eclipses, sunrise
 - [Guide](guide.md): every feature, with conventions and units
 - [Getting the files](data.md#getting-the-files): more precision, other
   dates, stars and asteroids
