@@ -2,13 +2,16 @@
 """Run the examples of the documentation as written.
 
     doc_examples.py LANG WORKDIR COMMAND...
+    doc_examples.py check LANG OUTPUT       for swift and kotlin, see below
 
 LANG is js, python, swift, kotlin or c.  A fenced block is an example if it is
 a complete program: it starts with an import (or #include).  Blocks that use
 Swiss Ephemeris or a bundler are skipped.  js, python and c programs run one by one; for
 swift and kotlin all of them go into one program, WORKDIR/main.swift or
 WORKDIR/Main.kt, since compiling is slow.  COMMAND runs with {file} and
-{exe} replaced; without a COMMAND only the files are written.  The environment variable DOCS
+{exe} replaced; without a COMMAND only the files are written.  In docs/recipes.md the text
+block of each section is the output its examples must print; for swift and
+kotlin, `check` compares the combined program's output.  The environment variable DOCS
 gives other files to read (the site branch uses it for its own pages)."""
 import glob
 import os
@@ -35,6 +38,31 @@ def examples(lang):
                 yield "%s:%d" % (os.path.relpath(path, ROOT), text[:m.start()].count("\n") + 2), code
 
 
+def expected(where):
+    """The output shown in the example's section of docs/recipes.md, or None."""
+    path, line = where.rsplit(":", 1)
+    if os.path.basename(path) != "recipes.md":
+        return None
+    before = "\n".join(open(os.path.join(ROOT, path), encoding="utf-8").read().split("\n")[:int(line)])
+    m = re.search(r"^```text\n(.*?)\n```", before[before.rindex("\n## "):], re.S | re.M)
+    return m.group(1) if m else None
+
+
+def differs(where, output):
+    want = expected(where)
+    if want is None or want.strip() == output.strip():
+        return ""
+    return "FAIL %s prints\n%s\nbut the page shows\n%s" % (where, output.strip(), want)
+
+
+def check(lang, path):
+    parts = re.split(r"^((?:docs|bindings|README)\S*:\d+)\n", open(path, encoding="utf-8").read(), flags=re.M)[1:]
+    outputs = dict(zip(parts[::2], parts[1::2]))
+    wrong = [differs(w, outputs.get(w, "nothing")) for w, _ in examples(lang)]
+    print("\n".join(x for x in wrong if x) or "All %d %s examples run, with the output shown." % (len(wrong), lang))
+    sys.exit(any(wrong))
+
+
 def combined(lang, items):
     """All swift or kotlin examples as one program: imports, then a function each."""
     imports, body, calls = [], [], []
@@ -49,6 +77,8 @@ def combined(lang, items):
 
 
 def main():
+    if sys.argv[1] == "check":
+        check(sys.argv[2], sys.argv[3])
     lang, work, command = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:]
     os.makedirs(work, exist_ok=True)
     items = list(examples(lang))
@@ -67,6 +97,9 @@ def main():
         if r.returncode:
             failed += 1
             print("FAIL %s (%s)\n%s" % (where, lang, (r.stderr or r.stdout)[-1500:]))
+        elif differs(where, r.stdout):
+            failed += 1
+            print(differs(where, r.stdout))
         else:
             print("ok   %s" % where)
     if failed:

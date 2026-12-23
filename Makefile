@@ -409,14 +409,16 @@ doc-examples: npm-de440 npm-de441 $(LIB)
 	$(DOC_RUN) c $(DOCEX)/c '$(CC) -w {file} -I$(abspath include) $(abspath $(LIB)) -lstdc++ -lm -o {exe} && {exe}'
 	$(DOC_RUN) kotlin $(DOCEX)/c
 	$(KOTLINC) bindings/kotlin/src/main/kotlin $(DOCEX)/c/Main.kt -include-runtime -nowarn -d $(DOCEX)/kotlin.jar
-	cd $(DOCEX)/c && $(JAVA_HOME)/bin/java -Djava.library.path=$(abspath $(KT)) -jar ../kotlin.jar
+	cd $(DOCEX)/c && $(JAVA_HOME)/bin/java -Djava.library.path=$(abspath $(KT)) -jar ../kotlin.jar > ../kotlin.txt
+	$(DOC_RUN) check kotlin $(DOCEX)/kotlin.txt
 	$(DOC_RUN) swift $(DOCEX)/c
 	mkdir -p $(XB)/swift/Sources/Docs && cp $(DOCEX)/c/main.swift $(XB)/swift/Sources/Docs/main.swift
 	printf '%s\n' '// swift-tools-version:5.9' 'import PackageDescription' \
 	  'let package = Package(name: "Cases", dependencies: [.package(name: "Ephemera", path: "$(CURDIR)")],' \
 	  '    targets: [.executableTarget(name: "Cases", dependencies: ["Ephemera"]), .executableTarget(name: "Docs", dependencies: ["Ephemera"])])' > $(XB)/swift/Package.swift
 	swift build --package-path $(XB)/swift --product Docs
-	cd $(DOCEX)/c && $(abspath $(XB))/swift/.build/debug/Docs
+	cd $(DOCEX)/c && $(abspath $(XB))/swift/.build/debug/Docs > ../swift.txt
+	$(DOC_RUN) check swift $(DOCEX)/swift.txt
 	node tests/bindings/site_samples.mjs $(DOCEX)/app.js js $(DOCEX)/js node
 	node tests/bindings/site_samples.mjs $(DOCEX)/app.js py $(DOCEX)/py $(abspath $(BUILD))/python-venv/bin/python
 
