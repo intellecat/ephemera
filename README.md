@@ -121,13 +121,13 @@ cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)    # London
 **Swift** (iOS, macOS, Linux via Swift Package Manager — see [bindings/swift](bindings/swift)):
 
 ```swift
-.package(url: "https://github.com/intellecat/ephemera", from: "1.2.0")
+.package(url: "https://github.com/intellecat/ephemera", from: "1.2.2")
 ```
 
 **Kotlin & Java** (Android & JVM via JitPack — see [bindings/kotlin](bindings/kotlin)):
 
 ```kotlin
-implementation("com.github.intellecat:ephemera:1.2.0")
+implementation("com.github.intellecat:ephemera:1.2.2")
 ```
 
 **C** (any C or C++ compiler; build with CMake or `make`):

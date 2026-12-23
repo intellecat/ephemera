@@ -377,7 +377,7 @@ export interface Ephemeris {
   phenomena(body: Body, jdTt: number): Phenomena | null;
 
   /** UT in and out; null if not found within maxDays.  With `ayanamsa`
-   *  the longitude is sidereal, the ayanamsa taken at the crossing itself
+   *  the longitude is sidereal: minus the ayanamsa and the nutation at the crossing
    *  (sidereal returns, ingresses). */
   longitudeCrossing(body: Body, lon: number, jdUt: number, direction?: 1 | -1,
                     maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;

@@ -599,7 +599,7 @@ extension Ephemera {
 extension Ephemera {
     /// When the apparent longitude reaches `longitude` (returns, ingresses);
     /// UT in and out, nil if not within `maxDays`.  With `ayanamsa` the
-    /// longitude is sidereal, the ayanamsa taken at the crossing itself.
+    /// longitude is sidereal: minus the ayanamsa and the nutation at the crossing.
     public static func longitudeCrossing(_ b: Body, longitude: Double, jdUT: Double,
                                          direction: Int = 1, maxDays: Double = 400,
                                          ayanamsa: AyanamsaOption? = nil) -> Double? {

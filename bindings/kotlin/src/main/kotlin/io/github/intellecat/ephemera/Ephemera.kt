@@ -228,8 +228,8 @@ object Ephemera {
 
     /**
      * When the apparent longitude reaches [lon] (returns, ingresses); UT in and out, null if not
-     * within [maxDays].  With [ayanamsa] the longitude is sidereal, the ayanamsa taken at the
-     * crossing itself (sidereal returns and ingresses).
+     * within [maxDays].  With [ayanamsa] the longitude is sidereal: minus the ayanamsa and
+     * the nutation at the crossing (sidereal returns and ingresses).
      */
     @JvmStatic @JvmOverloads
     fun longitudeCrossing(body: Body, lon: Double, jdUt: Double, direction: Int = 1, maxDays: Double = 400.0,

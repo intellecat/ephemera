@@ -2,13 +2,29 @@
 
 All notable changes to Ephemera are documented here.
 
-## Unreleased
+## 1.2.2
 
-- Documentation: a site at https://ephemera.astrologer.com.br/docs/, with
+All packages.  1.2.1 was a Python-only release; the DE440 and DE441 tables
+are unchanged.
+
+### Fixed
+
+- **Sidereal searches remove the nutation** (`eph_longitude_crossing_sidereal`
+  and `_custom`; `longitudeCrossing` with an `ayanamsa`), as Swiss Ephemeris
+  does.  Ayanamsas are counted from the mean equinox, so the nutation left in
+  made the sidereal zodiac wobble by up to 19″: sidereal solar returns and
+  ingresses move by up to 8 minutes, lunar ones by up to 40 seconds, and slow
+  planets by hours.  **For a return, compute the natal sidereal longitude the
+  same way:** longitude − ayanamsa − nutation in longitude.  Heliocentric
+  searches never had nutation and are unchanged.
+
+### Documentation
+
+- A site at https://ephemera.astrologer.com.br/docs/, with
   [Coming from Swiss Ephemeris](https://ephemera.astrologer.com.br/docs/from-swiss-ephemeris/) and
   [Getting started](docs/getting-started.md).  `llms.txt`, the API on one page
   for AI coding agents, also ships in the npm and Python packages.
-- Documentation: the sidereal longitude is the apparent longitude minus the
+- The sidereal longitude is the apparent longitude minus the
   ayanamsa **and the nutation in longitude** (up to 19″), as in Swiss
   Ephemeris.  The nutation was missing from the examples.
 

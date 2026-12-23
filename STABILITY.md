@@ -59,7 +59,9 @@ Results are not frozen to the last digit.  A 1.x release may change them:
 
 A change larger than the documented accuracy, or a change of convention or
 default (what a search returns, which limb defines sunrise), comes only in a
-major release or behind a new flag.  The changelog lists every change to
+major release or behind a new flag.  The exception is a result that
+contradicts its own definition: that is a bug, and is fixed in a patch release
+(1.2.2: sidereal searches that left the nutation in).  The changelog lists every change to
 results with its size.
 
 ## Threads

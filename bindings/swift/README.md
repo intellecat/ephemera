@@ -9,7 +9,7 @@ In Xcode: **File → Add Package Dependencies…** with
 `https://github.com/intellecat/ephemera`. In `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/intellecat/ephemera", from: "1.2.0"),
+.package(url: "https://github.com/intellecat/ephemera", from: "1.2.2"),
 // and in the target: .product(name: "Ephemera", package: "ephemera")
 ```
 

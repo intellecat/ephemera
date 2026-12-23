@@ -108,9 +108,14 @@ int main(int argc, char** argv) {
     }
 
     /* Sidereal returns (Lahiri; natal 1990-06-15 14:30 New York = 18:30
-     * UT): at the result, the longitude minus the ayanamsa then equals the
-     * natal sidereal longitude. */
+     * UT): at the result, the longitude minus the nutation and the ayanamsa
+     * then equals the natal sidereal longitude. */
     {
+        auto offset = [](double t) {
+            double dpsi, deps;
+            eph_nutation(t, &dpsi, &deps);
+            return eph_ayanamsa(EPH_AYANAMSA_LAHIRI, t) + dpsi;
+        };
         const double natal = eph_ut_to_tt(eph_julian_date(1990, 6, 15.0 + 18.5 / 24));
         double worst = 0.0;
         const struct {
@@ -121,7 +126,7 @@ int main(int argc, char** argv) {
         for (const auto& c : cases) {
             eph_position p0, p1;
             eph_position_apparent_tt(c.body, natal, &p0);
-            const double sid = p0.longitude - eph_ayanamsa(EPH_AYANAMSA_LAHIRI, natal);
+            const double sid = p0.longitude - offset(natal);
             double t;
             if (eph_longitude_crossing_sidereal(c.body, sid, EPH_AYANAMSA_LAHIRI,
                                                 natal + c.after, 1, c.max_days, &t) != 0) {
@@ -129,7 +134,7 @@ int main(int argc, char** argv) {
                 continue;
             }
             eph_position_apparent_tt(c.body, t, &p1);
-            const double d = wrap(p1.longitude - eph_ayanamsa(EPH_AYANAMSA_LAHIRI, t) - sid);
+            const double d = wrap(p1.longitude - offset(t) - sid);
             worst = std::fmax(worst, std::fabs(d) / D2R * 3600);
         }
         /* The custom form with Lahiri's own value matches, and the
@@ -138,9 +143,9 @@ int main(int argc, char** argv) {
         eph_position p0;
         eph_position_apparent_tt(EPH_SUN, natal, &p0);
         const double a0 = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, natal);
-        eph_longitude_crossing_sidereal(EPH_SUN, p0.longitude - a0, EPH_AYANAMSA_LAHIRI,
+        eph_longitude_crossing_sidereal(EPH_SUN, p0.longitude - offset(natal), EPH_AYANAMSA_LAHIRI,
                                         natal + 300, 1, 400, &t1);
-        eph_longitude_crossing_sidereal_custom(EPH_SUN, p0.longitude - a0, natal, a0,
+        eph_longitude_crossing_sidereal_custom(EPH_SUN, p0.longitude - offset(natal), natal, a0,
                                                natal + 300, 1, 400, &t2);
         double hl;
         eph_heliocentric_tt(EPH_SATURN, natal, &hl, nullptr, nullptr);

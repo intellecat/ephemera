@@ -33,8 +33,8 @@
  * compare with these, the version of this header. */
 #define EPH_VERSION_MAJOR 1
 #define EPH_VERSION_MINOR 2
-#define EPH_VERSION_PATCH 0
-#define EPH_VERSION_STRING "1.2.0"
+#define EPH_VERSION_PATCH 2
+#define EPH_VERSION_STRING "1.2.2"
 #define EPH_VERSION_NUMBER \
     (EPH_VERSION_MAJOR * 10000 + EPH_VERSION_MINOR * 100 + EPH_VERSION_PATCH)
 
@@ -551,9 +551,10 @@ int eph_longitude_crossing_ut(int body, double longitude, double jd_ut,
 int eph_heliocentric_crossing(int body, double longitude, double jd_tt,
                               int direction, double max_days, double* jd_out);
 
-/* Sidereal versions: when the longitude minus the ayanamsa *at that moment*
- * reaches `longitude` (sidereal returns and ingresses; the target moves
- * with the precession, ~50"/year).  `system` is an eph_ayanamsa_system;
+/* Sidereal versions: when the sidereal longitude (the apparent longitude minus
+ * the nutation in longitude and the ayanamsa *at that moment*; heliocentric:
+ * minus the ayanamsa) reaches `longitude`.  For a return, compute the natal
+ * sidereal longitude the same way.  Before 1.2.2 the nutation was not removed.  `system` is an eph_ayanamsa_system;
  * the _custom forms take a user-defined ayanamsa as eph_ayanamsa_custom
  * (value_t0 at jd_t0).  Times are TT. */
 int eph_longitude_crossing_sidereal(int body, double longitude,
