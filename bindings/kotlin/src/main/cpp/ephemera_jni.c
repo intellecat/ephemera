@@ -435,6 +435,32 @@ FN(jdoubleArray, lunarEclipseUt)(ARGS, jdouble jd, jint dir) {
     return pack_lunar(env, &e);
 }
 
+/* ---- occultations: of a body, or of a star when body is -1 ---- */
+
+FN(jdoubleArray, occultation)(ARGS, jint body, jint star, jdouble jd, jint dir, jdouble max_days) {
+    (void)cls;
+    eph_occultation o;
+    int rc = body < 0 ? eph_star_occultation_next_ut(star, jd, dir, max_days, &o)
+                      : eph_occultation_next_ut(body, jd, dir, max_days, &o);
+    if (rc != 0) return NULL;
+    double v[6] = {o.maximum, o.begin, o.end, o.latitude, o.longitude, o.gamma};
+    return doubles(env, v, 6);
+}
+
+FN(jdoubleArray, occultationLocal)(ARGS, jint body, jint star, jdouble jd, jdouble lon, jdouble lat,
+                                   jdouble elevation, jint dir, jdouble max_days, jint flags) {
+    (void)cls;
+    eph_observer at = observer(lon, lat, elevation);
+    eph_local_occultation o;
+    int rc = body < 0 ? eph_star_occultation_local_ut(star, jd, &at, dir, max_days, flags, &o)
+                      : eph_occultation_local_ut(body, jd, &at, dir, max_days, flags, &o);
+    if (rc != 0) return NULL;
+    double v[12] = {o.type, o.maximum, o.first_contact, o.second_contact, o.third_contact,
+                    o.fourth_contact, o.magnitude, o.altitude, o.azimuth, o.sun_altitude,
+                    o.begin_visible, o.end_visible};
+    return doubles(env, v, 12);
+}
+
 /* ---- minor planets and stars ---- */
 
 static int find(JNIEnv* env, jstring name, int (*fn)(const char*)) {

@@ -15,7 +15,8 @@ Every figure here comes from a test or tool in this repository; see also the per
 | Lunar nodes, Lilith | ELP2000-82B mean elements; DE440 osculating orbit | 0.12″ / 0.54″ (mean); 0.15″ / 1.9″ (true, DE440 tables) |
 | Fixed stars (411) | ERFA + DE440 | 0.015″ |
 | Eclipses (909, 1901–2100) | NASA *Five Millennium Canon* | types and saros exact; gamma, magnitude 0.0002; maximum 0.6 s |
-| Eclipse contacts | brute-force DE440 reference | 0.3 s (2 s for grazing eclipses) |
+| Eclipse contacts | brute-force DE440 reference | 0.1 s (1 s for grazing eclipses); 0.6 s (2 s) with the full series |
+| Occultation contacts (planets, stars) | brute-force DE440 reference, circular limb | 0.06 s; 0.4 s with the full series |
 | Returns, ingresses | JPL DE440 | Sun 0.13 s, Moon 0.02 s |
 | Phenomena (phase, magnitude) | DE440 + Mallama & Hilton 2018 | 0.05″, 0.002 mag |
 | Planetary nodes and apsides | VSOP87 secular terms; DE440 osculating elements | exact; 0.8″ |

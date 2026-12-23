@@ -176,6 +176,28 @@ data class LunarEclipse(
     val totalEnd: Double,
 )
 
+/**
+ * The Moon hides a planet or a star, seen from anywhere; UT.  [maximum]: the Moon's shadow axis nearest the Earth's
+ * centre, [gamma] Earth radii from it; [begin], [end]: first and last contact anywhere; [latitude], [longitude]:
+ * where it is central, or nearest to it.
+ */
+data class Occultation(
+    val maximum: Double, val begin: Double, val end: Double, val latitude: Double, val longitude: Double,
+    val gamma: Double,
+)
+
+/**
+ * An occultation seen from a place; UT.  [type]: [EclipseType] TOTAL, or PARTIAL when a planet is only grazed.  The
+ * disappearance is from first to second contact and the reappearance from third to fourth; for a star each is one
+ * instant.  [altitude], [azimuth] (the body's) and [sunAltitude] are at maximum; [beginVisible], [endVisible]: the
+ * body is above the horizon at first and at fourth contact.
+ */
+data class LocalOccultation(
+    val type: Int, val maximum: Double, val firstContact: Double, val secondContact: Double,
+    val thirdContact: Double, val fourthContact: Double, val magnitude: Double, val altitude: Double,
+    val azimuth: Double, val sunAltitude: Double, val beginVisible: Boolean, val endVisible: Boolean,
+)
+
 data class GeoPoint(val latitude: Double, val longitude: Double, val coreDiameterKm: Double = 0.0)
 data class MinorPlanet(val body: Body, val number: Int, val name: String)
 

@@ -67,6 +67,8 @@ internal object Native {
     @JvmStatic external fun solarEclipseHowUt(jd: Double, lon: Double, lat: Double, elevation: Double): DoubleArray?
     @JvmStatic external fun lunarEclipse(jd: Double, dir: Int): DoubleArray?
     @JvmStatic external fun lunarEclipseUt(jd: Double, dir: Int): DoubleArray?
+    @JvmStatic external fun occultation(body: Int, star: Int, jd: Double, dir: Int, maxDays: Double): DoubleArray?
+    @JvmStatic external fun occultationLocal(body: Int, star: Int, jd: Double, lon: Double, lat: Double, elevation: Double, dir: Int, maxDays: Double, flags: Int): DoubleArray?
 
     @JvmStatic external fun minorCount(): Int
     @JvmStatic external fun minorFind(name: String): Int

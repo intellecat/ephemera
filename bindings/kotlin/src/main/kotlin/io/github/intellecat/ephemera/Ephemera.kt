@@ -352,6 +352,39 @@ object Ephemera {
     fun lunarEclipseUt(jdUt: Double, direction: Int = 1): LunarEclipse? =
         Native.lunarEclipseUt(jdUt, direction)?.let(::toLunarEclipse)
 
+    // ---- occultations ----
+
+    private fun toOccultation(v: DoubleArray) = Occultation(v[0], v[1], v[2], v[3] * DEG, v[4] * DEG, v[5])
+
+    private fun toLocalOccultation(v: DoubleArray) = LocalOccultation(
+        v[0].toInt(), v[1], v[2], v[3], v[4], v[5], v[6], v[7] * DEG, v[8] * DEG, v[9] * DEG,
+        v[10] != 0.0, v[11] != 0.0,
+    )
+
+    /** The next (or previous) time the Moon hides a planet from somewhere on the Earth; UT.  Null if not within [maxDays]. */
+    @JvmStatic @JvmOverloads
+    fun occultation(body: Body, jdUt: Double, direction: Int = 1, maxDays: Double = 7300.0): Occultation? =
+        Native.occultation(body.id, -1, jdUt, direction, maxDays)?.let(::toOccultation)
+
+    /** The same for a star (index from [starFind]). */
+    @JvmStatic @JvmOverloads
+    fun starOccultation(index: Int, jdUt: Double, direction: Int = 1, maxDays: Double = 7300.0): Occultation? =
+        Native.occultation(-1, index, jdUt, direction, maxDays)?.let(::toOccultation)
+
+    /** Seen from a place, with the contacts (skips those below the horizon by default); UT. */
+    @JvmStatic @JvmOverloads
+    fun occultationLocal(body: Body, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0, direction: Int = 1,
+        maxDays: Double = 7300.0, includeBelowHorizon: Boolean = false): LocalOccultation? =
+        Native.occultationLocal(body.id, -1, jdUt, lon * RAD, lat * RAD, elevation, direction, maxDays,
+                                if (includeBelowHorizon) 1 else 0)?.let(::toLocalOccultation)
+
+    /** The same for a star (index from [starFind]). */
+    @JvmStatic @JvmOverloads
+    fun starOccultationLocal(index: Int, jdUt: Double, lon: Double, lat: Double, elevation: Double = 0.0, direction: Int = 1,
+        maxDays: Double = 7300.0, includeBelowHorizon: Boolean = false): LocalOccultation? =
+        Native.occultationLocal(-1, index, jdUt, lon * RAD, lat * RAD, elevation, direction, maxDays,
+                                if (includeBelowHorizon) 1 else 0)?.let(::toLocalOccultation)
+
     // ---- minor planets ----
 
     /** The body of a loaded minor planet: "433", "Eros" or "433 Eros"; null if none is loaded. */

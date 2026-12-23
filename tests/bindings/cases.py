@@ -96,6 +96,9 @@ for t, ut_, tt_ in (("mod", U, T), ("anc", UA, TA)):
         c(f"{t}.selu{d}", "solarEclipseLocalUT", ut, *MADRID, HIGH, way)
         c(f"{t}.le{d}", "lunarEclipse", tt, way)
         c(f"{t}.leu{d}", "lunarEclipseUT", ut, way)
+        for name, what in (("occultation", ("_", "Venus", "B")), ("starOccultation", ("_", 19, "I"))):  # 19: Aldebaran
+            c(f"{t}.{name}{d}", name, what, ut, way, ("maxDays", 9000.0, 0))
+            c(f"{t}.{name}Local{d}", name + "Local", what, ut, *MADRID, HIGH, way, ("maxDays", 9000.0, 0))
 
 c("where", "solarEclipseWhere", ("jdTT", ECLIPSE, 0))
 c("whereu", "solarEclipseWhereUT", ("jdUT", ECLIPSE, 0))
@@ -142,6 +145,12 @@ raw("below.sel", js=f"solarEclipseLocalUT({U}, {LON}, {LAT}, 0, 1, {{includeBelo
     swift=f"solarEclipseLocalUT(jdUT: {U}, longitude: {LON}, latitude: {LAT}, includeBelowHorizon: true)",
     kotlin=f"solarEclipseLocalUt({U}, {LON}, {LAT}, includeBelowHorizon = true)")
 raw("name.body", js="bodyName(Body.TrueNode)", py="body_name(e.Body.TRUE_NODE)", swift="name(of: Ephemera.Body.trueNode)", kotlin="bodyName(Body.TRUE_NODE)")
+raw("below.occ", js=f"occultationLocal(Body.Saturn, {U}, {LON}, {LAT}, 0, 1, 7300, {{includeBelowHorizon: true}})",
+    py=f"occultation_local(e.Body.SATURN, {U}, {LON}, {LAT}, include_below_horizon=True)",
+    swift=f"occultationLocal(.saturn, jdUT: {U}, longitude: {LON}, latitude: {LAT}, includeBelowHorizon: true)",
+    kotlin=f"occultationLocal(Body.SATURN, {U}, {LON}, {LAT}, includeBelowHorizon = true)")
+raw("occ.none", js=f"starOccultation(e.starFind('Sirius'), {U})", py=f"star_occultation(e.star_find('Sirius'), {U})",
+    swift=f"starOccultation(Ephemera.starFind(\"Sirius\")!, jdUT: {U})", kotlin=f"starOccultation(Ephemera.starFind(\"Sirius\")!!, {U})")
 raw("name.ayan", js="ayanamsaName(5)", py="ayanamsa_name(5)", swift="name(of: Ephemera.Ayanamsa(rawValue: 5)!)", kotlin="ayanamsaName(Ayanamsa.values()[5])")
 raw("n.stars", js="starCount()", py="star_count()", swift="starCount", kotlin="starCount()")
 raw("n.minor", js="minorCount()", py="minor_count()", swift="minorCount", kotlin="minorCount()")
@@ -293,7 +302,7 @@ def tolerance(k, x):
         return 0.1 / 86400 if x > 1e6 else 5e-4
     if abs(x) > 1e6:
         return 0.02 / 86400  # Julian days: an event is found to about 10 ms
-    if re.search(r"\.(se|sel|le|seu|selu|leu|rs|lc|station|starrs)|^(sid|below)", k):
+    if re.search(r"\.(se|sel|le|seu|selu|leu|rs|lc|station|starrs|occultation|staroccultation)|^(sid|below)", k):
         return 1e-4  # follows the event's time
     if "orbitosculating" in k:
         return 1e-6  # the perihelion's direction magnifies the compiler's rounding

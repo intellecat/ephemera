@@ -13,7 +13,7 @@
 1. Longitude comes BEFORE latitude in every call: `houses(jd, lon, lat, system)`. East is positive.
 2. Always use the named constants. The numbers differ from Swiss Ephemeris: `Body.Sun` is 9 and 0 is Mercury; `Ayanamsa.Lahiri` is 0 and 1 is Fagan/Bradley.
 3. `julianDate(year, month, day)` has no hour argument. The hour is part of the day: noon on the 1st is `1.5`. Dates before 1582-10-15 are Julian calendar dates. Years are astronomical (1 BC is 0).
-4. Two time scales. UT: `position`, `topocentric`, `houses`, `houseAngles`, `ascMc`, `horizontal`, `riseSet`, `starPosition`, `longitudeCrossing`, `siderealTime` and every function ending in `UT`. TT: `ayanamsa`, `nutation`, `phenomena`, `station`, `orbit`, `nodeCrossing`, `heliocentric`, `heliocentricCrossing`, `eclipticToEquatorial`, `positionTT`, and `solarEclipse`/`lunarEclipse` without `UT`. Convert with `utToTt(jd)` and `ttToUt(jd)`. A TT input gives a TT result.
+4. Two time scales. UT: `position`, `topocentric`, `houses`, `houseAngles`, `ascMc`, `horizontal`, `riseSet`, `starPosition`, `longitudeCrossing`, `siderealTime`, the occultations and every function ending in `UT`. TT: `ayanamsa`, `nutation`, `phenomena`, `station`, `orbit`, `nodeCrossing`, `heliocentric`, `heliocentricCrossing`, `eclipticToEquatorial`, `positionTT`, and `solarEclipse`/`lunarEclipse` without `UT`. Convert with `utToTt(jd)` and `ttToUt(jd)`. A TT input gives a TT result.
 5. Local time: convert to UTC yourself (time zone rules are not included), then `utcToJd(y, mo, d, h, mi, s)` gives `{ jdUt, jdTt }`.
 6. Sidereal longitude = `position().longitude - ayanamsa(system, tt) - nutation(tt).longitude`, modulo 360. Leaving out the nutation is up to 19 arcseconds off from Swiss Ephemeris. Sidereal cusps and angles: the same subtraction.
 7. Functions return `null` (Python `None`, Swift `nil`, Kotlin `null`) when there is no data or no event. Check for it. C returns non-zero.
@@ -115,7 +115,7 @@ Swift: same names with labels, e.g. `Ephemera.houses(jdUT: jd, longitude: lon, l
 
 ## Not available
 
-Gauquelin sectors, lunar occultations, heliacal events, planetary moons, J2000/ICRS or barycentric output, time zone conversion. Do not invent functions for these.
+Gauquelin sectors, heliacal events, planetary moons, J2000/ICRS or barycentric output, time zone conversion. Do not invent functions for these.
 
 ## Docs
 

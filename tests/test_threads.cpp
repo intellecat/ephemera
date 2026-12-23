@@ -25,6 +25,7 @@ static void work(int k, double jd, Out& o) {
     if (k % 5 == 0) { eph_solar_eclipse se; put(eph_solar_eclipse_next(jd, 1, &se)); put(se.maximum);
         eph_local_solar_eclipse le; put(eph_solar_eclipse_local(jd, &ob, 1, EPH_ECLIPSE_VISIBLE_ONLY, &le)); put(le.first_contact);
         eph_lunar_eclipse lu; put(eph_lunar_eclipse_next(jd, -1, &lu)); put(lu.maximum);
+        eph_local_occultation oc; put(eph_occultation_local_ut(EPH_JUPITER, jd, &ob, 1, 4000, 0, &oc)); put(oc.first_contact);
         put(eph_longitude_crossing(EPH_SUN, 1.0, jd, 1, 400, &r)); put(r);
         put(eph_station(EPH_MERCURY, jd, 1, 200, &r)); put(r);
         eph_orbit orb; put(eph_orbit_tt(EPH_MARS, jd, EPH_ORBIT_OSCULATING, &orb)); put(orb.perihelion); }

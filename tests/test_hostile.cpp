@@ -32,6 +32,12 @@ int main(int argc, char** argv) {
                 sink += eph_solar_eclipse_next_ut(jd, dir, &se) + eph_lunar_eclipse_next_ut(jd, dir, &lu);
                 sink += eph_solar_eclipse_local_ut(jd, &o, dir, 0, &le) + eph_solar_eclipse_local_ut(jd, &o, dir, 1, &le) + eph_solar_eclipse_local(jd, &o, dir, 3, &le);
             }
+            eph_occultation oc; eph_local_occultation ol;
+            for (int b : {1, 4, 9, 10, 11, 15, -1, 999999}) for (double days : {40.0, 7300.0, HUGE_VAL, nan, -1.0}) {
+                if (days > 1e4 && b != 4) continue;
+                sink += eph_occultation_next_ut(b, jd, 1, days, &oc) + eph_star_occultation_next_ut(b, jd, -1, days, &oc);
+                sink += eph_occultation_local_ut(b, jd, &o, -1, days, 0, &ol) + eph_star_occultation_local_ut(b, jd, &o, 1, days, 1, &ol);
+            }
             sink += eph_solar_eclipse_where_ut(jd, &la, &lo, &w) + eph_solar_eclipse_where(jd, &la, &lo, nullptr) + eph_solar_eclipse_how_ut(jd, &o, &st);
             double ra, dec, dra, ddec; eph_ecliptic_to_equatorial_speed(lon, lat, 0.01, 0.001, jd, &ra, &dec, &dra, &ddec); sink += eph_true_obliquity(jd);
         }

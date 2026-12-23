@@ -39,7 +39,7 @@ TESTS = $(BUILD)/test_ephemeris $(BUILD)/test_compressed $(BUILD)/test_topocentr
         $(BUILD)/test_houses $(BUILD)/test_asteroids $(BUILD)/test_data \
         $(BUILD)/test_lunar_points $(BUILD)/test_time $(BUILD)/test_search \
         $(BUILD)/test_phenomena $(if $(NO_STARS),,$(BUILD)/test_stars) \
-        $(if $(NO_ECLIPSES),,$(BUILD)/test_eclipses) $(BUILD)/test_orbits \
+        $(if $(NO_ECLIPSES),,$(BUILD)/test_eclipses $(if $(NO_STARS),,$(BUILD)/test_occultations)) $(BUILD)/test_orbits \
         $(BUILD)/test_uranian $(BUILD)/test_minor $(BUILD)/test_horizon \
         $(BUILD)/test_threads $(BUILD)/test_hostile $(BUILD)/test_long_term
 
@@ -81,6 +81,8 @@ test: $(TESTS)
 	$(BUILD)/test_phenomena data/eph-full.bin data/eph-asteroids.bin
 	$(if $(NO_STARS),,$(BUILD)/test_stars data/eph-full.bin data/eph-stars.bin)
 	$(if $(NO_ECLIPSES),,$(BUILD)/test_eclipses data/eph-full.bin)
+	$(if $(NO_ECLIPSES)$(NO_STARS),,$(BUILD)/test_occultations 4 data/eph-full.bin data/eph-stars.bin)
+	$(if $(NO_ECLIPSES)$(NO_STARS),,$(BUILD)/test_occultations 0.1 data/de440/de440-1900.bin data/de440/de440-2000.bin data/eph-stars.bin)
 	$(BUILD)/test_orbits data/eph-full.bin $(wildcard data/de440/de440-*.bin)
 	$(BUILD)/test_uranian data/eph-full.bin
 	$(BUILD)/test_minor data/eph-full.bin data/eph-minor.bin
@@ -132,6 +134,9 @@ $(BUILD)/test_orbits: tests/test_orbits.cpp tests/orbit_ref.h $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
 
 $(BUILD)/test_eclipses: tests/test_eclipses.cpp tests/eclipse_ref.h tests/eclipse_nasa_ref.h $(LIB)
+	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
+
+$(BUILD)/test_occultations: tests/test_occultations.cpp tests/occultation_ref.h $(LIB)
 	$(CXX) $(CXXFLAGS) -Iinclude -Itests $< $(LIB) -lm -o $@
 
 $(BUILD)/test_horizon: tests/test_horizon.cpp $(LIB)

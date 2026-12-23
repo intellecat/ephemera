@@ -297,6 +297,43 @@ export interface LunarEclipse {
   totalEnd: number;
 }
 
+/** The Moon hides a planet or a star, seen from anywhere; UT. */
+export interface Occultation {
+  /** The Moon's shadow axis nearest the Earth's centre. */
+  maximum: number;
+  /** First and last contact anywhere on the Earth. */
+  begin: number;
+  end: number;
+  /** Where it is central, or nearest to it, degrees. */
+  latitude: number;
+  longitude: number;
+  /** Axis distance from the Earth's centre, Earth radii (negative: south). */
+  gamma: number;
+}
+
+/** An occultation seen from a place; UT, degrees. */
+export interface LocalOccultation {
+  /** EclipseType.Total, or Partial when a planet is only grazed. */
+  type: number;
+  maximum: number;
+  /** The disappearance begins and is complete (the same for a star), ... */
+  firstContact: number;
+  secondContact: number;
+  /** ... the reappearance begins and is complete; 0 when partial. */
+  thirdContact: number;
+  fourthContact: number;
+  /** Fraction of the planet's diameter covered. */
+  magnitude: number;
+  /** The body's true altitude and azimuth at maximum. */
+  altitude: number;
+  azimuth: number;
+  /** The Sun's altitude at maximum: above 0 it is daylight. */
+  sunAltitude: number;
+  /** Whether the body is above the horizon at first and at fourth contact. */
+  beginVisible: boolean;
+  endVisible: boolean;
+}
+
 export interface Ephemeris {
   /** Load a data file's bytes; false if rejected. */
   loadData(bytes: Uint8Array): boolean;
@@ -411,6 +448,19 @@ export interface Ephemeris {
     { type: number; magnitude: number; obscuration: number; altitude: number; azimuth: number } | null;
   lunarEclipse(jdTt: number, direction?: 1 | -1): LunarEclipse | null;
   lunarEclipseUT(jdUt: number, direction?: 1 | -1): LunarEclipse | null;
+
+  /** The next/previous time the Moon hides a planet from somewhere on the
+   *  Earth; null if none within maxDays (default 7300).  UT. */
+  occultation(body: Body, jdUt: number, direction?: 1 | -1, maxDays?: number): Occultation | null;
+  /** The same for a star (index from starFind). */
+  starOccultation(index: number, jdUt: number, direction?: 1 | -1, maxDays?: number): Occultation | null;
+  /** Seen from a place, with the contacts (skips those below the horizon by default). */
+  occultationLocal(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number,
+                   direction?: 1 | -1, maxDays?: number,
+                   options?: { includeBelowHorizon?: boolean }): LocalOccultation | null;
+  starOccultationLocal(index: number, jdUt: number, lon: number, lat: number, elevationM?: number,
+                       direction?: 1 | -1, maxDays?: number,
+                       options?: { includeBelowHorizon?: boolean }): LocalOccultation | null;
 
   /** Star index by name, "alf Leo" or "HIP 49669"; -1 if unknown. */
   starFind(name: string): number;

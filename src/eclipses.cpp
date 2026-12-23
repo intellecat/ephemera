@@ -25,7 +25,11 @@
  * candidate and interpolate them (Chebyshev) for the many evaluations the
  * contacts need.
  *
- * All times are TT (Julian days).
+ * Lunar occultations of planets and stars are the same geometry with the
+ * body in place of the Sun: its radius for a planet, a point at infinity for
+ * a star.  Their searches step through the Moon's conjunctions with the body.
+ *
+ * All times are TT (Julian days), but UT for the occultations.
  *
  * Built with EPHEMERIS_NO_ECLIPSES, the functions are stubs returning -1.
  */
@@ -43,6 +47,10 @@ constexpr double kSunRadiusKm = 696000.0;
 constexpr double kMoonK = 0.272488;
 constexpr double kMoonK2 = 0.2722810;
 constexpr double kSynodicMonth = 29.530588861;
+/* For occultations the mean limb (IAU 1982). */
+constexpr double kMoonLimbK = 0.2725076;
+/* A star's distance, in Earth radii: far enough to have no parallax. */
+constexpr double kStarDistance = 1e12;
 
 /* Apparent geocentric equatorial vector (true equator of date), in Earth
  * equatorial radii. */
@@ -66,11 +74,32 @@ bool equatorial(int body, double jd_tt, eph::Vec3& v) {
 constexpr int kDegree = 8;
 constexpr double kHalfWindow = 0.5;
 
+/* What casts the shadow: a body, or a star by its index. */
+struct Source {
+    int body = EPH_SUN;
+    int star = -1;
+    double radius = kSunRadiusKm / kEarthRadiusKm; /* Earth radii */
+    double k1 = kMoonK, k2 = kMoonK2;              /* the Moon's, outer and inner cone */
+};
+
+bool source_vector(const Source& src, double jd_tt, eph::Vec3& v) {
+    if (src.star < 0) return equatorial(src.body, jd_tt, v);
+    eph_position p;
+    if (eph_star_position_apparent_tt(src.star, jd_tt, &p) != 0) return false;
+    double ra, dec;
+    eph_ecliptic_to_equatorial(p.longitude, p.latitude, jd_tt, &ra, &dec);
+    v = {kStarDistance * std::cos(dec) * std::cos(ra), kStarDistance * std::cos(dec) * std::sin(ra),
+         kStarDistance * std::sin(dec)};
+    return true;
+}
+
 struct Track {
     double a = 0.0, b = 0.0;
+    Source src;
     double c[6][kDegree + 1];
 };
 
+/* Samples tr.src and the Moon. */
 bool make_track(double a, double b, Track& tr) {
     const int n = kDegree + 1;
     double f[n][6];
@@ -78,7 +107,7 @@ bool make_track(double a, double b, Track& tr) {
         const double x = std::cos(eph::PI * (k + 0.5) / n);
         const double t = (a + b) / 2 + x * (b - a) / 2;
         eph::Vec3 s, m;
-        if (!equatorial(EPH_SUN, t, s) || !equatorial(EPH_MOON, t, m)) return false;
+        if (!source_vector(tr.src, t, s) || !equatorial(EPH_MOON, t, m)) return false;
         const double v[6] = {s.x, s.y, s.z, m.x, m.y, m.z};
         for (int i = 0; i < 6; ++i) f[k][i] = v[i];
     }
@@ -93,10 +122,12 @@ bool make_track(double a, double b, Track& tr) {
     return true;
 }
 
-/* The Sun (s) and Moon (m) at t: from the track when it covers t. */
+/* The Sun or other source (s) and the Moon (m) at t: from the track when it
+ * covers t; without a track, the Sun. */
 bool vectors(const Track* tr, double t, eph::Vec3& s, eph::Vec3& m) {
     if (!tr || !(t >= tr->a && t <= tr->b))
-        return equatorial(EPH_SUN, t, s) && equatorial(EPH_MOON, t, m);
+        return (tr ? source_vector(tr->src, t, s) : equatorial(EPH_SUN, t, s)) &&
+               equatorial(EPH_MOON, t, m);
     const double x = (2 * t - tr->a - tr->b) / (tr->b - tr->a);
     double v[6];
     for (int i = 0; i < 6; ++i) { /* Clenshaw */
@@ -145,14 +176,16 @@ bool bessel(const Track* tr, double jd_tt, Bessel& b) {
     b.z = dot(m, u);
     const double jd_ut = eph_tt_to_ut(jd_tt);
     b.mu = eph::normalize(eph_sidereal_time(jd_ut) - a);
-    const double rs = kSunRadiusKm / kEarthRadiusKm;
+    static constexpr Source kSun;
+    const Source& src = tr ? tr->src : kSun;
+    const double rs = src.radius;
     b.gl = gl;
     b.sun_sd = rs / (gl + b.z);
-    const double sin1 = (rs + kMoonK) / gl, sin2 = (rs - kMoonK2) / gl;
+    const double sin1 = (rs + src.k1) / gl, sin2 = (rs - src.k2) / gl;
     b.tan1 = sin1 / std::sqrt(1.0 - sin1 * sin1);
     b.tan2 = sin2 / std::sqrt(1.0 - sin2 * sin2);
-    b.l1 = b.z * b.tan1 + kMoonK / std::sqrt(1.0 - sin1 * sin1);
-    b.l2 = b.z * b.tan2 - kMoonK2 / std::sqrt(1.0 - sin2 * sin2);
+    b.l1 = b.z * b.tan1 + src.k1 / std::sqrt(1.0 - sin1 * sin1);
+    b.l2 = b.z * b.tan2 - src.k2 / std::sqrt(1.0 - sin2 * sin2);
     b.rho1 = std::sqrt(1.0 - kE2 * std::cos(b.d) * std::cos(b.d));
     b.d1 = std::atan2(std::sin(b.d) / b.rho1,
                       std::sqrt(1.0 - kE2) * std::cos(b.d) / b.rho1);
@@ -680,6 +713,191 @@ double tt_to_ut_if(double t) {
     return t > 0.0 ? eph_tt_to_ut(t) : 0.0;
 }
 
+/* ---- occultations ------------------------------------------------------- */
+
+/* The bodies the Moon can hide; the Sun has the eclipse functions. */
+bool occultation_source(int body, int star, Source& src) {
+    src.k1 = src.k2 = kMoonLimbK;
+    src.radius = 0.0;
+    if (star >= 0) {
+        src.star = star;
+        return star < eph_star_count();
+    }
+    src.body = body;
+    return eph::is_minor(body) ||
+           (body >= 0 && body <= EPH_CHIRON && body != EPH_EARTH && body != EPH_SUN && body != EPH_MOON);
+}
+
+bool ecliptic_place(const Source& src, double jd_tt, double& lon, double& lat) {
+    if (src.star >= 0) {
+        eph_position p;
+        if (eph_star_position_apparent_tt(src.star, jd_tt, &p) != 0) return false;
+        lon = p.longitude;
+        lat = p.latitude;
+        return true;
+    }
+    double dist;
+    return eph::position_apparent_nospeed_tt(src.body, jd_tt, lon, lat, dist);
+}
+
+/* Steps through the Moon's conjunctions in longitude with the source. */
+struct Conjunctions {
+    double t;
+    int direction;
+    bool first = true;
+
+    /* The next one where the Moon passes near enough to hide the source from
+     * some place, with `tr` around it: 0, 1 past `limit`, -1 without data. */
+    int next(double limit, Track& tr) {
+        for (;;) {
+            if (!first) t += direction * 20.0; /* they are 27-30 days apart */
+            double lm, bm, dist, ls, bs;
+            for (int i = 0; i < 12; ++i) {
+                if (!eph::position_apparent_nospeed_tt(EPH_MOON, t, lm, bm, dist) ||
+                    !ecliptic_place(tr.src, t, ls, bs))
+                    return -1;
+                double d = eph::normalize(ls - lm);        /* the Moon's way to go, forwards */
+                if (i == 0) {
+                    if (direction < 0) d -= eph::TWO_PI;
+                } else if (d > eph::PI) {
+                    d -= eph::TWO_PI;
+                }
+                const double step = d / 0.23;              /* its mean motion, radians/day */
+                t += step;
+                if (std::fabs(step) < 1e-4) break;
+            }
+            first = false;
+            if ((t - limit) * direction > 0.5) return 1;
+            /* The horizontal parallax and the radii add up to 1.33 degrees. */
+            if (std::fabs(bm - bs) > 1.6 * eph::DEG) {
+                /* A star this far from the ecliptic is never reached. */
+                if (tr.src.star >= 0 && std::fabs(bs) > 7.0 * eph::DEG) return 1;
+                continue;
+            }
+            if (tr.src.star < 0) {
+                eph_phenomena p;
+                double lon, lat, d_au;
+                if (eph_phenomena_tt(tr.src.body, t, &p) != 0 ||
+                    !eph::position_apparent_nospeed_tt(tr.src.body, t, lon, lat, d_au))
+                    return -1;
+                tr.src.radius = std::sin(p.diameter / 2) * d_au * eph::AU_KM / kEarthRadiusKm;
+            }
+            return make_track(t - kHalfWindow, t + kHalfWindow, tr) ? 0 : -1;
+        }
+    }
+};
+
+int occultation_next(int body, int star, double jd_ut, int direction, double max_days,
+                     eph_occultation* out) {
+    if (!std::isfinite(jd_ut) || !out || (direction != 1 && direction != -1) || !(max_days > 0.0)) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
+    Track tr;
+    if (!occultation_source(body, star, tr.src)) return -1;
+    const Track* t = &tr;
+    const double jd_tt = eph_ut_to_tt(jd_ut), limit = jd_tt + direction * max_days;
+    Conjunctions conj{jd_tt - direction * 0.5, direction};
+    for (;;) {
+        const int rc = conj.next(limit, tr);
+        if (rc != 0) return rc;
+        auto g = [&](double x, double& v) {
+            Bessel b;
+            if (!bessel(t, x, b)) return false;
+            v = std::hypot(b.x, b.y);
+            return true;
+        };
+        double tmax, gmin;
+        if (!minimum(g, conj.t - 0.25, conj.t + 0.25, tmax, gmin)) return -1;
+        if ((tmax - jd_tt) * direction <= 0.0) continue;
+        if ((tmax - limit) * direction > 0.0) return 1;
+        Bessel b;
+        bessel(t, tmax, b);
+        if (outline_distance(b) > touch_radius(b.l1, b.tan1)) continue;
+        auto touch = [&](double x, double& v) {
+            Bessel e;
+            if (!bessel(t, x, e)) return false;
+            v = outline_distance(e) - touch_radius(e.l1, e.tan1);
+            return true;
+        };
+        double c;
+        out->maximum = eph_tt_to_ut(tmax);
+        out->begin = root(touch, tmax - 0.24, tmax, c) ? eph_tt_to_ut(c) : 0.0;
+        out->end = root(touch, tmax, tmax + 0.24, c) ? eph_tt_to_ut(c) : 0.0;
+        out->gamma = (b.y >= 0 ? 1.0 : -1.0) * gmin;
+        if (!axis_point(b, out->latitude, out->longitude)) {
+            double p;
+            outline_distance(b, &p);
+            b.x = std::cos(p) * (1.0 - 1e-9);
+            b.y = b.rho1 * std::sin(p) * (1.0 - 1e-9);
+            axis_point(b, out->latitude, out->longitude);
+        }
+        return 0;
+    }
+}
+
+int occultation_local(int body, int star, double jd_ut, const eph_observer* observer, int direction,
+                      double max_days, int flags, eph_local_occultation* out) {
+    if (!std::isfinite(jd_ut) || !out || !observer || (direction != 1 && direction != -1) || !(max_days > 0.0)) return -1;
+    std::memset(out, 0, sizeof *out); /* reserved fields stay zero */
+    Track tr;
+    if (!occultation_source(body, star, tr.src)) return -1;
+    const Track* t = &tr;
+    const eph_observer& o = *observer;
+    const double jd_tt = eph_ut_to_tt(jd_ut), limit = jd_tt + direction * max_days;
+    Conjunctions conj{jd_tt - direction * 0.5, direction};
+    for (;;) {
+        const int rc = conj.next(limit, tr);
+        if (rc != 0) return rc;
+        auto outer = [&](double x, double& v) {
+            LocalState s;
+            if (!local_state(t, x, o, s)) return false;
+            v = s.delta - s.L1;
+            return true;
+        };
+        auto inner = [&](double x, double& v) {
+            LocalState s;
+            if (!local_state(t, x, o, s)) return false;
+            v = s.delta - std::fabs(s.L2);
+            return true;
+        };
+        double tmax, vmin;
+        if (!minimum(outer, conj.t - 0.3, conj.t + 0.3, tmax, vmin)) return -1;
+        if (vmin >= 0.0) continue;
+        if ((tmax - jd_tt) * direction <= 0.0) continue;
+        if ((tmax - limit) * direction > 0.0) return 1;
+        double c1, c2 = 0.0, c3 = 0.0, c4;
+        if (!root(outer, tmax - 0.15, tmax, c1) || !root(outer, tmax, tmax + 0.15, c4)) return -1;
+        LocalState s, s1, s4;
+        if (!local_state(t, tmax, o, s) || !local_state(t, c1, o, s1) || !local_state(t, c4, o, s4))
+            return -1;
+        const bool up1 = horizon_margin(s1) >= 0.0, up4 = horizon_margin(s4) >= 0.0;
+        if (!up1 && !up4 && horizon_margin(s) < 0.0 && !(flags & EPH_ECLIPSE_INCLUDE_BELOW_HORIZON))
+            continue;
+        const bool total = star >= 0 || (s.L2 < 0.0 && s.delta < -s.L2);
+        if (star >= 0) {
+            c2 = c1;
+            c3 = c4;
+        } else if (total) {
+            if (!root(inner, c1, tmax, c2) || !root(inner, tmax, c4, c3)) return -1;
+        }
+        out->type = total ? EPH_ECLIPSE_TOTAL : EPH_ECLIPSE_PARTIAL;
+        out->maximum = eph_tt_to_ut(tmax);
+        out->first_contact = eph_tt_to_ut(c1);
+        out->second_contact = tt_to_ut_if(c2);
+        out->third_contact = tt_to_ut_if(c3);
+        out->fourth_contact = eph_tt_to_ut(c4);
+        /* L1 + L2 is the body's diameter there. */
+        out->magnitude = total ? 1.0 : (s.L1 - s.delta) / (s.L1 + s.L2);
+        out->altitude = s.altitude;
+        out->azimuth = s.azimuth;
+        eph_horizontal sun;
+        if (eph_horizontal_ut(EPH_SUN, out->maximum, observer, 0.0, 10.0, &sun) != 0) return -1;
+        out->sun_altitude = sun.altitude;
+        out->begin_visible = up1;
+        out->end_visible = up4;
+        return 0;
+    }
+}
+
 }  // namespace
 
 extern "C" {
@@ -936,6 +1154,29 @@ int eph_lunar_eclipse_next_ut(double jd_ut, int direction, eph_lunar_eclipse* ou
     return 0;
 }
 
+int eph_occultation_next_ut(int body, double jd_ut, int direction, double max_days,
+                            eph_occultation* out) {
+    return occultation_next(body, -1, jd_ut, direction, max_days, out);
+}
+
+int eph_star_occultation_next_ut(int star_index, double jd_ut, int direction, double max_days,
+                                 eph_occultation* out) {
+    return star_index < 0 ? -1 : occultation_next(-1, star_index, jd_ut, direction, max_days, out);
+}
+
+int eph_occultation_local_ut(int body, double jd_ut, const eph_observer* observer, int direction,
+                             double max_days, int flags, eph_local_occultation* out) {
+    return occultation_local(body, -1, jd_ut, observer, direction, max_days, flags, out);
+}
+
+int eph_star_occultation_local_ut(int star_index, double jd_ut, const eph_observer* observer,
+                                  int direction, double max_days, int flags,
+                                  eph_local_occultation* out) {
+    return star_index < 0 ? -1
+                          : occultation_local(-1, star_index, jd_ut, observer, direction, max_days,
+                                              flags, out);
+}
+
 }  // extern "C"
 
 #else /* EPHEMERIS_NO_ECLIPSES */
@@ -962,6 +1203,16 @@ int eph_solar_eclipse_local_ut(double, const eph_observer*, int, int,
     return -1;
 }
 int eph_lunar_eclipse_next_ut(double, int, eph_lunar_eclipse*) { return -1; }
+int eph_occultation_next_ut(int, double, int, double, eph_occultation*) { return -1; }
+int eph_star_occultation_next_ut(int, double, int, double, eph_occultation*) { return -1; }
+int eph_occultation_local_ut(int, double, const eph_observer*, int, double, int,
+                             eph_local_occultation*) {
+    return -1;
+}
+int eph_star_occultation_local_ut(int, double, const eph_observer*, int, double, int,
+                                  eph_local_occultation*) {
+    return -1;
+}
 
 }  // extern "C"
 

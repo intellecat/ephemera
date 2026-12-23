@@ -84,6 +84,20 @@ class LunarEclipse(Structure):
                 ("total_begin", c_double), ("total_end", c_double)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
+class Occultation(Structure):
+    _fields_ = [("maximum", c_double), ("begin", c_double), ("end", c_double),
+                ("latitude", c_double), ("longitude", c_double), ("gamma", c_double)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
+
+
+class LocalOccultation(Structure):
+    _fields_ = [("type", c_int), ("maximum", c_double),
+                ("first_contact", c_double), ("second_contact", c_double),
+                ("third_contact", c_double), ("fourth_contact", c_double),
+                ("magnitude", c_double), ("altitude", c_double), ("azimuth", c_double),
+                ("sun_altitude", c_double),
+                ("begin_visible", c_int), ("end_visible", c_int)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
+
+
 class Orbit(Structure):
     _fields_ = [("semi_major_axis", c_double), ("eccentricity", c_double), ("inclination", c_double),
                 ("node", c_double), ("perihelion", c_double),
@@ -154,6 +168,10 @@ _SIGNATURES = {
     "eph_solar_eclipse_how_ut": (I, [D, POBS, POINTER(LocalEclipseState)]),
     "eph_solar_eclipse_local_ut": (I, [D, POBS, I, I, POINTER(LocalSolarEclipse)]),
     "eph_lunar_eclipse_next_ut": (I, [D, I, POINTER(LunarEclipse)]),
+    "eph_occultation_next_ut": (I, [I, D, I, D, POINTER(Occultation)]),
+    "eph_star_occultation_next_ut": (I, [I, D, I, D, POINTER(Occultation)]),
+    "eph_occultation_local_ut": (I, [I, D, POBS, I, D, I, POINTER(LocalOccultation)]),
+    "eph_star_occultation_local_ut": (I, [I, D, POBS, I, D, I, POINTER(LocalOccultation)]),
     # searches
     "eph_longitude_crossing": (I, [I, D, D, I, D, PD]),
     "eph_longitude_crossing_ut": (I, [I, D, D, I, D, PD]),
