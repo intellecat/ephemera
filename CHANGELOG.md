@@ -2,12 +2,12 @@
 
 All notable changes to Ephemera are documented here.
 
-## 1.3.1 (npm packages only)
+## 1.3.1 (npm and Python packages only)
 
-The same code and data as 1.3.0; the C library and the other packages stay at
-1.3.0.  npm shows a package's README from its last release, so this one
-corrects the pages: the core's size (58 KB), the DE440 tables' (5.5 MB), the
-DE441 tables' accuracy (0.002″), and the occultations in the feature list.
+The same code and data as 1.3.0; the C library, Swift and Kotlin stay at
+1.3.0.  npm and PyPI show the README of the last release, so this one corrects
+the pages: the core's size (58 KB), the DE440 tables' (5.5 MB), the DE441
+tables' accuracy (0.002″), and the occultations in the feature lists.
 
 ## 1.3.0
 
