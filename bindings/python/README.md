@@ -35,8 +35,9 @@ eclipse = eph.solar_eclipse(eph.ut_to_tt(jd))         # the next solar eclipse
 
 ## Times
 
-Positions take a **UT** Julian day; searches, eclipses and orbits take
-**TT**. `utc_to_jd` converts civil time (with leap seconds) and accepts a
+Positions, houses, rise and set, longitude crossings and occultations take a
+**UT** Julian day; eclipses, orbits and the other searches take **TT** (eclipses
+also have `_ut` versions). `utc_to_jd` converts civil time (with leap seconds) and accepts a
 `datetime`:
 
 ```python
