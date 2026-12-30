@@ -29,7 +29,7 @@ const PAGES = [
   { slug: 'recipes', nav: 'Recipes', title: 'Recipes: birth chart, transits, eclipses, sunrise',
     description: 'Copy-ready programs in JavaScript, Python, Swift, Kotlin and C: birth and sidereal charts, transits, returns, eclipses, sunrise, twilight and retrogrades.' },
   { slug: 'guide', nav: 'Guide', title: 'Guide: positions, houses, ayanamsas, eclipses, stars',
-    description: 'How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, returns, rise and set, fixed stars and minor planets.' },
+    description: 'How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, occultations, returns, rise and set, fixed stars and minor planets.' },
   { slug: 'data', nav: 'Data files', title: 'Ephemeris data files: JPL DE440 and DE441 downloads',
     description: 'Compact JPL DE440 and DE441 ephemeris files for 13,000 BC to AD 17,000: which file covers which dates, download addresses and how to load them.' },
   { slug: 'accuracy', nav: 'Accuracy', title: 'Accuracy against JPL DE440, NASA and Swiss Ephemeris',
