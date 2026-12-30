@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guide: positions, houses, ayanamsas, eclipses, stars | Ephemera</title>
-<meta name="description" content="How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, returns, rise and set, fixed stars and minor planets.">
+<meta name="description" content="How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, occultations, returns, rise and set, fixed stars and minor planets.">
 <link rel="canonical" href="https://ephemera.astrologer.com.br/docs/guide/">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="Ephemera">
 <meta property="og:url" content="https://ephemera.astrologer.com.br/docs/guide/">
 <meta property="og:title" content="Guide: positions, houses, ayanamsas, eclipses, stars | Ephemera">
-<meta property="og:description" content="How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, returns, rise and set, fixed stars and minor planets.">
+<meta property="og:description" content="How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, occultations, returns, rise and set, fixed stars and minor planets.">
 <meta property="og:image" content="https://ephemera.astrologer.com.br/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/docs.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Guide: positions, houses, ayanamsas, eclipses, stars","description":"How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, returns, rise and set, fixed stars and minor planets.","url":"https://ephemera.astrologer.com.br/docs/guide/","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Ephemera","url":"https://ephemera.astrologer.com.br/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ephemera","item":"https://ephemera.astrologer.com.br/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://ephemera.astrologer.com.br/docs/guide/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Guide: positions, houses, ayanamsas, eclipses, stars","description":"How to use every Ephemera feature: positions, 22 house systems, 42 ayanamsas, eclipses, occultations, returns, rise and set, fixed stars and minor planets.","url":"https://ephemera.astrologer.com.br/docs/guide/","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Ephemera","url":"https://ephemera.astrologer.com.br/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ephemera","item":"https://ephemera.astrologer.com.br/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://ephemera.astrologer.com.br/docs/guide/"}]}]}</script>
 <script>try{document.documentElement.dataset.theme=localStorage.theme||'dark'}catch{}</script>
 </head>
 <body>
@@ -86,14 +86,14 @@ make wasm-test     # compares the modules with the native library (needs node)</
 <p>builds modules that need <strong>no imports</strong> (no WASI, no Emscripten
 runtime: <code>WebAssembly.instantiate(bytes, {})</code> is enough):</p>
 <div class="table"><table><thead><tr><th>Module</th><th>Size</th><th>brotli</th><th>Data built in</th></tr></thead><tbody><tr><td><code>build/wasm/ephemeris.wasm</code></td><td>145 KB</td><td>58 KB</td><td>none: load a file</td></tr>
-<tr><td><code>build/wasm/ephemeris-lite.wasm</code></td><td>114 KB</td><td>47 KB</td><td>none; no eclipses or stars</td></tr>
+<tr><td><code>build/wasm/ephemeris-lite.wasm</code></td><td>114 KB</td><td>47 KB</td><td>none; no eclipses, occultations or stars</td></tr>
 <tr><td><code>build/wasm/ephemeris-1as.wasm</code></td><td>228 KB</td><td>126 KB</td><td><code>eph-1as.bin</code></td></tr>
-<tr><td><code>build/wasm/ephemeris-1as-chiron.wasm</code></td><td>254 KB</td><td>151 KB</td><td><code>eph-1as-chiron.bin</code></td></tr></tbody></table></div>
+<tr><td><code>build/wasm/ephemeris-1as-chiron.wasm</code></td><td>254 KB</td><td>152 KB</td><td><code>eph-1as-chiron.bin</code></td></tr></tbody></table></div>
 <p>They ship as the npm package <strong><code>@astrologer/ephemera</code></strong> (<code>bindings/js/</code>:
 the wrapper <code>ephemeris.mjs</code>, <code>createEphemera()</code>, TypeScript types and a
 demo page; angles in degrees):</p>
 <pre tabindex="0"><code class="language-sh">make npm           # stages the package in build/npm (wasm modules, data files)
-make npm-test      # smoke-tests it with node and shows the tarball size (1.1 MB)</code></pre>
+make npm-test      # smoke-tests it with node and shows the tarball size (1.2 MB)</code></pre>
 <pre tabindex="0"><code class="language-js">import { createEphemera, Body } from '@astrologer/ephemera';
 const eph = await createEphemera();                            // 1&quot; data built in
 const jd = eph.julianDate(2026, 1, 1.5);            // UT
@@ -110,7 +110,7 @@ in Node/Deno or with pre-fetched WebAssembly bytes, use
 <p>For JPL DE440 precision (within 0.005″, 6–10× faster than the analytical
 series), install the companion data package <strong><code>@astrologer/ephemera-de440</code></strong>
 (<code>bindings/js-de440/</code>), which ships all 12 pure-Chebyshev century files
-(<code>1550–2650</code>, ~488 KB per full century, 5.3 MB total):</p>
+(<code>1550–2650</code>, ~500 KB per full century, 5.5 MB total):</p>
 <pre tabindex="0"><code class="language-sh">npm install @astrologer/ephemera @astrologer/ephemera-de440</code></pre>
 <pre tabindex="0"><code class="language-js">import { createEphemeraSync, Body } from '@astrologer/ephemera';
 import { loadDe440Sync } from '@astrologer/ephemera-de440';
