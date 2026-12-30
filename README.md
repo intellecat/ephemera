@@ -67,7 +67,7 @@ eph.position(Body.Moon, jd);              // { longitude: 74.23, latitude: 5.05,
 | Licence | **MIT** | AGPL or paid commercial licence |
 | WebAssembly core | **145 KB (58 KB brotli)** | 425 KB (174 KB brotli), `@swisseph/browser` |
 | Data for ~0.5″ planets and Moon | **83 KB, 1550–2650** | none (Moshier mode), but up to 3.2″ off |
-| High-precision data, 1550–2650 | 0.002″: 5.3 MB (`@astrologer/ephemera-de440`) | about 2 MB per 600 years |
+| High-precision data, 1550–2650 | 0.002″: 5.5 MB (`@astrologer/ephemera-de440`) | about 2 MB per 600 years |
 | WASM speed (DE440) | **~2 µs / position** | ~5.5 µs / position |
 | 13,000 BC – AD 17,000 at 0.002″ | **112 MB** (npm: 3000 BC – AD 3000, 17.7 MB) | 118 MB |
 | Sidereal time at AD 0 / 3000 BC | **0.4″ / 10″** | 5′ / 40′ |
@@ -149,6 +149,7 @@ eph_position_apparent_ut(EPH_MOON, jd, &moon);         /* radians, AU, per day *
 | **Positions** | Sun, Moon, planets and Pluto: geocentric, topocentric or heliocentric, apparent places, speeds and retrogrades. Ceres, Pallas, Juno, Vesta, Chiron and 1,083 more asteroids, centaurs and TNOs |
 | **Astrology** | 22 house systems, the Vertex and co-ascendants, 42 ayanamsas and custom ones, nodes and Lilith, Uranian points, returns, ingresses and stations, midpoints |
 | **Eclipses** | Solar (global, local, path width, horizon) and lunar, with saros numbers |
+| **Occultations** | The Moon hiding a planet, asteroid or star: anywhere, or from a place with contact times |
 | **Sky** | Rise, set and transit with refraction, azimuth and altitude, phase, elongation and magnitude, 411 named stars, planetary orbits, nodes and apsides |
 | **Time and frames** | UTC with leap seconds, ΔT, sidereal time, equation of time, nutation and obliquity, ecliptic ↔ equatorial |
 
@@ -163,7 +164,7 @@ Load one planetary file; everything else is optional.
 | `eph-1as.bin` (built into the npm default) | 83 KB | ~0.5″ | planets, Sun, Moon, Pluto, 1550–2650 |
 | `eph-01as.bin` | 160 KB | ~0.2″ | the same |
 | `eph-full.bin` | 323 KB | ~0.15″ | the same |
-| `de440/de440-YEAR.bin` (`@astrologer/ephemera-de440`) | ~488 KB per century | 0.002″ (0.0002″ median) | pure-Chebyshev DE440, per century |
+| `de440/de440-YEAR.bin` (`@astrologer/ephemera-de440`) | ~500 KB per century | 0.002″ (0.0002″ median) | pure-Chebyshev DE440, per century |
 | `de441/de441-YEAR.bin` (`@astrologer/ephemera-de441`) | ~3.6 MB per millennium | 0.002″ (0.0002″ median) | DE441 outside 1550–2650: 3000 BC – AD 3000 on npm, 13,000 BC – AD 17,000 in the release |
 | `eph-chiron.bin`, `eph-asteroids.bin` | 26 KB, 254 KB | 0.02″ | Chiron; Ceres to Vesta and Chiron, 1600–2500 |
 | `eph-stars.bin` | 21 KB | 0.015″ | 411 named stars |

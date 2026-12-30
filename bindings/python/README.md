@@ -13,7 +13,7 @@ Linux, macOS and Windows; Python 3.9+.
 - **Small:** the planets, the Moon and Chiron are built in (109 KB); more
   data files come with the package.
 - **Complete for astrology:** 22 house systems, 42 ayanamsas, nodes and
-  Lilith, Uranian points, eclipses, returns and stations, sidereal
+  Lilith, Uranian points, eclipses, occultations, returns and stations, sidereal
   returns, planetary nodes and apsides, and 411 fixed stars.
 - **Independently verified** against JPL, NASA's eclipse canon and
   India's official ephemeris. See the

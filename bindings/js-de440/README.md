@@ -6,7 +6,7 @@ Pure-Chebyshev **NASA JPL DE440** century tables (`1550–2650`) for [`@astrolog
 
 - **JPL accuracy:** within 0.005″ of DE440 over 1550–2650 (median 0.001″).
 - **Fast:** pure Chebyshev polynomials with zero VSOP87D or ELP2000-82B evaluation — roughly **6–10× faster** than Ephemera's analytical series (~2 µs per body position in WebAssembly, ~27 ms synchronous startup for four centuries).
-- **Pay only for the centuries you need:** 12 self-contained files (~488 KB per full century, 243 KB for the 1550 and 2600 half-centuries; 5.3 MB total).
+- **Pay only for the centuries you need:** 12 self-contained files (~500 KB per full century, 249 KB for the 1550 and 2600 half-centuries; 5.5 MB total).
 
 ## Install
 
@@ -23,7 +23,7 @@ import { createEphemera, Body } from '@astrologer/ephemera';
 import { loadDe440 } from '@astrologer/ephemera-de440';
 
 const eph = await createEphemera({ module: 'core' });
-await loadDe440(eph, { from: 1900, to: 2100 }); // loads 1900 + 2000 (~975 KB)
+await loadDe440(eph, { from: 1900, to: 2100 }); // loads 1900 + 2000 (~1 MB)
 
 const jd = eph.julianDate(2026, 6, 21.5);
 const moon = eph.position(Body.Moon, jd);
@@ -64,13 +64,13 @@ Each DE440 table provides **Sun, Moon, Mercury, Venus, Earth, Mars, Jupiter, Sat
 `{ from, to }` uses a **half-open range `[from, to)`** — `to` is exclusive:
 - `{ from: 1900, to: 2100 }` loads `[1900, 2000]` (covers `1900-01-01` through `2099-12-31`).
 - To include dates in the year `2100` itself, pass `{ from: 1900, to: 2101 }` or `{ centuries: [1900, 2000, 2100] }`.
-- Omitting options loads all 12 files (`1550–2650`, 5.3 MB).
+- Omitting options loads all 12 files (`1550–2650`, 5.5 MB).
 
 | Century key | File | Span | Raw size |
 |---|---|---|---|
-| `1550` | `data/de440-1550.bin` | 1550–1600 | 243 KB |
-| `1600` .. `2500` (10 files) | `data/de440-YEAR.bin` | `YEAR`–`YEAR+100` | ~488 KB each (~473 KB brotli) |
-| `2600` | `data/de440-2600.bin` | 2600–2650 | 243 KB |
+| `1550` | `data/de440-1550.bin` | 1550–1600 | 249 KB |
+| `1600` .. `2500` (10 files) | `data/de440-YEAR.bin` | `YEAR`–`YEAR+100` | ~500 KB each (~485 KB brotli) |
+| `2600` | `data/de440-2600.bin` | 2600–2650 | 249 KB |
 
 All 12 files have continuous boundaries across century edges (`1900`, `2000`, `2100`, etc.) with no position jumps.
 

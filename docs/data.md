@@ -9,11 +9,11 @@ need another file only for more precision, other dates, or more bodies:
 
 | You want | File | Address |
 |---|---|---|
-| 1550–2650, to 0.005″ | `de440-YEAR.bin`, one per century: 1550, 1600, 1700 … 2600 | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.2.0/data/` |
-| 3000 BC – AD 3000 | `de441-m3000`, `-m2000`, `-m1000`, `-0`, `-1000` (to 1550), `-2650` (to 3000) `.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/` |
-| 13,000 BC – AD 17,000 | `de441-m13000.bin` … `de441-m4000.bin`, `de441-3000.bin` … `de441-16000.bin`, one per 1,000 years | `https://github.com/intellecat/ephemera/releases/download/1.2.0/` |
-| Named stars; Ceres to Vesta | `eph-stars.bin`, `eph-asteroids.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.2.0/data/` |
-| 180 minor planets; numbers 1–1000 | `eph-minor.bin`, `eph-minor-1000.bin` | `https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.2.0/data/` |
+| 1550–2650, to 0.005″ | `de440-YEAR.bin`, one per century: 1550, 1600, 1700 … 2600 | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.3.0/data/` |
+| 3000 BC – AD 3000 | `de441-m3000`, `-m2000`, `-m1000`, `-0`, `-1000` (to 1550), `-2650` (to 3000) `.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/` |
+| 13,000 BC – AD 17,000 | `de441-m13000.bin` … `de441-m4000.bin`, `de441-3000.bin` … `de441-16000.bin`, one per 1,000 years | `https://github.com/intellecat/ephemera/releases/download/1.3.0/` |
+| Named stars; Ceres to Vesta | `eph-stars.bin`, `eph-asteroids.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.3.0/data/` |
+| 180 minor planets; numbers 1–1000 | `eph-minor.bin`, `eph-minor-1000.bin` | `https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.3.0/data/` |
 
 A file is named after its first year; `m` means minus, and year 0 is 1 BC, so
 `de441-m1000.bin` covers 1001 BC to 1 BC.  Web pages can load the CDN
@@ -31,7 +31,7 @@ the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):
 import { createEphemera, Body } from '@astrologer/ephemera';
 
 const eph = await createEphemera();
-const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/de441-m1000.bin';
+const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/de441-m1000.bin';
 const ok = eph.loadData(new Uint8Array(await (await fetch(url)).arrayBuffer()));
 if (!ok) throw new Error('not a valid data file');
 
@@ -44,7 +44,7 @@ const moon = eph.position(Body.Moon, eph.julianDate(-100, 1, 1));
 import urllib.request
 import ephemera as eph
 
-url = "https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.2.0/data/de441-m1000.bin"
+url = "https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/de441-m1000.bin"
 urllib.request.urlretrieve(url, "de441-m1000.bin")      # once
 assert eph.load_data("de441-m1000.bin")                 # a path or bytes
 
@@ -100,13 +100,13 @@ table does not cover.
 | File                         | Size   | brotli | Contents                                      |
 |------------------------------|--------|--------|-----------------------------------------------|
 | `data/eph-1as.bin`           | 83 KB  | 68 KB  | series truncated to ~0.5″ (4,719 terms)       |
-| `data/eph-01as.bin`          | 160 KB | 124 KB | series truncated to ~0.2″ (14,176 terms)      |
+| `data/eph-01as.bin`          | 160 KB | 123 KB | series truncated to ~0.2″ (14,176 terms)      |
 | `data/eph-full.bin`          | 323 KB | 238 KB | the full series (34,530 terms)                |
 | `data/eph-*-chiron.bin`      | +26 KB | +25 KB | each level above with Chiron (1600–2500)      |
 | `data/eph-chiron.bin`        | 26 KB  | 25 KB  | Chiron alone, to add to any series file       |
 | `data/eph-asteroids.bin`     | 254 KB | 254 KB | Ceres, Pallas, Juno, Vesta, Chiron, 1600–2500 |
 | `data/eph-stars.bin`         | 21 KB  | 16 KB  | 410 named stars and the Galactic Center       |
-| `data/de440/de440-YEAR.bin`  | ~488 KB each | ~473 KB | pure-Chebyshev DE440 for YEAR..YEAR+100, ~0.002″ |
+| `data/de440/de440-YEAR.bin`  | ~500 KB each | ~485 KB | pure-Chebyshev DE440 for YEAR..YEAR+100, ~0.002″ |
 
 Chiron comes three ways with the same data: inside a series file
 (`eph-1as-chiron.bin`), as its own file next to one (`eph-chiron.bin`),
@@ -125,7 +125,7 @@ typed sections used in place after loading, with a CRC-32, so a damaged
 or mismatched file is rejected rather than giving wrong positions.
 
 **DE440 tables.**  `data/de440/` holds one file per century (1550–1600,
-1600–1700, …, 2600–2650; 5.3 MB in all, also published on npm as
+1600–1700, …, 2600–2650; 5.5 MB in all, also published on npm as
 `@astrologer/ephemera-de440`): load the ones you need, side by side.
 Each (table format 4) stores **pure Chebyshev polynomials** fitted directly to JPL DE440 in
 fixed-length segments with one absolute quantization step per body and a fixed
