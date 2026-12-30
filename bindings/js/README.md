@@ -76,7 +76,7 @@ Built as a drop-in, **MIT-licensed alternative to Swiss Ephemeris** for commerci
 | **License** | **MIT** (free for commercial & closed-source apps) | AGPL or paid commercial license |
 | **WASM core (brotli)** | **58 KB** (`0` runtime imports) | 174 KB |
 | **Built-in data (1550–2650)** | **83 KB** (~0.5″ planets, Sun, Moon, Pluto) | Moshier mode (up to 3.2″ Moon, 2.5″ Pluto error) |
-| **High-precision DE440** | **within 0.005″**, ~488 KB/century (`@astrologer/ephemera-de440`) | ~2 MB per 600 years (`.se1`) |
+| **High-precision DE440** | **within 0.005″**, ~500 KB/century (`@astrologer/ephemera-de440`) | ~2 MB per 600 years (`.se1`) |
 | **WASM speed (DE440)** | **~2 µs / position** (~200k Moon calls in 0.42 s) | ~5.5 µs / position (~1.1 s) |
 | **13,000 BC – AD 17,000 at 0.002″** | **112 MB** (`@astrologer/ephemera-de441`: 3000 BC – AD 3000, 17.7 MB) | 118 MB |
 | **Far from 2000** | **sidereal time 10″ at 3000 BC; all of NASA's eclipses found** | 40′; skips some after AD 12,000 |
@@ -99,7 +99,7 @@ import { loadDe440 } from '@astrologer/ephemera-de440';
 
 // Use module: '1as-chiron' if you also want automatic fallback outside 1900–2100
 const eph = await createEphemera({ module: 'core', data: ['asteroids', 'stars'] });
-await loadDe440(eph, { from: 1900, to: 2100 });         // loads 1900 + 2000 (~975 KB)
+await loadDe440(eph, { from: 1900, to: 2100 });         // loads 1900 + 2000 (~1 MB)
 
 const moon = eph.position(Body.Moon, eph.julianDate(2026, 6, 21.5));
 ```
@@ -163,10 +163,10 @@ const regulus = eph.starPosition(eph.starFind('Regulus'), jd); // 150.20° (0°1
 
 | `module` | Size (brotli) | Built-in data |
 |---|---|---|
-| `'1as'` *(default)* | **125 KB** | ~0.5″ planets, Sun, Moon, Pluto (1550–2650) |
+| `'1as'` *(default)* | **126 KB** | ~0.5″ planets, Sun, Moon, Pluto (1550–2650) |
 | `'1as-chiron'` | **152 KB** | the same + Chiron |
 | `'core'` | **58 KB** | none — pair with `data` or `@astrologer/ephemera-de440` |
-| `'lite'` | **47 KB** | none; omits eclipses & fixed stars |
+| `'lite'` | **47 KB** | none; omits eclipses, occultations & fixed stars |
 
 **Packaged `data` names:** `'1as'`, `'01as'` (~0.2″), `'chiron'`, `'1as-chiron'`, `'01as-chiron'`, `'asteroids'` (Ceres, Pallas, Juno, Vesta, Chiron; 1600–2500), `'stars'` (411 named stars + Galactic Center). Raw `Uint8Array` buffers work in `data` or `eph.loadData(bytes)`.
 
@@ -182,6 +182,7 @@ const regulus = eph.starPosition(eph.starFind('Regulus'), jd); // 150.20° (0°1
 | **Houses & zodiac** | `ascMc`, `houses`, `housesInfo`, `houseAngles`, `housePosition`, `ayanamsa`, `ayanamsaCustom`, `ayanamsaLahiri`, `ayanamsaName` |
 | **Horizon & rise/set** | `refraction`, `equatorialToHorizontal`, `horizontal`, `starHorizontal`, `riseSet`, `starRiseSet` |
 | **Eclipses** | `solarEclipse[UT]`, `solarEclipseLocal[UT]`, `solarEclipseWhere[UT]`, `solarEclipseHow[UT]`, `lunarEclipse[UT]` |
+| **Occultations** | `occultation`, `occultationLocal`, `starOccultation`, `starOccultationLocal` |
 | **Event searches** | `longitudeCrossing`, `heliocentricCrossing`, `nodeCrossing`, `station` |
 | **Stars & minor planets** | `starFind`, `starCount`, `starName`, `starDesignation`, `starMagnitude`, `starPosition`, `minorBody`, `minorCount`, `minorList` |
 | **Utilities** | `midpoint`, `splitLongitude` |

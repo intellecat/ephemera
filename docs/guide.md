@@ -61,9 +61,9 @@ runtime: `WebAssembly.instantiate(bytes, {})` is enough):
 | Module                                 | Size   | brotli | Data built in               |
 |----------------------------------------|--------|--------|-----------------------------|
 | `build/wasm/ephemeris.wasm`            | 145 KB | 58 KB  | none: load a file           |
-| `build/wasm/ephemeris-lite.wasm`       | 114 KB | 47 KB  | none; no eclipses or stars  |
+| `build/wasm/ephemeris-lite.wasm`       | 114 KB | 47 KB  | none; no eclipses, occultations or stars |
 | `build/wasm/ephemeris-1as.wasm`        | 228 KB | 126 KB | `eph-1as.bin`               |
-| `build/wasm/ephemeris-1as-chiron.wasm` | 254 KB | 151 KB | `eph-1as-chiron.bin`        |
+| `build/wasm/ephemeris-1as-chiron.wasm` | 254 KB | 152 KB | `eph-1as-chiron.bin`        |
 
 They ship as the npm package **`@astrologer/ephemera`** (`bindings/js/`:
 the wrapper `ephemeris.mjs`, `createEphemera()`, TypeScript types and a
@@ -71,7 +71,7 @@ demo page; angles in degrees):
 
 ```sh
 make npm           # stages the package in build/npm (wasm modules, data files)
-make npm-test      # smoke-tests it with node and shows the tarball size (1.1 MB)
+make npm-test      # smoke-tests it with node and shows the tarball size (1.2 MB)
 ```
 
 ```js
@@ -98,7 +98,7 @@ in Node/Deno or with pre-fetched WebAssembly bytes, use
 For JPL DE440 precision (within 0.005″, 6–10× faster than the analytical
 series), install the companion data package **`@astrologer/ephemera-de440`**
 (`bindings/js-de440/`), which ships all 12 pure-Chebyshev century files
-(`1550–2650`, ~488 KB per full century, 5.3 MB total):
+(`1550–2650`, ~500 KB per full century, 5.5 MB total):
 
 ```sh
 npm install @astrologer/ephemera @astrologer/ephemera-de440

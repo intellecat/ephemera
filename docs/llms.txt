@@ -1,6 +1,6 @@
 # Ephemera
 
-> MIT-licensed ephemeris library for astrology and astronomy (planets, houses, ayanamsas, eclipses, stars, rise/set). A C core with JavaScript/WebAssembly, Python, Swift and Kotlin bindings. It is an alternative to Swiss Ephemeris with its own API: do not write `swe_` calls or reuse Swiss Ephemeris numbers.
+> MIT-licensed ephemeris library for astrology and astronomy (planets, houses, ayanamsas, eclipses, occultations, stars, rise/set). A C core with JavaScript/WebAssembly, Python, Swift and Kotlin bindings. It is an alternative to Swiss Ephemeris with its own API: do not write `swe_` calls or reuse Swiss Ephemeris numbers.
 
 - JavaScript/TypeScript: `npm install @astrologer/ephemera`
 - Python: `pip install pyephemera`, then `import ephemera as eph`
