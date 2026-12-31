@@ -29,16 +29,16 @@ import ephemera as eph
 jd = eph.julian_date(2026, 1, 1.5)                    # 1 Jan 2026, 12:00 UT
 moon = eph.position(eph.Body.MOON, jd)                # degrees, AU, per day
 cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)  # London
-lahiri = eph.ayanamsa(eph.Ayanamsa.LAHIRI, eph.ut_to_tt(jd))        # subtract, with the nutation, for sidereal
-eclipse = eph.solar_eclipse(eph.ut_to_tt(jd))         # the next solar eclipse
+lahiri = eph.ayanamsa(eph.Ayanamsa.LAHIRI, jd)        # subtract, with the nutation, for sidereal
+eclipse = eph.solar_eclipse_ut(jd)                    # the next solar eclipse
+station = eph.station_ut(eph.Body.MERCURY, jd)        # when Mercury next turns
 ```
 
 ## Times
 
-Positions, houses, rise and set, longitude crossings and occultations take a
-**UT** Julian day; eclipses, orbits and the other searches take **TT** (eclipses
-also have `_ut` versions). `utc_to_jd` converts civil time (with leap seconds) and accepts a
-`datetime`:
+Times are **UT** Julian days. Functions with a `jd_tt` argument take TT and have
+a `_ut` version (`station_ut`, `orbit_ut`, `solar_eclipse_ut`). `utc_to_jd`
+converts civil time (with leap seconds) and accepts a `datetime`:
 
 ```python
 from datetime import datetime
@@ -56,12 +56,18 @@ The 1″ series with Chiron is built in. The package also carries:
 eph.load_package_data("stars")       # 411 named stars, star-based ayanamsas
 eph.load_package_data("asteroids")   # Ceres, Pallas, Juno, Vesta (1600–2500)
 eph.load_package_data("01as")        # the 0.2″ series
-eph.load_data("de440-2000.bin")      # any file from the repository, by path or bytes
 ```
 
-The DE440 tables (0.002″) and the minor-planet files (1,000+ asteroids,
-1900–2100) are downloads, as are the DE441 tables for 13,000 BC – AD 17,000:
-see [getting the files](https://github.com/intellecat/ephemera/blob/main/docs/data.md#getting-the-files).
+More precision, other dates and 1,000+ minor planets are downloaded once and cached:
+
+```python
+eph.download("de440", 1900, 2100)    # JPL DE440, 0.002″ (1550–2650)
+eph.download("de441", -800, 100)     # 13,000 BC – AD 17,000
+eph.download("minor")                # 180 minor planets, 1900–2100
+```
+
+`data_files()` lists what is loaded. Details: [data
+files](https://github.com/intellecat/ephemera/blob/main/docs/data.md#downloading-from-python).
 Loaded data is shared by the whole process.
 
 ## Documentation

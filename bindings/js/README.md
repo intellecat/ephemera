@@ -149,7 +149,7 @@ const eph = await createEphemera({ data: ['stars'] });
 const jd = eph.julianDate(2026, 6, 21.5);
 
 // Retrograde stations, tropical ingresses & exact sidereal returns
-const station  = eph.station(Body.Mercury, eph.utToTt(jd));
+const station  = eph.stationUT(Body.Mercury, jd);
 const equinox  = eph.longitudeCrossing(Body.Sun, 0, jd);
 const sidereal = eph.longitudeCrossing(Body.Sun, 0, jd, 1, 400, { ayanamsa: Ayanamsa.Lahiri });
 
@@ -176,14 +176,14 @@ const regulus = eph.starPosition(eph.starFind('Regulus'), jd); // 150.20° (0°1
 
 | Category | Methods |
 |---|---|
-| **Setup & data** | `createEphemera`, `createEphemeraSync`, `fromWasm`, `fromWasmSync`, `loadData`, `unloadData`, `loadEmbedded`, `version`, `VERSION` |
+| **Setup & data** | `createEphemera`, `createEphemeraSync`, `fromWasm`, `fromWasmSync`, `loadData`, `unloadData`, `loadEmbedded`, `dataFiles`, `version`, `VERSION` |
 | **Time & frames** | `julianDate`, `calendarDate`, `utcToJd`, `deltaT`, `utToTt`, `ttToUt`, `tdbMinusTt`, `siderealTime`, `equationOfTime`, `meanObliquity`, `trueObliquity`, `nutation`, `eclipticToEquatorial`, `eclipticToEquatorialSpeed` |
-| **Positions & orbits** | `position`, `positionTT`, `heliocentric`, `topocentric`, `phenomena`, `orbit`, `bodyName` |
+| **Positions & orbits** | `position`, `positionTT`, `heliocentric[UT]`, `topocentric`, `phenomena[UT]`, `orbit[UT]`, `bodyName` |
 | **Houses & zodiac** | `ascMc`, `houses`, `housesInfo`, `houseAngles`, `housePosition`, `ayanamsa`, `ayanamsaCustom`, `ayanamsaLahiri`, `ayanamsaName` |
 | **Horizon & rise/set** | `refraction`, `equatorialToHorizontal`, `horizontal`, `starHorizontal`, `riseSet`, `starRiseSet` |
 | **Eclipses** | `solarEclipse[UT]`, `solarEclipseLocal[UT]`, `solarEclipseWhere[UT]`, `solarEclipseHow[UT]`, `lunarEclipse[UT]` |
 | **Occultations** | `occultation`, `occultationLocal`, `starOccultation`, `starOccultationLocal` |
-| **Event searches** | `longitudeCrossing`, `heliocentricCrossing`, `nodeCrossing`, `station` |
+| **Event searches** | `longitudeCrossing`, `heliocentricCrossing[UT]`, `nodeCrossing[UT]`, `station[UT]` |
 | **Stars & minor planets** | `starFind`, `starCount`, `starName`, `starDesignation`, `starMagnitude`, `starPosition`, `minorBody`, `minorCount`, `minorList` |
 | **Utilities** | `midpoint`, `splitLongitude` |
 

@@ -12,8 +12,8 @@ import io.github.intellecat.ephemera.*
 val jd = Ephemera.julianDate(2026, 1, 1.5)                    // 1 Jan 2026, 12:00 UT
 val moon = Ephemera.position(Body.MOON, jd)!!                 // degrees, AU, per day
 val cusps = Ephemera.houses(jd, -0.1278, 51.5074, HouseSystem.PLACIDUS)
-val lahiri = Ephemera.ayanamsa(Ayanamsa.LAHIRI, Ephemera.utToTt(jd))
-val eclipse = Ephemera.solarEclipse(Ephemera.utToTt(jd))
+val lahiri = Ephemera.ayanamsa(Ayanamsa.LAHIRI, jd)
+val eclipse = Ephemera.solarEclipseUt(jd)
 val now = Ephemera.julianDates(System.currentTimeMillis())    // TT and UT of an instant
 ```
 

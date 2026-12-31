@@ -101,7 +101,7 @@ const eph = await createEphemera();                                   // or crea
 const jd = eph.julianDate(2026, 1, 1.5);                              // UT
 const sun = eph.position(Body.Sun, jd);                               // degrees, AU, per day
 const cusps = eph.houses(jd, -0.1278, 51.5074, HouseSystem.Placidus); // London
-const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, eph.utToTt(jd));         // subtract, with the nutation, for sidereal
+const lahiri = eph.ayanamsa(Ayanamsa.Lahiri, jd);                     // subtract, with the nutation, for sidereal
 const eclipse = eph.solarEclipseUT(jd);                               // the next solar eclipse (UT)
 ```
 

@@ -133,8 +133,9 @@ Compile with `cc chart.c -Iinclude build/libephemeris.a -lstdc++ -lm`.
 1. **Degrees and AU**, except in C, which uses radians.  Longitude is
    east-positive and comes before latitude.
 2. **Times are Julian days.**  Positions, houses and rise/set take UT.
-   Functions documented with a TT argument (`ayanamsa`, `phenomena`, `station`,
-   `orbit`) need `utToTt(jd)`.
+   Functions documented with a TT argument (`phenomena`, `station`, `orbit`) have a
+   UT version: `stationUT`, `station_ut`, `stationUt`, or `station(_:jdUT:)` in
+   Swift.  `ayanamsa` and `nutation` do as well with UT.
 3. **From local time**, convert to UTC first, then use `utcToJd`; it handles leap
    seconds and returns both UT and TT.
 4. **No result means `null`, `None` or `nil`** (a non-zero return in C): a body

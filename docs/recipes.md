@@ -614,8 +614,7 @@ same for stars.
 
 ## Retrograde periods
 
-`station` finds the next time a planet turns.  It takes and returns TT, so convert
-both ways: Mercury in 2026.
+`stationUT` finds the next time a planet turns: Mercury in 2026.
 
 ```text
 2026-02-26 turns retrograde
@@ -634,10 +633,10 @@ import { createEphemera, Body } from '@astrologer/ephemera';
 const eph = await createEphemera();
 const isoDate = (jd) => new Date((jd - 2440587.5) * 86400000).toISOString().slice(0, 10);
 
-let tt = eph.utToTt(eph.julianDate(2026, 1, 1));
-const end = eph.utToTt(eph.julianDate(2027, 1, 1));
-for (let s; (s = eph.station(Body.Mercury, tt)) && s.jd < end; tt = s.jd + 1)
-  console.log(isoDate(eph.ttToUt(s.jd)), 'turns', s.turns);
+let jd = eph.julianDate(2026, 1, 1);
+const end = eph.julianDate(2027, 1, 1);
+for (let s; (s = eph.stationUT(Body.Mercury, jd)) && s.jd < end; jd = s.jd + 1)
+  console.log(isoDate(s.jd), 'turns', s.turns);
 ```
 
 **Python**
@@ -646,11 +645,11 @@ for (let s; (s = eph.station(Body.Mercury, tt)) && s.jd < end; tt = s.jd + 1)
 from datetime import datetime, timedelta, timezone
 import ephemera as eph
 
-tt, end = eph.ut_to_tt(eph.julian_date(2026, 1, 1)), eph.ut_to_tt(eph.julian_date(2027, 1, 1))
-while (s := eph.station(eph.Body.MERCURY, tt)) and s.jd < end:
-    date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=eph.tt_to_ut(s.jd) - 2440587.5)
+jd, end = eph.julian_date(2026, 1, 1), eph.julian_date(2027, 1, 1)
+while (s := eph.station_ut(eph.Body.MERCURY, jd)) and s.jd < end:
+    date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=s.jd - 2440587.5)
     print(date.date(), "turns", s.turns)
-    tt = s.jd + 1
+    jd = s.jd + 1
 ```
 
 **Swift**
@@ -662,12 +661,12 @@ import Foundation
 let iso = ISO8601DateFormatter()
 iso.formatOptions = [.withFullDate]
 
-var tt = Ephemera.utToTT(Ephemera.julianDate(2026, 1, 1))
-let end = Ephemera.utToTT(Ephemera.julianDate(2027, 1, 1))
-while let s = Ephemera.station(.mercury, jdTT: tt), s.jd < end {
-    let date = Date(timeIntervalSince1970: (Ephemera.ttToUT(s.jd) - 2440587.5) * 86400)
+var jd = Ephemera.julianDate(2026, 1, 1)
+let end = Ephemera.julianDate(2027, 1, 1)
+while let s = Ephemera.station(.mercury, jdUT: jd), s.jd < end {
+    let date = Date(timeIntervalSince1970: (s.jd - 2440587.5) * 86400)
     print(iso.string(from: date), "turns", s.turnsRetrograde ? "retrograde" : "direct")
-    tt = s.jd + 1
+    jd = s.jd + 1
 }
 ```
 
@@ -677,13 +676,13 @@ while let s = Ephemera.station(.mercury, jdTT: tt), s.jd < end {
 import io.github.intellecat.ephemera.*
 import java.time.Instant
 
-var tt = Ephemera.utToTt(Ephemera.julianDate(2026, 1, 1.0))
-val end = Ephemera.utToTt(Ephemera.julianDate(2027, 1, 1.0))
+var jd = Ephemera.julianDate(2026, 1, 1.0)
+val end = Ephemera.julianDate(2027, 1, 1.0)
 while (true) {
-    val s = Ephemera.station(Body.MERCURY, tt)?.takeIf { it.jd < end } ?: break
-    val date = Instant.ofEpochMilli(((Ephemera.ttToUt(s.jd) - 2440587.5) * 86400000).toLong()).toString().take(10)
+    val s = Ephemera.stationUt(Body.MERCURY, jd)?.takeIf { it.jd < end } ?: break
+    val date = Instant.ofEpochMilli(((s.jd - 2440587.5) * 86400000).toLong()).toString().take(10)
     println("$date turns ${if (s.turnsRetrograde) "retrograde" else "direct"}")
-    tt = s.jd + 1
+    jd = s.jd + 1
 }
 ```
 
@@ -695,15 +694,15 @@ while (true) {
 
 int main(void) {
     if (eph_load_file("data/eph-1as.bin") != 0) return 1;
-    double tt = eph_ut_to_tt(eph_julian_date(2026, 1, 1)), jd;
-    const double end = eph_ut_to_tt(eph_julian_date(2027, 1, 1));
+    double from = eph_julian_date(2026, 1, 1), jd;
+    const double end = eph_julian_date(2027, 1, 1);
     int turns;
-    while ((turns = eph_station(EPH_MERCURY, tt, +1, end - tt, &jd)) > 0) {
+    while ((turns = eph_station_ut(EPH_MERCURY, from, +1, end - from, &jd)) > 0) {
         int y, m;
         double d;
-        eph_calendar_date(eph_tt_to_ut(jd), &y, &m, &d);
+        eph_calendar_date(jd, &y, &m, &d);
         printf("%d-%02d-%02d turns %s\n", y, m, (int)d, turns == 1 ? "retrograde" : "direct");
-        tt = jd + 1;
+        from = jd + 1;
     }
     return 0;
 }
