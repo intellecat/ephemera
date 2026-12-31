@@ -11,6 +11,9 @@ internal object Native {
     @JvmStatic external fun loadFile(path: String): Int
     @JvmStatic external fun loadEmbedded(): Int
     @JvmStatic external fun unloadData()
+    @JvmStatic external fun dataFileCount(): Int
+    @JvmStatic external fun dataFileInfo(index: Int): DoubleArray?
+    @JvmStatic external fun dataFileDescription(index: Int): String
 
     @JvmStatic external fun julianDate(year: Int, month: Int, day: Double): Double
     @JvmStatic external fun calendarDate(jd: Double): DoubleArray

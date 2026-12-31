@@ -622,6 +622,11 @@ int eph_heliocentric_tt(int body, double jd_tt, double* lon, double* lat,
     return 0;
 }
 
+int eph_heliocentric_ut(int body, double jd_ut, double* lon, double* lat,
+                        double* distance) {
+    return eph_heliocentric_tt(body, eph_ut_to_tt(jd_ut), lon, lat, distance);
+}
+
 int eph_position_topocentric_tt(int body, double jd_tt, double jd_ut,
                                 const eph_observer* observer,
                                 eph_position* out) {

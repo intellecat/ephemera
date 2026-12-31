@@ -60,17 +60,23 @@ for t, ut_, tt_ in (("mod", U, T), ("anc", UA, TA)):
         body = ("_", b, "B")
         c(f"{t}.topo{b}", "topocentric", body, ut, *MADRID, HIGH)
         c(f"{t}.phen{b}", "phenomena", body, tt)
+        c(f"{t}.phenu{b}", "phenomenaUT", body, ut)
         c(f"{t}.hor{b}", "horizontal", body, ut, *MADRID, HIGH)
         for e in ("rise", "set", "upperTransit", "lowerTransit"):
             c(f"{t}.rs{b}{e}", "riseSet", body, ("event", e, "E"), ut, *MADRID)
         c(f"{t}.node{b}", "nodeCrossing", body, tt, ("direction", 1, "I"), ("maxDays", 800.0, 0))
+        c(f"{t}.unode{b}", "nodeCrossingUT", body, ut, ("direction", 1, "I"), ("maxDays", 800.0, 0))
         c(f"{t}.lc{b}", "longitudeCrossing", body, ("longitude", 100.0, 0), ut, ("direction", -1, "I"), ("maxDays", 900.0, 0))
     mars = ("_", "Mars", "B")
     c(t + ".helio", "heliocentric", mars, tt)
     c(t + ".hc", "heliocentricCrossing", mars, ("longitude", 10.0, 0), tt)
     c(t + ".station", "station", ("_", "Mercury", "B"), tt)
+    c(t + ".heliou", "heliocentricUT", mars, ut)
+    c(t + ".hcu", "heliocentricCrossingUT", mars, ("longitude", 10.0, 0), ut)
+    c(t + ".ustation", "stationUT", ("_", "Mercury", "B"), ut)
     for m in ("mean", "osculating"):
         c(f"{t}.orbit{m}", "orbit", mars, tt, ("method", m, "M"))
+        c(f"{t}.orbitu{m}", "orbitUT", mars, ut, ("method", m, "M"))
 
     for i in range(22):
         c(f"{t}.h{i}", "housesInfo", ut, *MADRID, ("system", i, "H"))
@@ -113,6 +119,7 @@ c("split", "splitLongitude", ("_", 123.456, 0))
 c("hpos", "housePosition", ("cusps", "cusps", "C"), ("longitude", 200.0, 0))
 c("minor", "minorBody", ("_", "Eros", "S"))
 c("minorL", "minorList")
+c("files", "dataFiles")
 for name in ("starMagnitude", "starName", "starDesignation"):
     c(name, name, ("_", 100, "I"))
 c("starFind", "starFind", ("_", "Regulus", "S"))
@@ -136,6 +143,10 @@ for ay, k in (("sys", dict(js="0", py="e.Ayanamsa.LAHIRI", swift=".system(.lahir
         py=f"heliocentric_crossing(e.Body.MARS, 100.0, {T}, ayanamsa={k['py']})",
         swift=f"heliocentricCrossing(.mars, longitude: 100.0, jdTT: {T}, ayanamsa: {k['swift']})",
         kotlin=f"heliocentricCrossing(Body.MARS, 100.0, {T}, ayanamsa = {k['kotlin']})")
+    raw("sid.hcu" + ay, js=f"heliocentricCrossingUT(Body.Mars, 100.0, {U}, 1, 40000, {{ayanamsa: {k['js']}}})",
+        py=f"heliocentric_crossing_ut(e.Body.MARS, 100.0, {U}, ayanamsa={k['py']})",
+        swift=f"heliocentricCrossing(.mars, longitude: 100.0, jdUT: {U}, ayanamsa: {k['swift']})",
+        kotlin=f"heliocentricCrossingUt(Body.MARS, 100.0, {U}, ayanamsa = {k['kotlin']})")
 raw("geo.pos", js=f"position(Body.Moon, {U}, {{apparent: false}})", py=f"position(e.Body.MOON, {U}, apparent=False)",
     swift=f"position(.moon, jdUT: {U}, apparent: false)", kotlin=f"position(Body.MOON, {U}, false)")
 raw("geo.ptt", js=f"positionTT(Body.Moon, {T}, {{apparent: false}})", py=f"position_tt(e.Body.MOON, {T}, apparent=False)",
@@ -159,13 +170,16 @@ raw("version", js="version()", py="native_version()", swift="version", kotlin="v
 # Public functions not in the list, and why.
 EXEMPT = {
     "loadData": "loads the data for these calls", "loadPackageData": "loads the data for these calls",
-    "loadEmbedded": "each binding's own tests", "unloadData": "each binding's own tests", "dataPath": "Python's own tests",
+    "loadEmbedded": "each binding's own tests", "download": "Python's own tests", "unloadData": "each binding's own tests", "dataPath": "Python's own tests",
     "julianDates": "platform dates: the Swift and Kotlin tests", "minorName": "Python only: minorList gives the names",
     "ayanamsaLahiri": "JS and Python shorthand for ayanamsa(0): their own tests", "points": "a local function, not API",
 }
 
 CUSPS = "10.0, 40.0, 70.0, 100.0, 130.0, 160.0, 190.0, 220.0, 250.0, 280.0, 310.0, 340.0"
-SWIFT = {"ttToUt": "ttToUT", "utToTt": "utToTT", "tdbMinusTt": "tdbMinusTT", "utcToJd": "utcToJD", "positionTT": "position", "ascMc": "ascMC"}
+SWIFT = {"ttToUt": "ttToUT", "utToTt": "utToTT", "tdbMinusTt": "tdbMinusTT", "utcToJd": "utcToJD", "positionTT": "position", "ascMc": "ascMC",
+         # Swift tells the scales apart by the label, jdTT: or jdUT:.
+         "phenomenaUT": "phenomena", "nodeCrossingUT": "nodeCrossing", "heliocentricUT": "heliocentric",
+         "heliocentricCrossingUT": "heliocentricCrossing", "stationUT": "station", "orbitUT": "orbit"}
 
 
 def snake(s):
@@ -233,6 +247,7 @@ func put(_ k: String, _ v: Any) {
   let m = Mirror(reflecting: v)
   if m.displayStyle == .optional { if let c = m.children.first { put(k, c.value) } else { print(k, "nil") }; return }
   if let t = v as? Ephemera.EclipseType { print(k, t.rawValue); return }
+  if let t = v as? Ephemera.DataContents { print(k, t.rawValue); return }
   if let t = v as? Ephemera.Body { print(k, t.rawValue); return }
   if m.children.isEmpty && m.displayStyle != .collection { print(k, v); return }
   for (i, c) in m.children.enumerated() { put(k + "." + (m.displayStyle == .collection ? String(i) : (c.label ?? String(i))), c.value) }
@@ -304,7 +319,7 @@ def tolerance(k, x):
         return 0.02 / 86400  # Julian days: an event is found to about 10 ms
     if re.search(r"\.(se|sel|le|seu|selu|leu|rs|lc|station|starrs|occultation|staroccultation)|^(sid|below)", k):
         return 1e-4  # follows the event's time
-    if "orbitosculating" in k:
+    if re.search("orbitu?osculating", k):
         return 1e-6  # the perihelion's direction magnifies the compiler's rounding
     return 1e-8
 

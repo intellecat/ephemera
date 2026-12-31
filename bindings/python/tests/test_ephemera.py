@@ -2,7 +2,11 @@
 come from the C library's tests and the npm package's."""
 
 import datetime as dt
+import hashlib
+import http.server
 import math
+import os
+import threading
 
 import pytest
 
@@ -196,3 +200,123 @@ def test_functions_without_other_tests():
     assert not eph.minor_name(1000)
     assert eph.minor_body("Eros") is None
     assert eph.load_data(b"not a data file") is False
+
+
+def test_ut_forms():
+    """The UT functions find the TT ones' results, in UT."""
+    tt = eph.ut_to_tt(JD)
+    mercury, moon, mars = eph.Body.MERCURY, eph.Body.MOON, eph.Body.MARS
+    a, b = eph.station(mercury, tt), eph.station_ut(mercury, JD)
+    assert a.turns == b.turns and eph.tt_to_ut(a.jd) == pytest.approx(b.jd, abs=1e-8)
+    a, b = eph.node_crossing(moon, tt, -1), eph.node_crossing_ut(moon, JD, -1)
+    assert a.node == b.node and eph.tt_to_ut(a.jd) == pytest.approx(b.jd, abs=1e-8)
+    for ayanamsa in (None, eph.Ayanamsa.LAHIRI, eph.CustomAyanamsa(2415020.0, 22.5)):
+        a = eph.heliocentric_crossing(mars, 10, tt, ayanamsa=ayanamsa)
+        assert eph.tt_to_ut(a) == pytest.approx(eph.heliocentric_crossing_ut(mars, 10, JD, ayanamsa=ayanamsa), abs=1e-8)
+    assert eph.heliocentric(mars, tt) == eph.heliocentric_ut(mars, JD)
+    assert eph.phenomena(mars, tt) == eph.phenomena_ut(mars, JD)
+    assert eph.orbit(mars, tt) == eph.orbit_ut(mars, JD)
+
+
+def test_data_files():
+    built_in, = eph.data_files()
+    assert built_in.contents == eph.DataContents.SERIES | eph.DataContents.ASTEROIDS
+    assert eph.calendar_date(built_in.jd_begin)[0] == 1549 or eph.calendar_date(built_in.jd_begin)[0] == 1550
+    eph.load_package_data("stars")
+    stars = eph.data_files()[1]
+    assert stars.contents == eph.DataContents.STARS and (stars.jd_begin, stars.jd_end) == (0, 0)
+    assert stars.size == os.path.getsize(eph.data_path("stars")) and stars.description.startswith("fixed stars")
+    eph.unload_data()
+    assert eph.data_files() == []
+
+
+@pytest.fixture
+def mirror(tmp_path, monkeypatch):
+    """download() against a local server: 'de440' is two small packaged files
+    here.  mirror.files is what the server has, mirror.hits what was asked."""
+    from ephemera import _download
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            Handler.hits.append(self.path)
+            body = Handler.files.get(self.path)
+            self.send_response(200 if body is not None else 404)
+            self.send_header("Content-Length", str(len(body or b"")))
+            self.end_headers()
+            self.wfile.write(body or b"")
+
+        def log_message(self, *args):
+            pass
+
+    entries = []
+    Handler.files, Handler.hits, Handler.cache = {}, [], tmp_path / "cache"
+    for name, year, packaged in (("a.bin", 1900, "stars"), ("b.bin", 2000, "chiron")):
+        with open(eph.data_path(packaged), "rb") as f:
+            body = f.read()
+        Handler.files["/one/" + name] = Handler.files["/two/" + name] = body
+        entries.append((name, year, year + 100, len(body), hashlib.sha256(body).hexdigest()))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % server.server_address[1]
+    monkeypatch.setitem(_download.FILES, "de440", entries)
+    monkeypatch.setitem(_download.SOURCES, "de440", (base + "/one/", base + "/two/"))
+    monkeypatch.setenv("EPHEMERA_CACHE", str(Handler.cache))
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    yield Handler
+    server.shutdown()
+    server.server_close()
+
+
+def test_download(mirror, tmp_path):
+    paths = eph.download("de440", 1900, 2000)
+    assert [os.path.basename(p) for p in paths] == ["a.bin"] and mirror.hits == ["/one/a.bin"]
+    assert os.path.dirname(paths[0]) == str(mirror.cache)
+    assert eph.star_count() > 400 and len(eph.data_files()) == 2
+    # Again: from the cache, and not loaded twice.
+    assert len(eph.download("de440")) == 2
+    assert mirror.hits == ["/one/a.bin", "/one/b.bin"] and len(eph.data_files()) == 3
+    # After unload_data() it loads again.
+    eph.unload_data()
+    eph.download("de440", 1950, 1960)
+    assert len(eph.data_files()) == 1 and len(mirror.hits) == 2
+    # load=False fills another folder and loads nothing.
+    eph.unload_data()
+    eph.download("de440", load=False, cache_dir=tmp_path / "other")
+    assert eph.data_files() == [] and sorted(os.listdir(tmp_path / "other")) == ["a.bin", "b.bin"]
+
+
+def test_download_repairs_and_falls_back(mirror):
+    path, = eph.download("de440", 1900, 2000, load=False)
+    good = mirror.files["/one/a.bin"]
+    with open(path, "r+b") as f:  # the same size, one byte changed
+        f.seek(1000)
+        f.write(bytes([good[1000] ^ 1]))
+    del mirror.files["/one/a.bin"]  # the first address fails: the second serves it
+    assert eph.download("de440", 1900, 2000, load=False) == [path]
+    with open(path, "rb") as f:
+        assert f.read() == good
+
+
+def test_download_errors(mirror):
+    b = mirror.files["/one/b.bin"]
+    for wrong in (b[:-1], b + b"x", b[:-1] + bytes([b[-1] ^ 1]), b""):
+        mirror.files["/one/b.bin"] = mirror.files["/two/b.bin"] = wrong
+        with pytest.raises(OSError, match="size or checksum"):
+            eph.download("de440", 2000, 2100)
+    mirror.files.clear()
+    with pytest.raises(OSError, match="404"):
+        eph.download("de440", 2000, 2100)
+    assert os.listdir(mirror.cache) == [] and len(eph.data_files()) == 1  # nothing left behind
+    for args in (("de999",), ("de440", 1200, 1300), ("de440", 2000, 2000), ("de441",), ("de441", 1600, 1700),
+                 ("minor", 1900, 2000)):
+        with pytest.raises(ValueError):
+            eph.download(*args)
+
+
+def test_download_list():
+    from ephemera import _download as d
+    assert [len(d.FILES[k]) for k in ("de440", "de441", "minor", "minor-1000")] == [12, 30, 1, 1]
+    names = lambda *a: [e[0] for e in d.select(*a)]
+    assert names("de440", 1900, 2100) == ["de440-1900.bin", "de440-2000.bin"]
+    assert names("de441", -800, 100) == ["de441-m1000.bin", "de441-0.bin"]
+    assert names("de441", 1500, 2700) == ["de441-1000.bin", "de441-2650.bin"]

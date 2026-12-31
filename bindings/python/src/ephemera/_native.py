@@ -104,6 +104,12 @@ class Orbit(Structure):
                 ("heliocentric", Position * 4), ("geocentric", Position * 4)] + [("reserved", c_double * 8)]  # zero; room for 1.x fields
 
 
+
+class DataFile(Structure):
+    _fields_ = [("contents", c_int), ("jd_begin", c_double), ("jd_end", c_double), ("size", c_double),
+                ("reserved", c_double * 8)]  # zero; room for 1.x fields
+
+
 D = c_double
 I = c_int
 PD = POINTER(c_double)
@@ -145,6 +151,7 @@ _SIGNATURES = {
     "eph_position_ut": (I, [I, D, PPOS]),
     "eph_position_apparent_ut": (I, [I, D, PPOS]),
     "eph_heliocentric_tt": (I, [I, D, PD, PD, PD]),
+    "eph_heliocentric_ut": (I, [I, D, PD, PD, PD]),
     "eph_position_topocentric_ut": (I, [I, D, POBS, PPOS]),
     "eph_body_name": (c_char_p, [I]),
     # sidereal zodiac and houses
@@ -158,6 +165,7 @@ _SIGNATURES = {
     "eph_house_position": (D, [PD, D]),
     # phenomena, eclipses
     "eph_phenomena_tt": (I, [I, D, POINTER(Phenomena)]),
+    "eph_phenomena_ut": (I, [I, D, POINTER(Phenomena)]),
     "eph_solar_eclipse_next": (I, [D, I, POINTER(SolarEclipse)]),
     "eph_solar_eclipse_where": (I, [D, PD, PD, PD]),
     "eph_solar_eclipse_how": (I, [D, POBS, POINTER(LocalEclipseState)]),
@@ -182,12 +190,20 @@ _SIGNATURES = {
     "eph_heliocentric_crossing_sidereal_custom": (I, [I, D, D, D, D, I, D, PD]),
     "eph_node_crossing": (I, [I, D, I, D, PD, PD]),
     "eph_station": (I, [I, D, I, D, PD]),
+    "eph_longitude_crossing_sidereal_ut": (I, [I, D, I, D, I, D, PD]),
+    "eph_longitude_crossing_sidereal_custom_ut": (I, [I, D, D, D, D, I, D, PD]),
+    "eph_heliocentric_crossing_ut": (I, [I, D, D, I, D, PD]),
+    "eph_heliocentric_crossing_sidereal_ut": (I, [I, D, I, D, I, D, PD]),
+    "eph_heliocentric_crossing_sidereal_custom_ut": (I, [I, D, D, D, D, I, D, PD]),
+    "eph_node_crossing_ut": (I, [I, D, I, D, PD, PD]),
+    "eph_station_ut": (I, [I, D, I, D, PD]),
     # minor planets, orbits
     "eph_minor_count": (I, []),
     "eph_minor_find": (I, [c_char_p]),
     "eph_minor_number": (I, [I]),
     "eph_minor_name": (c_char_p, [I]),
     "eph_orbit_tt": (I, [I, D, I, POINTER(Orbit)]),
+    "eph_orbit_ut": (I, [I, D, I, POINTER(Orbit)]),
     # utilities
     "eph_midpoint": (D, [D, D]),
     "eph_split_longitude": (None, [D, PI, PI, PI, PD]),
@@ -203,6 +219,9 @@ _SIGNATURES = {
     "eph_load_file": (I, [c_char_p]),
     "eph_load_embedded": (I, []),
     "eph_unload_data": (None, []),
+    "eph_data_file_count": (I, []),
+    "eph_data_file_info": (I, [I, POINTER(DataFile)]),
+    "eph_data_file_description": (c_char_p, [I]),
 }
 
 for _name, (_restype, _argtypes) in _SIGNATURES.items():

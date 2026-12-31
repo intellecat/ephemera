@@ -51,6 +51,11 @@ object Ephemera {
     /** Reload the built-in data (the 1" series with Chiron). */
     @JvmStatic fun loadEmbedded(): Boolean = Native.loadEmbedded() == 0
 
+    /** The data files loaded, built-in data included, in load order. */
+    @JvmStatic fun dataFiles(): List<DataFile> = (0 until Native.dataFileCount()).mapNotNull { i ->
+        Native.dataFileInfo(i)?.let { DataFile(it[0].toInt(), it[1], it[2], it[3].toLong(), Native.dataFileDescription(i)) }
+    }
+
     // ---- time ----
 
     /** Julian day of a calendar date (Gregorian; Julian before 1582-10-15); `day` carries the fraction. */
@@ -181,6 +186,9 @@ object Ephemera {
     @JvmStatic fun heliocentric(body: Body, jdTt: Double): Heliocentric? =
         Native.heliocentric(body.id, jdTt)?.let { Heliocentric(it[0] * DEG, it[1] * DEG, it[2]) }
 
+    /** [heliocentric] for a UT date. */
+    @JvmStatic fun heliocentricUt(body: Body, jdUt: Double): Heliocentric? = heliocentric(body, utToTt(jdUt))
+
     /** "Sun", "Moon", ... (minor planets: their names). */
     @JvmStatic fun bodyName(body: Body): String =
         if (body.id >= Body.MINOR_BASE) Native.minorName(body.id - Body.MINOR_BASE) else Native.bodyName(body.id)
@@ -224,6 +232,9 @@ object Ephemera {
         Phenomena(it[0] * DEG, it[1], it[2] * DEG, it[3] * DEG, it[4])
     }
 
+    /** [phenomena] for a UT date. */
+    @JvmStatic fun phenomenaUt(body: Body, jdUt: Double): Phenomena? = phenomena(body, utToTt(jdUt))
+
     // ---- searches ----
 
     /**
@@ -258,15 +269,31 @@ object Ephemera {
                                                       jdTt, direction, maxDays)
     }.orNull()
 
+    /** [heliocentricCrossing] with UT in and out. */
+    @JvmStatic @JvmOverloads
+    fun heliocentricCrossingUt(body: Body, lon: Double, jdUt: Double, direction: Int = 1, maxDays: Double = 40000.0,
+                               ayanamsa: AyanamsaOption? = null): Double? =
+        heliocentricCrossing(body, lon, utToTt(jdUt), direction, maxDays, ayanamsa)?.let { ttToUt(it) }
+
     /** When the body crosses the ecliptic; TT in and out. */
     @JvmStatic @JvmOverloads
     fun nodeCrossing(body: Body, jdTt: Double, direction: Int = 1, maxDays: Double = 40.0): NodeCrossing? =
         Native.nodeCrossing(body.id, jdTt, direction, maxDays)?.let { NodeCrossing(it[0], it[2] == 1.0, it[1] * DEG) }
 
+    /** [nodeCrossing] with UT in and out. */
+    @JvmStatic @JvmOverloads
+    fun nodeCrossingUt(body: Body, jdUt: Double, direction: Int = 1, maxDays: Double = 40.0): NodeCrossing? =
+        nodeCrossing(body, utToTt(jdUt), direction, maxDays)?.let { it.copy(jd = ttToUt(it.jd)) }
+
     /** When the body turns retrograde or direct; TT in and out. */
     @JvmStatic @JvmOverloads
     fun station(body: Body, jdTt: Double, direction: Int = 1, maxDays: Double = 800.0): Station? =
         Native.station(body.id, jdTt, direction, maxDays)?.let { Station(it[0], it[1] == 1.0) }
+
+    /** [station] with UT in and out. */
+    @JvmStatic @JvmOverloads
+    fun stationUt(body: Body, jdUt: Double, direction: Int = 1, maxDays: Double = 800.0): Station? =
+        station(body, utToTt(jdUt), direction, maxDays)?.let { it.copy(jd = ttToUt(it.jd)) }
 
     // ---- planetary nodes and apsides ----
 
@@ -278,6 +305,11 @@ object Ephemera {
                                                 toPosition(v, base + 12)!!, toPosition(v, base + 18)!!)
             Orbit(v[0], v[1], v[2] * DEG, v[3] * DEG, v[4] * DEG, points(5), points(29))
         }
+
+    /** [orbit] for a UT date. */
+    @JvmStatic @JvmOverloads
+    fun orbitUt(body: Body, jdUt: Double, method: OrbitMethod = OrbitMethod.MEAN): Orbit? =
+        orbit(body, utToTt(jdUt), method)
 
     // ---- eclipses ----
 

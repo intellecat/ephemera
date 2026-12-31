@@ -126,6 +126,19 @@ export declare const EclipseType: {
 };
 export type EclipseType = (typeof EclipseType)[keyof typeof EclipseType];
 
+/** What a data file holds (flags). */
+export declare const DataContents: {
+  /** The analytical series: planets, Moon, Pluto. */
+  readonly Series: 1;
+  /** DE440 or DE441 tables. */
+  readonly Tables: 2;
+  /** Chiron, or Ceres to Vesta and Chiron. */
+  readonly Asteroids: 4;
+  /** Minor planets. */
+  readonly Minor: 8;
+  readonly Stars: 16;
+};
+
 export declare const RiseEvent: {
   readonly Rise: 0;
   readonly Set: 1;
@@ -334,12 +347,28 @@ export interface LocalOccultation {
   endVisible: boolean;
 }
 
+/** A loaded data file. */
+export interface DataFile {
+  /** DataContents flags. */
+  contents: number;
+  /** The dates covered, TT; 0 for stars.  A series (the built-in data) is less
+   *  accurate outside them; the other files give nothing outside. */
+  jdBegin: number;
+  jdEnd: number;
+  /** Bytes. */
+  size: number;
+  /** The file's own description, e.g. `DE440 table 1900-2000, 0.002"`. */
+  description: string;
+}
+
 export interface Ephemeris {
   /** Load a data file's bytes; false if rejected. */
   loadData(bytes: Uint8Array): boolean;
   unloadData(): void;
   /** Reload the built-in data (false for modules without any). */
   loadEmbedded(): boolean;
+  /** The data files loaded, built-in data included, in load order. */
+  dataFiles(): DataFile[];
 
   julianDate(year: number, month: number, day: number): number;
   deltaT(year: number): number;
@@ -396,6 +425,8 @@ export interface Ephemeris {
   /** Heliocentric ecliptic of date; null for the Sun, the Moon or without data. */
   heliocentric(body: Body, jdTt: number):
     { longitude: number; latitude: number; distance: number } | null;
+  heliocentricUT(body: Body, jdUt: number):
+    { longitude: number; latitude: number; distance: number } | null;
   /** "Sun", "Moon", ... */
   bodyName(body: Body): string;
   topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number): Position | null;
@@ -412,6 +443,7 @@ export interface Ephemeris {
   housePosition(cusps: number[], lon: number): number;
 
   phenomena(body: Body, jdTt: number): Phenomena | null;
+  phenomenaUT(body: Body, jdUt: number): Phenomena | null;
 
   /** UT in and out; null if not found within maxDays.  With `ayanamsa`
    *  the longitude is sidereal: minus the ayanamsa and the nutation at the crossing
@@ -420,14 +452,24 @@ export interface Ephemeris {
                     maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
   /** Planetary nodes and apsides; null if unsupported or without data. */
   orbit(body: Body, jdTt: number, method?: OrbitMethod): Orbit | null;
+  orbitUT(body: Body, jdUt: number, method?: OrbitMethod): Orbit | null;
   /** Heliocentric longitude crossing; TT in and out. */
   heliocentricCrossing(body: Body, lon: number, jdTt: number, direction?: 1 | -1,
                        maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+  /** UT in and out. */
+  heliocentricCrossingUT(body: Body, lon: number, jdUt: number, direction?: 1 | -1,
+                         maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
   /** TT in and out. */
   nodeCrossing(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number):
     { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
+  /** UT in and out. */
+  nodeCrossingUT(body: Body, jdUt: number, direction?: 1 | -1, maxDays?: number):
+    { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
   /** TT in and out. */
   station(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number):
+    { jd: number; turns: 'retrograde' | 'direct' } | null;
+  /** UT in and out. */
+  stationUT(body: Body, jdUt: number, direction?: 1 | -1, maxDays?: number):
     { jd: number; turns: 'retrograde' | 'direct' } | null;
 
   solarEclipse(jdTt: number, direction?: 1 | -1): SolarEclipse | null;
