@@ -2,9 +2,9 @@
 
 All notable changes to Ephemera are documented here.
 
-## Unreleased (1.4.0)
+## 1.4.0
 
-Additions only: existing results and the data files are unchanged.
+All packages.  Additions only: existing results and the data files are unchanged.
 
 ### Added
 

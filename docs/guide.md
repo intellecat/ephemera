@@ -60,10 +60,10 @@ runtime: `WebAssembly.instantiate(bytes, {})` is enough):
 
 | Module                                 | Size   | brotli | Data built in               |
 |----------------------------------------|--------|--------|-----------------------------|
-| `build/wasm/ephemeris.wasm`            | 145 KB | 58 KB  | none: load a file           |
-| `build/wasm/ephemeris-lite.wasm`       | 114 KB | 47 KB  | none; no eclipses, occultations or stars |
-| `build/wasm/ephemeris-1as.wasm`        | 228 KB | 126 KB | `eph-1as.bin`               |
-| `build/wasm/ephemeris-1as-chiron.wasm` | 254 KB | 152 KB | `eph-1as-chiron.bin`        |
+| `build/wasm/ephemeris.wasm`            | 148 KB | 59 KB  | none: load a file           |
+| `build/wasm/ephemeris-lite.wasm`       | 116 KB | 48 KB  | none; no eclipses, occultations or stars |
+| `build/wasm/ephemeris-1as.wasm`        | 231 KB | 127 KB | `eph-1as.bin`               |
+| `build/wasm/ephemeris-1as-chiron.wasm` | 256 KB | 152 KB | `eph-1as-chiron.bin`        |
 
 They ship as the npm package **`@astrologer/ephemera`** (`bindings/js/`:
 the wrapper `ephemeris.mjs`, `createEphemera()`, TypeScript types and a
