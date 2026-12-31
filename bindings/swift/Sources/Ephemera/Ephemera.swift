@@ -98,6 +98,21 @@ extension Ephemera {
         public static let nonCentral = EclipseType(rawValue: 32)
     }
 
+    /// What a data file holds.
+    public struct DataContents: OptionSet, Hashable, Sendable {
+        public let rawValue: Int32
+        public init(rawValue: Int32) { self.rawValue = rawValue }
+        /// The analytical series: planets, Moon, Pluto.
+        public static let series = DataContents(rawValue: 1)
+        /// DE440 or DE441 tables.
+        public static let tables = DataContents(rawValue: 2)
+        /// Chiron, or Ceres to Vesta and Chiron.
+        public static let asteroids = DataContents(rawValue: 4)
+        /// Minor planets.
+        public static let minor = DataContents(rawValue: 8)
+        public static let stars = DataContents(rawValue: 16)
+    }
+
     /// An ayanamsa for the sidereal searches: a system, or a custom value
     /// (degrees) at a TT Julian day, carried by the precession.
     public enum AyanamsaOption: Sendable {
@@ -260,6 +275,17 @@ extension Ephemera {
         public let coreDiameterKm: Double
     }
 
+    /// A loaded data file.
+    public struct DataFile: Hashable, Sendable {
+        public let contents: DataContents
+        /// The dates covered, TT; 0 for stars.  A series (the built-in data) is
+        /// less accurate outside them; the other files give nothing outside.
+        public let jdBegin, jdEnd: Double
+        /// Bytes.
+        public let size: Int
+        public let description: String
+    }
+
     public struct MinorPlanet: Hashable, Sendable {
         public let body: Body
         public let number: Int
@@ -338,6 +364,17 @@ extension Ephemera {
     public static func loadEmbedded() -> Bool {
         ready()
         return loadBuiltIn()
+    }
+
+    /// The data files loaded, built-in data included, in load order.
+    public static func dataFiles() -> [DataFile] {
+        ready()
+        return (0..<eph_data_file_count()).map {
+            var f = eph_data_file()
+            _ = eph_data_file_info($0, &f)
+            return DataFile(contents: DataContents(rawValue: f.contents), jdBegin: f.jd_begin, jdEnd: f.jd_end,
+                            size: Int(f.size), description: string(eph_data_file_description($0)))
+        }
     }
 }
 
@@ -541,6 +578,11 @@ extension Ephemera {
         return Heliocentric(longitude: lon * deg, latitude: lat * deg, distance: dist)
     }
 
+    /// The same for a UT date.
+    public static func heliocentric(_ b: Body, jdUT: Double) -> Heliocentric? {
+        heliocentric(b, jdTT: utToTT(jdUT))
+    }
+
     /// "Sun", "Moon", ... (minor planets: their names).
     public static func name(of b: Body) -> String {
         ready()
@@ -617,6 +659,9 @@ extension Ephemera {
         return Phenomena(phaseAngle: p.phase_angle * deg, phase: p.phase, elongation: p.elongation * deg,
                          diameter: p.diameter * deg, magnitude: p.magnitude)
     }
+
+    /// The same for a UT date.
+    public static func phenomena(_ b: Body, jdUT: Double) -> Phenomena? { phenomena(b, jdTT: utToTT(jdUT)) }
 }
 
 // MARK: - Searches
@@ -670,6 +715,14 @@ extension Ephemera {
         return rc == 0 ? out : nil
     }
 
+    /// The same with UT in and out.
+    public static func heliocentricCrossing(_ b: Body, longitude: Double, jdUT: Double,
+                                            direction: Int = 1, maxDays: Double = 40000,
+                                            ayanamsa: AyanamsaOption? = nil) -> Double? {
+        heliocentricCrossing(b, longitude: longitude, jdTT: utToTT(jdUT), direction: direction, maxDays: maxDays,
+                             ayanamsa: ayanamsa).map(ttToUT)
+    }
+
     /// When the body crosses the ecliptic; TT in and out.
     public static func nodeCrossing(_ b: Body, jdTT: Double, direction: Int = 1,
                                     maxDays: Double = 40) -> NodeCrossing? {
@@ -680,6 +733,14 @@ extension Ephemera {
         return NodeCrossing(jd: jd, ascending: rc == 1, longitude: lon * deg)
     }
 
+    /// The same with UT in and out.
+    public static func nodeCrossing(_ b: Body, jdUT: Double, direction: Int = 1,
+                                    maxDays: Double = 40) -> NodeCrossing? {
+        nodeCrossing(b, jdTT: utToTT(jdUT), direction: direction, maxDays: maxDays).map {
+            NodeCrossing(jd: ttToUT($0.jd), ascending: $0.ascending, longitude: $0.longitude)
+        }
+    }
+
     /// When the body turns retrograde or direct; TT in and out.
     public static func station(_ b: Body, jdTT: Double, direction: Int = 1,
                                maxDays: Double = 800) -> Station? {
@@ -688,6 +749,14 @@ extension Ephemera {
         let rc = eph_station(body(b), jdTT, Int32(direction), maxDays, &jd)
         guard rc >= 1 else { return nil }
         return Station(jd: jd, turnsRetrograde: rc == 1)
+    }
+
+    /// The same with UT in and out.
+    public static func station(_ b: Body, jdUT: Double, direction: Int = 1,
+                               maxDays: Double = 800) -> Station? {
+        station(b, jdTT: utToTT(jdUT), direction: direction, maxDays: maxDays).map {
+            Station(jd: ttToUT($0.jd), turnsRetrograde: $0.turnsRetrograde)
+        }
     }
 }
 
@@ -708,6 +777,11 @@ extension Ephemera {
                                                perihelion: makePosition(h.2), aphelion: makePosition(h.3)),
                      geocentric: OrbitPoints(ascendingNode: makePosition(g.0), descendingNode: makePosition(g.1),
                                              perihelion: makePosition(g.2), aphelion: makePosition(g.3)))
+    }
+
+    /// The same for a UT date.
+    public static func orbit(_ b: Body, jdUT: Double, method: OrbitMethod = .mean) -> Orbit? {
+        orbit(b, jdTT: utToTT(jdUT), method: method)
     }
 }
 

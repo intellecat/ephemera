@@ -297,6 +297,49 @@ int main(int argc, char** argv) {
         eph_unload_data();
     }
 
+    /* What is loaded: contents, dates, size and description, in load order. */
+    {
+        const struct {
+            const char* file;
+            int contents;
+            double begin, end;
+            const char* text;
+        } files[] = {
+            {"eph-1as-chiron.bin", EPH_DATA_SERIES | EPH_DATA_ASTEROIDS, 2287185.5, 2688955.5, "series: VSOP87D"},
+            {"eph-chiron.bin", EPH_DATA_ASTEROIDS, 2305447.5, 2634157.5, "Chiron"},
+            {"eph-asteroids.bin", EPH_DATA_ASTEROIDS, 2305447.5, 2634157.5, "asteroids: Ceres"},
+            {"eph-stars.bin", EPH_DATA_STARS, 0, 0, "fixed stars"},
+            {"eph-minor.bin", EPH_DATA_MINOR, 2415020.5, 2488070.5, "Minor planets: 180 bodies"},
+            {"de440/de440-1900.bin", EPH_DATA_TABLES, 2415020.5, 2451544.5, "DE440 table 1900-2000, 0.002\""},
+            {"de441/de441-m1000.bin", EPH_DATA_TABLES, 1355817.5, 1721059.5, "DE441 table -1000-0"},
+        };
+        const int n = (int)(sizeof(files) / sizeof(files[0]));
+        eph_data_file f;
+        check(eph_data_file_count() == 0 && eph_data_file_info(0, &f) == -1 &&
+                  !eph_data_file_description(0),
+              "no files");
+        for (const auto& x : files) check(eph_load_file((dir + x.file).c_str()) == 0, x.file);
+        check(eph_load_data("garbage, not a data file", 24) == -1 && eph_data_file_count() == n,
+              "a rejected file is not listed");
+        for (int i = 0; i < n; ++i) {
+            const char* text = eph_data_file_description(i);
+            const bool found = eph_data_file_info(i, &f) == 0 && text;
+            const double size = (double)read_file(dir + files[i].file).size();
+            if (!found || f.contents != files[i].contents || std::fabs(f.jd_begin - files[i].begin) > 1.0 ||
+                std::fabs(f.jd_end - files[i].end) > 1.0 || f.size != size ||
+                std::strncmp(text, files[i].text, std::strlen(files[i].text)) != 0) {
+                std::printf("FAIL: %s: %d, %.1f-%.1f, %.0f bytes, %s\n", files[i].file, f.contents,
+                            f.jd_begin, f.jd_end, f.size, text ? text : "NULL");
+                g_fails++;
+            }
+        }
+        check(eph_data_file_info(-1, &f) == -1 && eph_data_file_info(n, &f) == -1 &&
+                  eph_data_file_info(0, nullptr) == -1 && !eph_data_file_description(n),
+              "bad indices");
+        eph_unload_data();
+        check(eph_data_file_count() == 0, "unloaded");
+    }
+
     if (g_fails == 0) std::printf("\nAll data checks passed.\n");
     return g_fails == 0 ? 0 : 1;
 }

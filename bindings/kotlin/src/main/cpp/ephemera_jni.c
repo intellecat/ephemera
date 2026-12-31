@@ -61,6 +61,18 @@ FN(jint, loadFile)(ARGS, jstring path) {
 
 FN(jint, loadEmbedded)(ARGS) { (void)env; (void)cls; return eph_load_embedded(); }
 FN(void, unloadData)(ARGS) { (void)env; (void)cls; eph_unload_data(); }
+FN(jint, dataFileCount)(ARGS) { (void)env; (void)cls; return eph_data_file_count(); }
+
+/* [contents, first and last date, bytes]; null if there is no such file. */
+FN(jdoubleArray, dataFileInfo)(ARGS, jint i) {
+    (void)cls;
+    eph_data_file f;
+    if (eph_data_file_info(i, &f) != 0) return NULL;
+    double v[4] = {f.contents, f.jd_begin, f.jd_end, f.size};
+    return doubles(env, v, 4);
+}
+
+FN(jstring, dataFileDescription)(ARGS, jint i) { (void)cls; return string(env, eph_data_file_description(i)); }
 
 /* ---- time and frames ---- */
 

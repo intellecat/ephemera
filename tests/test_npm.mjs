@@ -5,7 +5,7 @@ import { join, resolve } from 'path';
 import { readFileSync } from 'fs';
 
 const dir = resolve(process.argv[2]);
-const { createEphemera, createEphemeraSync, fromWasmSync, VERSION, Body, HouseSystem,
+const { createEphemera, createEphemeraSync, fromWasmSync, VERSION, Body, DataContents, HouseSystem,
         Ayanamsa, RiseEvent, RiseFlag } =
   await import(pathToFileURL(join(dir, 'index.mjs')).href);
 let fails = 0;
@@ -76,6 +76,20 @@ check(core.solarEclipse(2460400.0)?.saros === 139, 'core: eclipse');
   check(locUt && Math.abs(locUt.maximum - sync.ttToUt(loc.maximum)) < 1e-5, 'solarEclipseLocalUT');
   const le = sync.lunarEclipseUT(sync.julianDate(2026, 3, 1.0));
   check(le && le.saros === 133 && le.sarosMember === 27, 'lunarEclipseUT sarosMember');
+}
+
+// What is loaded, and the UT searches against the TT ones.
+{
+  const e = await createEphemera({ module: 'core', data: ['1as-chiron', 'stars'] });
+  const [series, stars, ...more] = e.dataFiles();
+  check(more.length === 0 && series.contents === (DataContents.Series | DataContents.Asteroids) &&
+        Math.abs(series.jdBegin - e.julianDate(1550, 1, 1)) < 400 && series.size > 100000 &&
+        series.description.startsWith('series: VSOP87D') &&
+        stars.contents === DataContents.Stars && stars.jdBegin === 0, 'dataFiles');
+  e.unloadData();
+  check(e.dataFiles().length === 0, 'dataFiles after unloadData');
+  const tt = eph.station(Body.Mercury, eph.utToTt(jd)), ut = eph.stationUT(Body.Mercury, jd);
+  check(tt && ut && tt.turns === ut.turns && Math.abs(eph.ttToUt(tt.jd) - ut.jd) < 1e-8, 'stationUT');
 }
 
 // NaN input: NaN out, no trap (native builds used to crash on it).

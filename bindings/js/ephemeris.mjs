@@ -78,6 +78,11 @@ export const EclipseType = Object.freeze({
   Total: 1, Annular: 2, Hybrid: 4, Partial: 8, Penumbral: 16, NonCentral: 32,
 });
 
+/** What a data file holds (flags): see dataFiles(). */
+export const DataContents = Object.freeze({
+  Series: 1, Tables: 2, Asteroids: 4, Minor: 8, Stars: 16,
+});
+
 export const RiseEvent = Object.freeze({
   Rise: 0, Set: 1, UpperTransit: 2, LowerTransit: 3,
 });
@@ -144,6 +149,54 @@ function wrapInstance(instance) {
       longitudeSpeed: vlon * DEG, latitudeSpeed: vlat * DEG, distanceSpeed: vdist,
     };
   };
+
+  function readHeliocentric(rc) {
+    if (rc !== 0) return null;
+    const [lon, lat, distance] = f64(scratch, 3);
+    return { longitude: lon * DEG, latitude: lat * DEG, distance };
+  }
+  function readPhenomena(rc) {
+    if (rc !== 0) return null;
+    const [phaseAngle, phase, elongation, diameter, magnitude] = f64(scratch, 5);
+    return { phaseAngle: phaseAngle * DEG, phase, elongation: elongation * DEG,
+             diameter: diameter * DEG, magnitude };
+  }
+  function readOrbit(rc) {
+    if (rc !== 0) return null;
+    const [semiMajorAxis, eccentricity, inclination, node, perihelion] = f64(scratch, 5);
+    const point = (offset) => {
+      const [lon, lat, dist, vlon, vlat, vdist] = f64(scratch + offset, 6);
+      return { longitude: lon * DEG, latitude: lat * DEG, distance: dist,
+               longitudeSpeed: vlon * DEG, latitudeSpeed: vlat * DEG, distanceSpeed: vdist };
+    };
+    const set = (base) => ({
+      ascendingNode: point(base), descendingNode: point(base + 48),
+      perihelion: point(base + 96), aphelion: point(base + 144),
+    });
+    return {
+      semiMajorAxis, eccentricity, inclination: inclination * DEG, node: node * DEG,
+      perihelion: perihelion * DEG, heliocentric: set(40), geocentric: set(232),
+    };
+  }
+  function readNodeCrossing(rc) {
+    if (rc < 1) return null;
+    const [jd, lon] = f64(scratch, 2);
+    return { jd, node: rc === 1 ? 'ascending' : 'descending', longitude: lon * DEG };
+  }
+  function readStation(rc) {
+    return rc < 1 ? null : { jd: f64(scratch, 1)[0], turns: rc === 1 ? 'retrograde' : 'direct' };
+  }
+  // The longitude searches: tropical, or sidereal with an ayanamsa system or
+  // a custom one; ut is '' or '_ut'.
+  function crossing(name, ut, body, lonDeg, jd, direction, maxDays, ayanamsa) {
+    const rc = ayanamsa === undefined
+      ? e[name + ut](body, lonDeg / DEG, jd, direction, maxDays, scratch)
+      : typeof ayanamsa === 'number'
+        ? e[`${name}_sidereal${ut}`](body, lonDeg / DEG, ayanamsa, jd, direction, maxDays, scratch)
+        : e[`${name}_sidereal_custom${ut}`](body, lonDeg / DEG, ayanamsa.jdT0,
+            ayanamsa.valueAtT0 / DEG, jd, direction, maxDays, scratch);
+    return rc === 0 ? f64(scratch, 1)[0] : null;
+  }
 
   const readSolarEclipse = (rc) => {
     if (rc !== 0) return null;
@@ -218,6 +271,18 @@ function wrapInstance(instance) {
     },
     unloadData: () => e.eph_unload_data(),
     loadEmbedded: () => e.eph_load_embedded() === 0,
+    // The files loaded, built-in data included: { contents (DataContents
+    // flags), jdBegin, jdEnd (TT; 0 for stars), size (bytes), description }.
+    dataFiles() {
+      const n = e.eph_data_file_count(), out = [];
+      for (let i = 0; i < n; i++) {
+        e.eph_data_file_info(i, scratch);
+        const [jdBegin, jdEnd, size] = f64(scratch + 8, 3);
+        out.push({ contents: i32(scratch, 1)[0], jdBegin, jdEnd, size,
+                   description: cString(e.eph_data_file_description(i)) });
+      }
+      return out;
+    },
 
     julianDate: (year, month, day) => e.eph_julian_date(year, month, day),
     deltaT: (year) => e.eph_delta_t(year),
@@ -328,9 +393,10 @@ function wrapInstance(instance) {
     // Heliocentric ecliptic of date { longitude, latitude, distance }; null
     // for the Sun and Moon or without data.
     heliocentric(body, jdTt) {
-      if (e.eph_heliocentric_tt(body, jdTt, scratch, scratch + 8, scratch + 16) !== 0) return null;
-      const [lon, lat, distance] = f64(scratch, 3);
-      return { longitude: lon * DEG, latitude: lat * DEG, distance };
+      return readHeliocentric(e.eph_heliocentric_tt(body, jdTt, scratch, scratch + 8, scratch + 16));
+    },
+    heliocentricUT(body, jdUt) {
+      return readHeliocentric(e.eph_heliocentric_ut(body, jdUt, scratch, scratch + 8, scratch + 16));
     },
     bodyName: (body) => cString(e.eph_body_name(body)),
     topocentric(body, jdUt, lonDeg, latDeg, elevationM = 0) {
@@ -375,73 +441,42 @@ function wrapInstance(instance) {
       return e.eph_house_position(scratch, lonDeg / DEG);
     },
     // { phaseAngle, phase (0..1), elongation, diameter (degrees), magnitude }.
-    phenomena(body, jdTt) {
-      if (e.eph_phenomena_tt(body, jdTt, scratch) !== 0) return null;
-      const [phaseAngle, phase, elongation, diameter, magnitude] = f64(scratch, 5);
-      return { phaseAngle: phaseAngle * DEG, phase, elongation: elongation * DEG,
-               diameter: diameter * DEG, magnitude };
-    },
+    phenomena: (body, jdTt) => readPhenomena(e.eph_phenomena_tt(body, jdTt, scratch)),
+    phenomenaUT: (body, jdUt) => readPhenomena(e.eph_phenomena_ut(body, jdUt, scratch)),
     // Event searches (UT in and out; null if none within maxDays).
     // With { ayanamsa } the longitude is sidereal: the ayanamsa (an Ayanamsa
     // system, or { jdT0, valueAtT0 } in degrees for a custom one) is taken at
     // the crossing itself, for sidereal returns and ingresses.
     longitudeCrossing(body, lonDeg, jdUt, direction = 1, maxDays = 400, { ayanamsa } = {}) {
-      const out = scratch;
-      if (ayanamsa === undefined)
-        return e.eph_longitude_crossing_ut(body, lonDeg / DEG, jdUt, direction, maxDays, out) === 0
-          ? f64(out, 1)[0] : null;
-      const jdTt = e.eph_ut_to_tt(jdUt);
-      const rc = typeof ayanamsa === 'number'
-        ? e.eph_longitude_crossing_sidereal(body, lonDeg / DEG, ayanamsa, jdTt, direction, maxDays, out)
-        : e.eph_longitude_crossing_sidereal_custom(body, lonDeg / DEG, ayanamsa.jdT0,
-            ayanamsa.valueAtT0 / DEG, jdTt, direction, maxDays, out);
-      if (rc !== 0) return null;
-      const tt = f64(out, 1)[0];
-      return e.eph_tt_to_ut(tt);
+      return crossing('eph_longitude_crossing', '_ut', body, lonDeg, jdUt, direction, maxDays, ayanamsa);
     },
     // Planetary nodes and apsides: the orbit's elements (degrees, AU) and its
     // ascending/descending nodes, perihelion and aphelion as points, each
     // heliocentric and geocentric.  null if unsupported or without data.
-    orbit(body, jdTt, method = OrbitMethod.Mean) {
-      const rc = e.eph_orbit_tt(body, jdTt, method, scratch);
-      if (rc !== 0) return null;
-      const [semiMajorAxis, eccentricity, inclination, node, perihelion] = f64(scratch, 5);
-      const point = (offset) => {
-        const [lon, lat, dist, vlon, vlat, vdist] = f64(scratch + offset, 6);
-        return { longitude: lon * DEG, latitude: lat * DEG, distance: dist,
-                 longitudeSpeed: vlon * DEG, latitudeSpeed: vlat * DEG, distanceSpeed: vdist };
-      };
-      const set = (base) => ({
-        ascendingNode: point(base), descendingNode: point(base + 48),
-        perihelion: point(base + 96), aphelion: point(base + 144),
-      });
-      return {
-        semiMajorAxis, eccentricity, inclination: inclination * DEG, node: node * DEG,
-        perihelion: perihelion * DEG, heliocentric: set(40), geocentric: set(232),
-      };
-    },
-    // Heliocentric longitude crossing (TT in and out).
+    orbit: (body, jdTt, method = OrbitMethod.Mean) =>
+      readOrbit(e.eph_orbit_tt(body, jdTt, method, scratch)),
+    orbitUT: (body, jdUt, method = OrbitMethod.Mean) =>
+      readOrbit(e.eph_orbit_ut(body, jdUt, method, scratch)),
+    // Heliocentric longitude crossing (TT in and out, or UT for heliocentricCrossingUT).
     heliocentricCrossing(body, lonDeg, jdTt, direction = 1, maxDays = 40000, { ayanamsa } = {}) {
-      const rc = ayanamsa === undefined
-        ? e.eph_heliocentric_crossing(body, lonDeg / DEG, jdTt, direction, maxDays, scratch)
-        : typeof ayanamsa === 'number'
-          ? e.eph_heliocentric_crossing_sidereal(body, lonDeg / DEG, ayanamsa, jdTt, direction,
-              maxDays, scratch)
-          : e.eph_heliocentric_crossing_sidereal_custom(body, lonDeg / DEG, ayanamsa.jdT0,
-              ayanamsa.valueAtT0 / DEG, jdTt, direction, maxDays, scratch);
-      return rc === 0 ? f64(scratch, 1)[0] : null;
+      return crossing('eph_heliocentric_crossing', '', body, lonDeg, jdTt, direction, maxDays, ayanamsa);
     },
-    // TT in and out: { jd, node: 'ascending' | 'descending', longitude }.
+    heliocentricCrossingUT(body, lonDeg, jdUt, direction = 1, maxDays = 40000, { ayanamsa } = {}) {
+      return crossing('eph_heliocentric_crossing', '_ut', body, lonDeg, jdUt, direction, maxDays, ayanamsa);
+    },
+    // TT in and out (UT for nodeCrossingUT): { jd, node: 'ascending' | 'descending', longitude }.
     nodeCrossing(body, jdTt, direction = 1, maxDays = 40) {
-      const rc = e.eph_node_crossing(body, jdTt, direction, maxDays, scratch, scratch + 8);
-      if (rc < 1) return null;
-      const [jd, lon] = f64(scratch, 2);
-      return { jd, node: rc === 1 ? 'ascending' : 'descending', longitude: lon * DEG };
+      return readNodeCrossing(e.eph_node_crossing(body, jdTt, direction, maxDays, scratch, scratch + 8));
     },
-    // TT in and out: { jd, turns: 'retrograde' | 'direct' }.
+    nodeCrossingUT(body, jdUt, direction = 1, maxDays = 40) {
+      return readNodeCrossing(e.eph_node_crossing_ut(body, jdUt, direction, maxDays, scratch, scratch + 8));
+    },
+    // TT in and out (UT for stationUT): { jd, turns: 'retrograde' | 'direct' }.
     station(body, jdTt, direction = 1, maxDays = 800) {
-      const rc = e.eph_station(body, jdTt, direction, maxDays, scratch);
-      return rc < 1 ? null : { jd: f64(scratch, 1)[0], turns: rc === 1 ? 'retrograde' : 'direct' };
+      return readStation(e.eph_station(body, jdTt, direction, maxDays, scratch));
+    },
+    stationUT(body, jdUt, direction = 1, maxDays = 800) {
+      return readStation(e.eph_station_ut(body, jdUt, direction, maxDays, scratch));
     },
     // Eclipses (TT Julian days in and out, or UT for *UT variants; 0 marks a
     // phase that does not occur; null if not found).  type: EclipseType flags.

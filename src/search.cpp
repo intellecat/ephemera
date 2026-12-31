@@ -297,4 +297,60 @@ int eph_station(int body, double jd_tt, int direction, double max_days,
     return after.longitude_speed < 0.0 ? 1 : 2;
 }
 
+/* The UT forms: UT in, and the event found back in UT. */
+#define EPH_UT_SEARCH(call)                       \
+    if (!jd_out) return -1;                       \
+    const double jd_tt = eph_ut_to_tt(jd_ut);     \
+    double tt;                                    \
+    const int rc = call;                          \
+    if (rc >= 0) *jd_out = eph_tt_to_ut(tt);      \
+    return rc
+
+int eph_heliocentric_crossing_ut(int body, double longitude, double jd_ut,
+                                 int direction, double max_days, double* jd_out) {
+    EPH_UT_SEARCH(eph_heliocentric_crossing(body, longitude, jd_tt, direction, max_days, &tt));
+}
+
+int eph_longitude_crossing_sidereal_ut(int body, double longitude,
+                                       int system, double jd_ut,
+                                       int direction, double max_days, double* jd_out) {
+    EPH_UT_SEARCH(eph_longitude_crossing_sidereal(body, longitude, system, jd_tt, direction,
+                                                  max_days, &tt));
+}
+
+int eph_longitude_crossing_sidereal_custom_ut(int body, double longitude,
+                                              double jd_t0, double value_t0, double jd_ut,
+                                              int direction, double max_days,
+                                              double* jd_out) {
+    EPH_UT_SEARCH(eph_longitude_crossing_sidereal_custom(body, longitude, jd_t0, value_t0, jd_tt,
+                                                         direction, max_days, &tt));
+}
+
+int eph_heliocentric_crossing_sidereal_ut(int body, double longitude,
+                                          int system, double jd_ut,
+                                          int direction, double max_days, double* jd_out) {
+    EPH_UT_SEARCH(eph_heliocentric_crossing_sidereal(body, longitude, system, jd_tt, direction,
+                                                     max_days, &tt));
+}
+
+int eph_heliocentric_crossing_sidereal_custom_ut(int body, double longitude,
+                                                 double jd_t0, double value_t0, double jd_ut,
+                                                 int direction, double max_days,
+                                                 double* jd_out) {
+    EPH_UT_SEARCH(eph_heliocentric_crossing_sidereal_custom(body, longitude, jd_t0, value_t0,
+                                                            jd_tt, direction, max_days, &tt));
+}
+
+int eph_node_crossing_ut(int body, double jd_ut, int direction,
+                         double max_days, double* jd_out, double* longitude) {
+    EPH_UT_SEARCH(eph_node_crossing(body, jd_tt, direction, max_days, &tt, longitude));
+}
+
+int eph_station_ut(int body, double jd_ut, int direction, double max_days,
+                   double* jd_out) {
+    EPH_UT_SEARCH(eph_station(body, jd_tt, direction, max_days, &tt));
+}
+
+#undef EPH_UT_SEARCH
+
 }  // extern "C"

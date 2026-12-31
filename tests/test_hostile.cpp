@@ -39,6 +39,10 @@ int main(int argc, char** argv) {
                 sink += eph_occultation_local_ut(b, jd, &o, -1, days, 0, &ol) + eph_star_occultation_local_ut(b, jd, &o, 1, days, 1, &ol);
             }
             sink += eph_solar_eclipse_where_ut(jd, &la, &lo, &w) + eph_solar_eclipse_where(jd, &la, &lo, nullptr) + eph_solar_eclipse_how_ut(jd, &o, &st);
+            for (int b : {0, 5, 9, 10, 15, 1000, -1, 999999}) for (double days : {40.0, nan, -1.0}) {
+                sink += eph_station_ut(b, jd, 1, days, &la) + eph_node_crossing_ut(b, jd, -1, days, &la, nullptr);
+                sink += eph_heliocentric_crossing_ut(b, lon, jd, 1, days, &la) + eph_heliocentric_ut(b, jd, &la, &lo, &w);
+            }
             double ra, dec, dra, ddec; eph_ecliptic_to_equatorial_speed(lon, lat, 0.01, 0.001, jd, &ra, &dec, &dra, &ddec); sink += eph_true_obliquity(jd);
         }
     }

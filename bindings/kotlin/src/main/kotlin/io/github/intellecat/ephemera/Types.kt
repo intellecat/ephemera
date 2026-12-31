@@ -91,6 +91,23 @@ object EclipseType {
     const val NON_CENTRAL = 32
 }
 
+/** What a data file holds: flags of [DataFile.contents]. */
+object DataContents {
+    const val SERIES = 1
+    const val TABLES = 2
+    const val ASTEROIDS = 4
+    const val MINOR = 8
+    const val STARS = 16
+}
+
+/**
+ * A loaded data file.  [contents]: [DataContents] flags; [jdBegin] and [jdEnd] (TT): the dates it covers, 0 for
+ * stars (a series, the built-in data, is less accurate outside them; the other files give nothing); [size] in bytes.
+ */
+data class DataFile(
+    val contents: Int, val jdBegin: Double, val jdEnd: Double, val size: Long, val description: String,
+)
+
 /** An ayanamsa for the sidereal searches. */
 sealed class AyanamsaOption {
     data class System(val system: Ayanamsa) : AyanamsaOption()

@@ -136,7 +136,10 @@ double eph_sidereal_time(double jd_ut);
  * time = local mean time + e.  Needs the Sun's data; returns -1 without. */
 int eph_equation_of_time(double jd_ut, double* e_days);
 
-/* ---- reference frames ---------------------------------------------- */
+/* ---- reference frames ---------------------------------------------- *
+ * These, and the ayanamsas, change so slowly that a UT date does as well:
+ * within 0.0004" from 1600 to 2150 (0.2" in 3000 BC, where TT and UT differ
+ * by most of a day). */
 
 /* Mean obliquity of the ecliptic (radians), IAU 2006. */
 double eph_mean_obliquity(double jd_tt);
@@ -179,6 +182,8 @@ int eph_position_apparent_ut(int body, double jd_ut,
 
 /* Heliocentric ecliptic-of-date position.  Fails for Sun and Moon. */
 int eph_heliocentric_tt(int body, double jd_tt,
+                        double* lon, double* lat, double* distance);
+int eph_heliocentric_ut(int body, double jd_ut,
                         double* lon, double* lat, double* distance);
 
 /* ---- topocentric (observer) positions ------------------------------- */
@@ -595,13 +600,16 @@ int eph_longitude_crossing_ut(int body, double longitude, double jd_ut,
 /* The same for the heliocentric longitude (planets, Pluto, asteroids). */
 int eph_heliocentric_crossing(int body, double longitude, double jd_tt,
                               int direction, double max_days, double* jd_out);
+int eph_heliocentric_crossing_ut(int body, double longitude, double jd_ut,
+                                 int direction, double max_days, double* jd_out);
 
 /* Sidereal versions: when the sidereal longitude (the apparent longitude minus
  * the nutation in longitude and the ayanamsa *at that moment*; heliocentric:
  * minus the ayanamsa) reaches `longitude`.  For a return, compute the natal
  * sidereal longitude the same way.  Before 1.2.2 the nutation was not removed.  `system` is an eph_ayanamsa_system;
  * the _custom forms take a user-defined ayanamsa as eph_ayanamsa_custom
- * (value_t0 at jd_t0).  Times are TT. */
+ * (value_t0 at jd_t0).  Times are TT, or UT in and out for the _ut forms
+ * (jd_t0 may be either: a minute changes the ayanamsa by 0.0001"). */
 int eph_longitude_crossing_sidereal(int body, double longitude,
                                     int system, double jd_tt,
                                     int direction, double max_days, double* jd_out);
@@ -615,17 +623,35 @@ int eph_heliocentric_crossing_sidereal_custom(int body, double longitude,
                                               double jd_t0, double value_t0, double jd_tt,
                                               int direction, double max_days,
                                               double* jd_out);
+int eph_longitude_crossing_sidereal_ut(int body, double longitude,
+                                       int system, double jd_ut,
+                                       int direction, double max_days, double* jd_out);
+int eph_longitude_crossing_sidereal_custom_ut(int body, double longitude,
+                                              double jd_t0, double value_t0, double jd_ut,
+                                              int direction, double max_days,
+                                              double* jd_out);
+int eph_heliocentric_crossing_sidereal_ut(int body, double longitude,
+                                          int system, double jd_ut,
+                                          int direction, double max_days, double* jd_out);
+int eph_heliocentric_crossing_sidereal_custom_ut(int body, double longitude,
+                                                 double jd_t0, double value_t0, double jd_ut,
+                                                 int direction, double max_days,
+                                                 double* jd_out);
 
 /* When the body crosses the ecliptic (latitude 0), e.g. the Moon at its
  * node.  Returns 1 at the ascending node, 2 at the descending node; the
  * longitude there is stored if `longitude` is not NULL. */
 int eph_node_crossing(int body, double jd_tt, int direction,
                       double max_days, double* jd_out, double* longitude);
+int eph_node_crossing_ut(int body, double jd_ut, int direction,
+                         double max_days, double* jd_out, double* longitude);
 
 /* When the body's longitude speed changes sign.  Returns 1 if it turns
  * retrograde, 2 if it turns direct. */
 int eph_station(int body, double jd_tt, int direction, double max_days,
                 double* jd_out);
+int eph_station_ut(int body, double jd_ut, int direction, double max_days,
+                   double* jd_out);
 
 /* ---- minor planets ------------------------------------------------------ *
  * A minor-planet data file (data/eph-minor*.bin, loaded like any other)
@@ -741,6 +767,32 @@ int eph_load_embedded(void);
 
 /* Unload all data files. */
 void eph_unload_data(void);
+
+/* The files loaded, in load order (0 .. count - 1), built-in data included. */
+typedef enum {
+    EPH_DATA_SERIES = 1,    /* the analytical series: planets, Moon, Pluto  */
+    EPH_DATA_TABLES = 2,    /* DE440 or DE441 tables                        */
+    EPH_DATA_ASTEROIDS = 4, /* Chiron, or Ceres to Vesta and Chiron         */
+    EPH_DATA_MINOR = 8,     /* minor planets (EPH_MINOR_BASE + index)       */
+    EPH_DATA_STARS = 16     /* named stars                                  */
+} eph_data_contents;
+
+typedef struct {
+    int contents;            /* EPH_DATA_* flags                                 */
+    double jd_begin, jd_end; /* dates covered, TT; 0 for stars.  A series is
+                              * fitted to these and less accurate outside; the
+                              * other files give nothing outside               */
+    double size;             /* bytes                                            */
+    double reserved[8];      /* zero; room for fields added in 1.x */
+} eph_data_file;
+
+int eph_data_file_count(void);
+/* Returns 0, or -1 if there is no such file. */
+int eph_data_file_info(int index, eph_data_file* out);
+/* The file's own description, e.g. "DE440 table 1900-2000, 0.002\"" (ASCII, ""
+ * if it has none); NULL if there is no such file.  Valid until the next load
+ * or unload. */
+const char* eph_data_file_description(int index);
 
 
 #ifdef __cplusplus

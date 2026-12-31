@@ -161,6 +161,45 @@ int main(int argc, char** argv) {
               "heliocentric sidereal return");
     }
 
+    /* The UT forms: the TT event, in UT. */
+    {
+        const double ut = eph_julian_date(2026, 3, 1), tt = eph_ut_to_tt(ut);
+        const double t0 = eph_julian_date(1900, 1, 1), v0 = 22.5 * D2R;
+        double a, b, la, lb;
+        auto same = [&](int ra, int rb, const char* what) {
+            check(ra == rb && ra >= 0 && std::fabs(eph_tt_to_ut(a) - b) < 1e-8, what);
+        };
+        for (int dir : {1, -1}) {
+            int ra = eph_station(EPH_MERCURY, tt, dir, 200, &a);
+            same(ra, eph_station_ut(EPH_MERCURY, ut, dir, 200, &b), "eph_station_ut");
+            ra = eph_node_crossing(EPH_MOON, tt, dir, 40, &a, &la);
+            same(ra, eph_node_crossing_ut(EPH_MOON, ut, dir, 40, &b, &lb), "eph_node_crossing_ut");
+            check(std::fabs(wrap(la - lb)) < 1e-9, "eph_node_crossing_ut longitude");
+            ra = eph_heliocentric_crossing(EPH_MARS, 1.0, tt, dir, 800, &a);
+            same(ra, eph_heliocentric_crossing_ut(EPH_MARS, 1.0, ut, dir, 800, &b),
+                 "eph_heliocentric_crossing_ut");
+            ra = eph_longitude_crossing_sidereal(EPH_SUN, 1.0, 0, tt, dir, 400, &a);
+            same(ra, eph_longitude_crossing_sidereal_ut(EPH_SUN, 1.0, 0, ut, dir, 400, &b),
+                 "eph_longitude_crossing_sidereal_ut");
+            ra = eph_longitude_crossing_sidereal_custom(EPH_SUN, 1.0, t0, v0, tt, dir, 400, &a);
+            same(ra, eph_longitude_crossing_sidereal_custom_ut(EPH_SUN, 1.0, t0, v0, ut, dir, 400, &b),
+                 "eph_longitude_crossing_sidereal_custom_ut");
+            ra = eph_heliocentric_crossing_sidereal(EPH_MARS, 1.0, 0, tt, dir, 800, &a);
+            same(ra, eph_heliocentric_crossing_sidereal_ut(EPH_MARS, 1.0, 0, ut, dir, 800, &b),
+                 "eph_heliocentric_crossing_sidereal_ut");
+            ra = eph_heliocentric_crossing_sidereal_custom(EPH_MARS, 1.0, t0, v0, tt, dir, 800, &a);
+            same(ra, eph_heliocentric_crossing_sidereal_custom_ut(EPH_MARS, 1.0, t0, v0, ut, dir, 800, &b),
+                 "eph_heliocentric_crossing_sidereal_custom_ut");
+        }
+        b = 7.0;
+        check(eph_station_ut(EPH_SUN, ut, 1, 200, &b) == -1 && b == 7.0 &&
+                  eph_station_ut(EPH_MERCURY, ut, 1, 200, nullptr) == -1,
+              "eph_station_ut without a result");
+        eph_heliocentric_tt(EPH_MARS, tt, &a, nullptr, nullptr);
+        eph_heliocentric_ut(EPH_MARS, ut, &b, nullptr, nullptr);
+        check(a == b, "eph_heliocentric_ut");
+    }
+
     if (g_fails == 0) std::printf("All search checks passed.\n");
     return g_fails == 0 ? 0 : 1;
 }

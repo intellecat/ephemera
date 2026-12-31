@@ -31,7 +31,8 @@ struct File {
     const unsigned char* p;
     uint64_t size;
     bool owned;
-    bool has_table;
+    eph_data_file info;
+    char description[192];
 };
 
 File g_files[kMaxFiles];
@@ -319,14 +320,13 @@ bool parse_minor(Reader r, Data& d) {
     return true;
 }
 
-bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
+bool apply(const unsigned char* p, uint64_t size, Data& d) {
     const uint32_t ver = size >= 16 ? get<uint32_t>(p, 4) : 0;
     if (size < 16 || std::memcmp(p, "EPHD", 4) != 0 || (ver != 2 && ver != 3) ||
         get<uint32_t>(p, 12) != crc32(p + 16, size - 16))
         return false;
     const uint32_t n = get<uint32_t>(p, 8);
     if (n > 256 || 16 + 24ull * n > size) return false;
-    has_table = false;
     int recognised = 0;
     for (uint32_t i = 0; i < n; ++i) {
         const uint64_t h = 16 + 24ull * i;
@@ -402,7 +402,6 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
             case kSectionTable:
                 ok = d.ntables < kMaxTables;
                 if (ok) d.tables[d.ntables++] = {p + off, len};
-                has_table = true;
                 break;
             case kSectionInfo:
             default:
@@ -418,8 +417,7 @@ bool apply(const unsigned char* p, uint64_t size, Data& d, bool& has_table) {
 bool rebuild() {
     g_data = Data();
     for (int i = 0; i < g_nfiles; ++i) {
-        bool t;
-        apply(g_files[i].p, g_files[i].size, g_data, t);
+        apply(g_files[i].p, g_files[i].size, g_data);
     }
     ++g_generation;
     uint32_t crc = 0;
@@ -436,6 +434,75 @@ void remove_file(int i) {
     --g_nfiles;
 }
 
+/* What a file holds, for eph_data_file_info: d has this file's data only. */
+void describe(File& f, const Data& d) {
+    f.info = eph_data_file();
+    f.info.size = (double)f.size;
+    double t0 = -INFINITY, t1 = INFINITY; /* the dates all its bodies cover */
+    auto cover = [&](double a, double b) {
+        t0 = std::fmax(t0, a);
+        t1 = std::fmin(t1, b);
+    };
+    auto cover_packed = [&](const PackedCheb& c) {
+        cover(c.t0, c.t0 + c.t_unit * c.t_off[c.nseg]);
+    };
+    if (d.nstars > 0) f.info.contents |= EPH_DATA_STARS;
+    for (int s = 0; s < d.nminor_sets; ++s) {
+        f.info.contents |= EPH_DATA_MINOR;
+        for (int i = 0; i < d.minor[s].count; ++i) {
+            const MinorRecord& m = d.minor[s].rec[i];
+            cover(get<double>(d.minor[s].base, m.data_off),
+                  get<double>(d.minor[s].base, m.data_off + 8ull * m.nseg));
+        }
+    }
+    for (int i = 0; i < kAsteroids; ++i) {
+        if (!d.asteroid_ok[i] && !d.asteroid_packed_ok[i]) continue;
+        f.info.contents |= EPH_DATA_ASTEROIDS;
+        if (d.asteroid_packed_ok[i])
+            cover_packed(d.asteroid_packed[i]);
+        else
+            cover(d.asteroid[i].t[0], d.asteroid[i].t[d.asteroid[i].nseg]);
+    }
+    bool series = d.pluto_ok || d.pluto_packed_ok;
+    for (int role = 0; role < 2; ++role) {
+        series = series || d.set[role].elp_ok;
+        for (bool ok : d.set[role].vsop_ok) series = series || ok;
+    }
+    if (series) {
+        /* The dates the series was fitted to, whatever comes with it. */
+        f.info.contents |= EPH_DATA_SERIES;
+        t0 = -INFINITY;
+        t1 = INFINITY;
+        if (d.pluto_packed_ok) cover_packed(d.pluto_packed);
+        if (d.pluto_ok) cover(d.pluto.t[0], d.pluto.t[d.pluto.nseg]);
+    }
+    if (d.ntables > 0) {
+        f.info.contents |= EPH_DATA_TABLES;
+        t0 = -INFINITY;
+        t1 = INFINITY;
+        for (int i = 0; i < d.ntables; ++i)
+            if (d.tables[i].size >= 28)
+                cover(get<double>(d.tables[i].p, 12), get<double>(d.tables[i].p, 20));
+    }
+    if (std::isfinite(t0) && std::isfinite(t1)) {
+        f.info.jd_begin = t0;
+        f.info.jd_end = t1;
+    }
+    /* The text section, printable ASCII. */
+    size_t len = 0;
+    const uint32_t n = get<uint32_t>(f.p, 8);
+    for (uint32_t i = 0; i < n && len == 0; ++i) {
+        const uint64_t h = 16 + 24ull * i;
+        if (get<uint32_t>(f.p, h) != kSectionInfo) continue;
+        const uint64_t off = get<uint64_t>(f.p, h + 8), size = get<uint64_t>(f.p, h + 16);
+        while (len < size && len + 1 < sizeof(f.description) && f.p[off + len]) {
+            const unsigned char c = f.p[off + len];
+            f.description[len++] = c >= 32 && c < 127 ? (char)c : '?';
+        }
+    }
+    f.description[len] = '\0';
+}
+
 }  // namespace
 
 const Data& data() { return g_data; }
@@ -450,12 +517,15 @@ namespace {
 
 int add_file(const unsigned char* p, uint64_t size, bool owned) {
     Data scratch = Data();
-    bool has_table;
-    if (g_nfiles == kMaxFiles || !apply(p, size, scratch, has_table)) {
+    if (g_nfiles == kMaxFiles || !apply(p, size, scratch)) {
         if (owned) std::free(const_cast<unsigned char*>(p));
         return -1;
     }
-    g_files[g_nfiles++] = {p, size, owned, has_table};
+    File& f = g_files[g_nfiles++];
+    f.p = p;
+    f.size = size;
+    f.owned = owned;
+    describe(f, scratch);
     if (!rebuild()) {
         remove_file(g_nfiles - 1);
         rebuild();
@@ -520,6 +590,18 @@ extern "C" void eph_unload_data(void) {
     rebuild();
 }
 
+extern "C" int eph_data_file_count(void) { return g_nfiles; }
+
+extern "C" int eph_data_file_info(int index, eph_data_file* out) {
+    if (!out || index < 0 || index >= g_nfiles) return -1;
+    *out = g_files[index].info;
+    return 0;
+}
+
+extern "C" const char* eph_data_file_description(int index) {
+    return index >= 0 && index < g_nfiles ? g_files[index].description : nullptr;
+}
+
 namespace eph {
 bool tables_loaded() { return g_data.ntables > 0; }
 }  // namespace eph
@@ -538,6 +620,9 @@ EPH_RESERVED_ENDS(eph_local_eclipse_state);
 EPH_RESERVED_ENDS(eph_local_solar_eclipse);
 EPH_RESERVED_ENDS(eph_lunar_eclipse);
 EPH_RESERVED_ENDS(eph_orbit);
+EPH_RESERVED_ENDS(eph_occultation);
+EPH_RESERVED_ENDS(eph_local_occultation);
+EPH_RESERVED_ENDS(eph_data_file);
 
 /* And their sizes are fixed for 1.x.  The values hold wherever a double in a
  * struct is 8-byte aligned (64-bit platforms, 32-bit ARM, WebAssembly);
@@ -557,5 +642,8 @@ EPH_SIZE_IS(eph_local_eclipse_state, 104);
 EPH_SIZE_IS(eph_local_solar_eclipse, 176);
 EPH_SIZE_IS(eph_lunar_eclipse, 160);
 EPH_SIZE_IS(eph_orbit, 488);
+EPH_SIZE_IS(eph_occultation, 112);
+EPH_SIZE_IS(eph_local_occultation, 152);
+EPH_SIZE_IS(eph_data_file, 96);
 static_assert(sizeof(eph_position) == 48 && sizeof(eph_observer) == 24,
               "eph_position and eph_observer are fixed");

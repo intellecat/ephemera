@@ -5,11 +5,11 @@
     jd = eph.julian_date(2026, 1, 1.5)               # 1 Jan 2026, 12:00 UT
     moon = eph.position(eph.Body.MOON, jd)           # degrees, AU, per day
     cusps = eph.houses(jd, -0.1278, 51.5074, eph.HouseSystem.PLACIDUS)
-    lahiri = eph.ayanamsa(eph.Ayanamsa.LAHIRI, eph.ut_to_tt(jd, 2026))
+    lahiri = eph.ayanamsa(eph.Ayanamsa.LAHIRI, jd)
 
 The 1" planetary series with Chiron (1550-2650) is built in.  More data
-files come with the package (``load_package_data('stars')``) or from the
-repository (``load_data(path)``).
+files come with the package (``load_package_data('stars')``) or are
+downloaded (``download('de440', 1900, 2100)``).
 
 Angles are degrees, distances AU, times Julian days (UT or TT as named);
 calls that find nothing return None.  The data loaded is shared by the
@@ -24,7 +24,7 @@ import os
 from ctypes import byref, c_double, c_int
 from dataclasses import dataclass
 from enum import IntEnum, IntFlag
-from typing import List, NamedTuple, Optional, Union
+from typing import List, NamedTuple, Optional, Set, Union
 
 from . import _native as _n
 from ._native import lib as _lib
@@ -145,6 +145,14 @@ class OrbitMethod(IntEnum):
     """Secular mean elements (Simon et al. 1994 / Meeus ch. 31): Mercury..Neptune."""
     OSCULATING = 1
     """From the position and velocity: the planets but the Earth, Pluto, minor bodies."""
+
+
+class DataContents(IntFlag):
+    SERIES = 1
+    TABLES = 2
+    ASTEROIDS = 4
+    MINOR = 8
+    STARS = 16
 
 
 class EclipseType(IntFlag):
@@ -395,6 +403,17 @@ class GeoPoint(NamedTuple):
     core_diameter_km: float = 0.0
 
 
+class DataFile(NamedTuple):
+    """A loaded data file.  ``jd_begin`` and ``jd_end`` (TT) are the dates it
+    covers, 0 for stars; a series (the built-in data) is less accurate outside
+    them, and the other files give nothing outside."""
+    contents: DataContents
+    jd_begin: float
+    jd_end: float
+    size: int  # bytes
+    description: str
+
+
 class MinorPlanet(NamedTuple):
     body: int
     number: int
@@ -462,11 +481,57 @@ def load_package_data(*names: str) -> None:
 def unload_data() -> None:
     """Unload every data file (the built-in data too; see load_embedded)."""
     _lib.eph_unload_data()
+    _downloads_loaded.clear()
 
 
 def load_embedded() -> bool:
     """Reload the built-in data (the 1" series with Chiron)."""
     return _lib.eph_load_embedded() == 0
+
+
+def data_files() -> List[DataFile]:
+    """The data files loaded, built-in data included, in load order: what each
+    holds, the dates it covers, its size and description."""
+    out, f = [], _n.DataFile()
+    for i in range(_lib.eph_data_file_count()):
+        _lib.eph_data_file_info(i, byref(f))
+        out.append(DataFile(DataContents(f.contents), f.jd_begin, f.jd_end, int(f.size),
+                            _str(_lib.eph_data_file_description(i))))
+    return out
+
+
+_downloads_loaded: Set[str] = set()
+
+
+def download(data: str, from_year: Optional[int] = None, to_year: Optional[int] = None, *,
+             load: bool = True, cache_dir: Union[None, str, os.PathLike] = None) -> List[str]:
+    """Download data files, keep them in a cache folder and load them.
+
+    ``data`` is 'de440' (1550-2650), 'de441' (-13000 to 17000 outside it),
+    'minor' (180 minor planets) or 'minor-1000' (numbers 1-1000).  For the
+    first two, only the files covering ``from_year`` up to the start of
+    ``to_year`` are fetched, 0.5 MB per century of DE440 and 3.7 MB per
+    millennium of DE441; years are astronomical (0 is 1 BC).
+
+        download('de440', 1900, 2100)
+
+    Files already in the cache are checked and not fetched again; files
+    already loaded by this function are not loaded twice.  ``load=False`` only
+    fills the cache.  The folder is ``cache_dir``, else the EPHEMERA_CACHE
+    environment variable, else the user's cache folder.  Returns the paths;
+    raises ValueError for unknown data or years without files, and OSError if
+    a file cannot be fetched."""
+    from . import _download
+    paths = _download.fetch(data, from_year, to_year, cache_dir)
+    if load:
+        for path in paths:
+            name = os.path.basename(path)
+            if name in _downloads_loaded:
+                continue
+            if not load_data(path):
+                raise OSError(f"cannot load {path}")
+            _downloads_loaded.add(name)
+    return paths
 
 
 # ---- time --------------------------------------------------------------------
@@ -651,12 +716,21 @@ def position_tt(body: int, jd_tt: float, apparent: bool = True) -> Optional[Posi
     return _position(out) if fn(body, jd_tt, byref(out)) == 0 else None
 
 
-def heliocentric(body: int, jd_tt: float) -> Optional[Heliocentric]:
-    """Heliocentric ecliptic of date; None for the Sun, the Moon or without data."""
+def _heliocentric(fn, body: int, jd: float) -> Optional[Heliocentric]:
     lon, lat, dist = c_double(), c_double(), c_double()
-    if _lib.eph_heliocentric_tt(body, jd_tt, byref(lon), byref(lat), byref(dist)) != 0:
+    if fn(body, jd, byref(lon), byref(lat), byref(dist)) != 0:
         return None
     return Heliocentric(lon.value * DEG, lat.value * DEG, dist.value)
+
+
+def heliocentric(body: int, jd_tt: float) -> Optional[Heliocentric]:
+    """Heliocentric ecliptic of date; None for the Sun, the Moon or without data."""
+    return _heliocentric(_lib.eph_heliocentric_tt, body, jd_tt)
+
+
+def heliocentric_ut(body: int, jd_ut: float) -> Optional[Heliocentric]:
+    """heliocentric() for a UT date."""
+    return _heliocentric(_lib.eph_heliocentric_ut, body, jd_ut)
 
 
 def body_name(body: int) -> str:
@@ -723,19 +797,43 @@ def house_position(cusps: List[float], lon: float) -> float:
 # ---- phenomena -----------------------------------------------------------------
 
 
-def phenomena(body: int, jd_tt: float) -> Optional[Phenomena]:
-    """Phase angle, illuminated fraction, elongation, apparent diameter
-    (degrees) and visual magnitude; None without data."""
+def _phenomena(fn, body: int, jd: float) -> Optional[Phenomena]:
     out = _n.Phenomena()
-    if _lib.eph_phenomena_tt(body, jd_tt, byref(out)) != 0:
+    if fn(body, jd, byref(out)) != 0:
         return None
     return Phenomena(out.phase_angle * DEG, out.phase, out.elongation * DEG,
                      out.diameter * DEG, out.magnitude)
 
 
+def phenomena(body: int, jd_tt: float) -> Optional[Phenomena]:
+    """Phase angle, illuminated fraction, elongation, apparent diameter
+    (degrees) and visual magnitude; None without data."""
+    return _phenomena(_lib.eph_phenomena_tt, body, jd_tt)
+
+
+def phenomena_ut(body: int, jd_ut: float) -> Optional[Phenomena]:
+    """phenomena() for a UT date."""
+    return _phenomena(_lib.eph_phenomena_ut, body, jd_ut)
+
+
 # ---- searches --------------------------------------------------------------------
 
 AyanamsaOption = Union[int, CustomAyanamsa]
+
+
+def _crossing(name: str, ut: str, body: int, lon: float, jd: float, direction: int, max_days: float,
+              ayanamsa: Optional[AyanamsaOption]) -> Optional[float]:
+    out = c_double()
+    if ayanamsa is None:
+        rc = getattr(_lib, name + ut)(body, lon * _RAD, jd, direction, max_days, byref(out))
+    elif isinstance(ayanamsa, CustomAyanamsa):
+        rc = getattr(_lib, name + "_sidereal_custom" + ut)(
+            body, lon * _RAD, ayanamsa.jd_t0, ayanamsa.value_at_t0 * _RAD, jd, direction,
+            max_days, byref(out))
+    else:
+        rc = getattr(_lib, name + "_sidereal" + ut)(body, lon * _RAD, int(ayanamsa), jd, direction,
+                                                    max_days, byref(out))
+    return out.value if rc == 0 else None
 
 
 def longitude_crossing(body: int, lon: float, jd_ut: float, direction: int = 1,
@@ -745,66 +843,69 @@ def longitude_crossing(body: int, lon: float, jd_ut: float, direction: int = 1,
     and out, None if not within max_days.  With ``ayanamsa`` (an Ayanamsa or a
     CustomAyanamsa) the longitude is sidereal: minus the ayanamsa and
     the nutation at the crossing (sidereal returns and ingresses)."""
-    out = c_double()
-    if ayanamsa is None:
-        rc = _lib.eph_longitude_crossing_ut(body, lon * _RAD, jd_ut, direction, max_days, byref(out))
-        return out.value if rc == 0 else None
-    jd_tt = ut_to_tt(jd_ut)
-    if isinstance(ayanamsa, CustomAyanamsa):
-        rc = _lib.eph_longitude_crossing_sidereal_custom(
-            body, lon * _RAD, ayanamsa.jd_t0, ayanamsa.value_at_t0 * _RAD, jd_tt, direction,
-            max_days, byref(out))
-    else:
-        rc = _lib.eph_longitude_crossing_sidereal(body, lon * _RAD, int(ayanamsa), jd_tt, direction,
-                                                  max_days, byref(out))
-    return tt_to_ut(out.value) if rc == 0 else None
+    return _crossing("eph_longitude_crossing", "_ut", body, lon, jd_ut, direction, max_days, ayanamsa)
 
 
 def heliocentric_crossing(body: int, lon: float, jd_tt: float, direction: int = 1,
                           max_days: float = 40000, ayanamsa: Optional[AyanamsaOption] = None
                           ) -> Optional[float]:
     """When the heliocentric longitude reaches ``lon``; TT in and out."""
-    out = c_double()
-    if ayanamsa is None:
-        rc = _lib.eph_heliocentric_crossing(body, lon * _RAD, jd_tt, direction, max_days, byref(out))
-    elif isinstance(ayanamsa, CustomAyanamsa):
-        rc = _lib.eph_heliocentric_crossing_sidereal_custom(
-            body, lon * _RAD, ayanamsa.jd_t0, ayanamsa.value_at_t0 * _RAD, jd_tt, direction,
-            max_days, byref(out))
-    else:
-        rc = _lib.eph_heliocentric_crossing_sidereal(body, lon * _RAD, int(ayanamsa), jd_tt,
-                                                     direction, max_days, byref(out))
-    return out.value if rc == 0 else None
+    return _crossing("eph_heliocentric_crossing", "", body, lon, jd_tt, direction, max_days, ayanamsa)
 
 
-def node_crossing(body: int, jd_tt: float, direction: int = 1,
-                  max_days: float = 40) -> Optional[NodeCrossing]:
-    """When the body crosses the ecliptic; TT in and out."""
+def heliocentric_crossing_ut(body: int, lon: float, jd_ut: float, direction: int = 1,
+                             max_days: float = 40000, ayanamsa: Optional[AyanamsaOption] = None
+                             ) -> Optional[float]:
+    """heliocentric_crossing() with UT in and out."""
+    return _crossing("eph_heliocentric_crossing", "_ut", body, lon, jd_ut, direction, max_days, ayanamsa)
+
+
+def _node_crossing(fn, body: int, jd0: float, direction: int, max_days: float) -> Optional[NodeCrossing]:
     jd, lon = c_double(), c_double()
-    rc = _lib.eph_node_crossing(body, jd_tt, direction, max_days, byref(jd), byref(lon))
+    rc = fn(body, jd0, direction, max_days, byref(jd), byref(lon))
     if rc < 1:
         return None
     return NodeCrossing(jd.value, "ascending" if rc == 1 else "descending", lon.value * DEG)
 
 
-def station(body: int, jd_tt: float, direction: int = 1,
-            max_days: float = 800) -> Optional[Station]:
-    """When the body turns retrograde or direct; TT in and out."""
+def node_crossing(body: int, jd_tt: float, direction: int = 1,
+                  max_days: float = 40) -> Optional[NodeCrossing]:
+    """When the body crosses the ecliptic; TT in and out."""
+    return _node_crossing(_lib.eph_node_crossing, body, jd_tt, direction, max_days)
+
+
+def node_crossing_ut(body: int, jd_ut: float, direction: int = 1,
+                     max_days: float = 40) -> Optional[NodeCrossing]:
+    """node_crossing() with UT in and out."""
+    return _node_crossing(_lib.eph_node_crossing_ut, body, jd_ut, direction, max_days)
+
+
+def _station(fn, body: int, jd0: float, direction: int, max_days: float) -> Optional[Station]:
     jd = c_double()
-    rc = _lib.eph_station(body, jd_tt, direction, max_days, byref(jd))
+    rc = fn(body, jd0, direction, max_days, byref(jd))
     if rc < 1:
         return None
     return Station(jd.value, "retrograde" if rc == 1 else "direct")
 
 
+def station(body: int, jd_tt: float, direction: int = 1,
+            max_days: float = 800) -> Optional[Station]:
+    """When the body turns retrograde or direct; TT in and out."""
+    return _station(_lib.eph_station, body, jd_tt, direction, max_days)
+
+
+def station_ut(body: int, jd_ut: float, direction: int = 1,
+               max_days: float = 800) -> Optional[Station]:
+    """station() with UT in and out."""
+    return _station(_lib.eph_station_ut, body, jd_ut, direction, max_days)
+
+
 # ---- planetary nodes and apsides --------------------------------------------------
 
 
-def orbit(body: int, jd_tt: float, method: int = OrbitMethod.MEAN) -> Optional[Orbit]:
-    """The orbit's elements (degrees, AU) and its nodes, perihelion and
-    aphelion, heliocentric and geocentric; None if unsupported or without data."""
+def _orbit(fn, body: int, jd: float, method: int) -> Optional[Orbit]:
     out = _n.Orbit()
-    if _lib.eph_orbit_tt(body, jd_tt, method, byref(out)) != 0:
+    if fn(body, jd, method, byref(out)) != 0:
         return None
 
     def points(arr) -> OrbitPoints:
@@ -812,6 +913,17 @@ def orbit(body: int, jd_tt: float, method: int = OrbitMethod.MEAN) -> Optional[O
 
     return Orbit(out.semi_major_axis, out.eccentricity, out.inclination * DEG, out.node * DEG,
                  out.perihelion * DEG, points(out.heliocentric), points(out.geocentric))
+
+
+def orbit(body: int, jd_tt: float, method: int = OrbitMethod.MEAN) -> Optional[Orbit]:
+    """The orbit's elements (degrees, AU) and its nodes, perihelion and
+    aphelion, heliocentric and geocentric; None if unsupported or without data."""
+    return _orbit(_lib.eph_orbit_tt, body, jd_tt, method)
+
+
+def orbit_ut(body: int, jd_ut: float, method: int = OrbitMethod.MEAN) -> Optional[Orbit]:
+    """orbit() for a UT date."""
+    return _orbit(_lib.eph_orbit_ut, body, jd_ut, method)
 
 
 # ---- eclipses ------------------------------------------------------------------------
