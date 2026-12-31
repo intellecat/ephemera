@@ -9,11 +9,11 @@ need another file only for more precision, other dates, or more bodies:
 
 | You want | File | Address |
 |---|---|---|
-| 1550–2650, to 0.005″ | `de440-YEAR.bin`, one per century: 1550, 1600, 1700 … 2600 | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.3.0/data/` |
-| 3000 BC – AD 3000 | `de441-m3000`, `-m2000`, `-m1000`, `-0`, `-1000` (to 1550), `-2650` (to 3000) `.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/` |
-| 13,000 BC – AD 17,000 | `de441-m13000.bin` … `de441-m4000.bin`, `de441-3000.bin` … `de441-16000.bin`, one per 1,000 years | `https://github.com/intellecat/ephemera/releases/download/1.3.0/` |
-| Named stars; Ceres to Vesta | `eph-stars.bin`, `eph-asteroids.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.3.0/data/` |
-| 180 minor planets; numbers 1–1000 | `eph-minor.bin`, `eph-minor-1000.bin` | `https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.3.0/data/` |
+| 1550–2650, to 0.005″ | `de440-YEAR.bin`, one per century: 1550, 1600, 1700 … 2600 | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.4.0/data/` |
+| 3000 BC – AD 3000 | `de441-m3000`, `-m2000`, `-m1000`, `-0`, `-1000` (to 1550), `-2650` (to 3000) `.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.4.0/data/` |
+| 13,000 BC – AD 17,000 | `de441-m13000.bin` … `de441-m4000.bin`, `de441-3000.bin` … `de441-16000.bin`, one per 1,000 years | `https://github.com/intellecat/ephemera/releases/download/1.4.0/` |
+| Named stars; Ceres to Vesta | `eph-stars.bin`, `eph-asteroids.bin` | `https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.4.0/data/` |
+| 180 minor planets; numbers 1–1000 | `eph-minor.bin`, `eph-minor-1000.bin` | `https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.4.0/data/` |
 
 A file is named after its first year; `m` means minus, and year 0 is 1 BC, so
 `de441-m1000.bin` covers 1001 BC to 1 BC.  Web pages can load the CDN
@@ -32,7 +32,7 @@ the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):
 import { createEphemera, Body } from '@astrologer/ephemera';
 
 const eph = await createEphemera();
-const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/de441-m1000.bin';
+const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.4.0/data/de441-m1000.bin';
 const ok = eph.loadData(new Uint8Array(await (await fetch(url)).arrayBuffer()));
 if (!ok) throw new Error('not a valid data file');
 
