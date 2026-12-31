@@ -19,6 +19,7 @@ A file is named after its first year; `m` means minus, and year 0 is 1 BC, so
 `de441-m1000.bin` covers 1001 BC to 1 BC.  Web pages can load the CDN
 addresses directly, but not the GitHub release files: copy those to your own
 server.  In an app, ship the file or download it once and keep it.
+In Python, [`download`](#downloading-from-python) does all this.
 
 Load a file once at start-up, next to whatever is already loaded.  This gives
 the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):
@@ -41,12 +42,9 @@ const moon = eph.position(Body.Moon, eph.julianDate(-100, 1, 1));
 **Python**
 
 ```python
-import urllib.request
 import ephemera as eph
 
-url = "https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/de441-m1000.bin"
-urllib.request.urlretrieve(url, "de441-m1000.bin")      # once
-assert eph.load_data("de441-m1000.bin")                 # a path or bytes
+eph.download("de441", -200, 0)      # or load_data() with a path or bytes
 
 moon = eph.position(eph.Body.MOON, eph.julian_date(-100, 1, 1))
 ```
@@ -94,6 +92,57 @@ int main(void) {
 Loading fails on a damaged or incomplete file, so check the result.  The C
 library has no data built in: also load `data/eph-1as.bin` for dates your
 table does not cover.
+
+### Downloading from Python
+
+`download` (pyephemera 1.4) fetches the files, checks their SHA-256, keeps them in
+a cache folder and loads them.  Call it at start-up: it does not fetch a file
+again, or load it twice.
+
+```python
+import ephemera as eph
+
+eph.download("de440", 1900, 2100)   # 1550-2650; without years, all of it (5.5 MB)
+eph.download("de441", -800, 100)    # the other dates; 3.7 MB per 1,000 years
+eph.download("minor")               # 180 minor planets; "minor-1000": numbers 1-1000
+```
+
+Years are astronomical, and the last one is not included.  `load=False` only fills
+the cache, e.g. while building a container image.  The folder is `cache_dir=`, else the
+`EPHEMERA_CACHE` environment variable, else the user's cache folder
+(`~/.cache/ephemera` on Linux).  It raises `OSError` if a file cannot be fetched and
+`ValueError` if none covers the years.
+
+### What is loaded
+
+`dataFiles()` (Python `data_files()`; since 1.4) lists the files loaded, the
+built-in one first: what each holds, its dates (TT), size and description.  Include
+it in bug reports.
+
+```js
+import { createEphemera } from '@astrologer/ephemera';
+
+const eph = await createEphemera({ data: ['stars'] });
+for (const f of eph.dataFiles())
+  console.log(f.contents, f.jdBegin, f.jdEnd, f.size, f.description);
+```
+
+`contents` adds up 1 (series), 2 (DE440 or DE441 tables), 4 (Chiron and
+asteroids), 8 (minor planets) and 16 (stars): the constants `DataContents`.  In C:
+
+```c
+#include <stdio.h>
+#include "ephemeris/ephemeris.h"
+
+int main(void) {
+    eph_data_file f;
+    if (eph_load_file("data/eph-1as.bin") != 0) return 1;
+    for (int i = 0; eph_data_file_info(i, &f) == 0; ++i)
+        printf("%d %.1f %.1f %.0f %s\n", f.contents, f.jd_begin, f.jd_end, f.size,
+               eph_data_file_description(i));
+    return 0;
+}
+```
 
 ## The files
 

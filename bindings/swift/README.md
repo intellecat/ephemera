@@ -20,7 +20,7 @@ let jd = Ephemera.julianDate(2026, 1, 1.5)                 // 1 Jan 2026, 12:00 
 let moon = Ephemera.position(.moon, jdUT: jd)!             // degrees, AU, per day
 let cusps = Ephemera.houses(jdUT: jd, longitude: -0.1278, latitude: 51.5074, system: .placidus)
 let lahiri = Ephemera.ayanamsa(.lahiri, jdTT: Ephemera.utToTT(jd))
-let eclipse = Ephemera.solarEclipse(jdTT: Ephemera.utToTT(jd))
+let eclipse = Ephemera.solarEclipseUT(jdUT: jd)
 let now = Ephemera.julianDates(Date())                     // TT and UT of an instant
 ```
 

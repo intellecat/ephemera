@@ -276,6 +276,9 @@ evaluated at the limb altitude so upper-limb sunrise occurs near the standard
   hours at 10,000 BC, so UT-based positions, houses and event times there
   are approximate whatever the ephemeris; TT-based positions are not
   affected.
+* Most functions with a TT date have a `_ut` form.  The ayanamsas, the nutation,
+  the obliquities and `eph_ecliptic_to_equatorial` have none because they need
+  none: a UT date changes them by less than 0.0004" from 1600 to 2150 (0.2" in 3000 BC).
 
 ## Sidereal zodiac and houses
 
@@ -376,6 +379,7 @@ date, distance 0, no parallax; the apparent functions add nutation):
   returns move by up to 8 minutes, lunar ones by up to 40 seconds.)
 * `eph_node_crossing`: when a body crosses the ecliptic (the Moon's node
   passages); `eph_station`: when a planet turns retrograde or direct.
+* Each has a `_ut` form with UT in and out.
 * Results are refined to ~1e-8 day; with the full series, solar and lunar
   crossings agree with JPL DE440 (via Skyfield) within 0.13 s / 0.02 s.
 * `eph_phenomena_tt/_ut`: phase angle, illuminated fraction, elongation,

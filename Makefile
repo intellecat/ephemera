@@ -408,7 +408,7 @@ doc-examples: npm-de440 npm-de441 $(LIB)
 	$(foreach p,ephemera ephemera-de440 ephemera-de441,ln -sfn $(abspath $(BUILD))/$(p:ephemera%=npm%) $(DOCEX)/js/node_modules/@astrologer/$(p) &&) true
 	curl -sSLf https://ephemera.astrologer.com.br/app.js -o $(DOCEX)/app.js
 	$(DOC_RUN) js $(DOCEX)/js node {file}
-	$(DOC_RUN) python $(DOCEX)/py $(abspath $(BUILD))/python-venv/bin/python {file}
+	EPHEMERA_CACHE=$(abspath $(BUILD))/doc-cache $(DOC_RUN) python $(DOCEX)/py $(abspath $(BUILD))/python-venv/bin/python {file}
 	ln -sfn $(abspath data) $(DOCEX)/c/data
 	cp data/de441/de441-m1000.bin $(DOCEX)/c/
 	$(DOC_RUN) c $(DOCEX)/c '$(CC) -w {file} -I$(abspath include) $(abspath $(LIB)) -lstdc++ -lm -o {exe} && {exe}'

@@ -4,7 +4,8 @@ From 1.0.0, Ephemera follows [semantic versioning](https://semver.org).
 This page says what 1.x keeps stable and what a 1.x release may change.
 The C library, the data files and every binding (`@astrologer/ephemera`,
 `@astrologer/ephemera-de440`, `pyephemera`, the Swift package and the
-Android library) share one version number.
+Android library) share the major and minor version.  A patch release may be
+for some of them only: 1.3.1 was for npm and Python.
 
 ## C API and ABI
 

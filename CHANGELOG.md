@@ -2,6 +2,28 @@
 
 All notable changes to Ephemera are documented here.
 
+## Unreleased (1.4.0)
+
+Additions only: existing results and the data files are unchanged.
+
+### Added
+
+- **UT versions of the TT-only functions**: `eph_station_ut`,
+  `eph_node_crossing_ut`, `eph_heliocentric_ut`, `eph_heliocentric_crossing_ut`
+  and the sidereal searches (`..._sidereal_ut`, `..._sidereal_custom_ut`).  In the
+  bindings also `phenomena` and `orbit`: `stationUT` in JavaScript, `station_ut`
+  in Python, `stationUt` in Kotlin, and `station(_:jdUT:)` in Swift.
+- **What is loaded**: `eph_data_file_count`, `eph_data_file_info` and
+  `eph_data_file_description` list the data files with their contents, dates and
+  size; `dataFiles()` in the bindings (`data_files()` in Python).
+- **Python: `download()`** fetches the DE440, DE441 and minor-planet files for the
+  years asked, checks them (SHA-256), keeps them in a cache folder and loads them.
+
+### Documentation
+
+- Ayanamsas, nutation and obliquities take TT, but a UT date does as well: within
+  0.0004″ from 1600 to 2150.
+
 ## 1.3.1 (npm and Python packages only)
 
 The same code and data as 1.3.0; the C library, Swift and Kotlin stay at
