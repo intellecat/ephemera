@@ -85,10 +85,10 @@ table), and <code>eph_load_embedded()</code> reloads the built-in data after
 make wasm-test     # compares the modules with the native library (needs node)</code></pre>
 <p>builds modules that need <strong>no imports</strong> (no WASI, no Emscripten
 runtime: <code>WebAssembly.instantiate(bytes, {})</code> is enough):</p>
-<div class="table"><table><thead><tr><th>Module</th><th>Size</th><th>brotli</th><th>Data built in</th></tr></thead><tbody><tr><td><code>build/wasm/ephemeris.wasm</code></td><td>145 KB</td><td>58 KB</td><td>none: load a file</td></tr>
-<tr><td><code>build/wasm/ephemeris-lite.wasm</code></td><td>114 KB</td><td>47 KB</td><td>none; no eclipses, occultations or stars</td></tr>
-<tr><td><code>build/wasm/ephemeris-1as.wasm</code></td><td>228 KB</td><td>126 KB</td><td><code>eph-1as.bin</code></td></tr>
-<tr><td><code>build/wasm/ephemeris-1as-chiron.wasm</code></td><td>254 KB</td><td>152 KB</td><td><code>eph-1as-chiron.bin</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Module</th><th>Size</th><th>brotli</th><th>Data built in</th></tr></thead><tbody><tr><td><code>build/wasm/ephemeris.wasm</code></td><td>148 KB</td><td>59 KB</td><td>none: load a file</td></tr>
+<tr><td><code>build/wasm/ephemeris-lite.wasm</code></td><td>116 KB</td><td>48 KB</td><td>none; no eclipses, occultations or stars</td></tr>
+<tr><td><code>build/wasm/ephemeris-1as.wasm</code></td><td>231 KB</td><td>127 KB</td><td><code>eph-1as.bin</code></td></tr>
+<tr><td><code>build/wasm/ephemeris-1as-chiron.wasm</code></td><td>256 KB</td><td>152 KB</td><td><code>eph-1as-chiron.bin</code></td></tr></tbody></table></div>
 <p>They ship as the npm package <strong><code>@astrologer/ephemera</code></strong> (<code>bindings/js/</code>:
 the wrapper <code>ephemeris.mjs</code>, <code>createEphemera()</code>, TypeScript types and a
 demo page; angles in degrees):</p>
