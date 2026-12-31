@@ -13,7 +13,7 @@
 1. Longitude comes BEFORE latitude in every call: `houses(jd, lon, lat, system)`. East is positive.
 2. Always use the named constants. The numbers differ from Swiss Ephemeris: `Body.Sun` is 9 and 0 is Mercury; `Ayanamsa.Lahiri` is 0 and 1 is Fagan/Bradley.
 3. `julianDate(year, month, day)` has no hour argument. The hour is part of the day: noon on the 1st is `1.5`. Dates before 1582-10-15 are Julian calendar dates. Years are astronomical (1 BC is 0).
-4. Two time scales. UT: `position`, `topocentric`, `houses`, `houseAngles`, `ascMc`, `horizontal`, `riseSet`, `starPosition`, `longitudeCrossing`, `siderealTime`, the occultations and every function ending in `UT`. TT: `ayanamsa`, `nutation`, `phenomena`, `station`, `orbit`, `nodeCrossing`, `heliocentric`, `heliocentricCrossing`, `eclipticToEquatorial`, `positionTT`, and `solarEclipse`/`lunarEclipse` without `UT`. Convert with `utToTt(jd)` and `ttToUt(jd)`. A TT input gives a TT result.
+4. Two time scales. UT: `position`, `topocentric`, `houses`, `houseAngles`, `ascMc`, `horizontal`, `riseSet`, `starPosition`, `longitudeCrossing`, `siderealTime`, the occultations and every function ending in `UT`. TT: `positionTT`, and `phenomena`, `station`, `orbit`, `nodeCrossing`, `heliocentric`, `heliocentricCrossing`, `solarEclipse`, `lunarEclipse` without `UT`: a TT input gives a TT result. Use the `UT` versions (`stationUT`, `solarEclipseUT`; since 1.4 all of these have one) and never convert. `ayanamsa`, `nutation` and `eclipticToEquatorial` are documented as TT, but UT gives the same to 0.0004 arcseconds. In Swift the label decides, `station(.mercury, jdUT: jd)`, except `solarEclipseUT(jdUT:)` and the other eclipses.
 5. Local time: convert to UTC yourself (time zone rules are not included), then `utcToJd(y, mo, d, h, mi, s)` gives `{ jdUt, jdTt }`.
 6. Sidereal longitude = `position().longitude - ayanamsa(system, tt) - nutation(tt).longitude`, modulo 360. Leaving out the nutation is up to 19 arcseconds off from Swiss Ephemeris. Sidereal cusps and angles: the same subtraction.
 7. Functions return `null` (Python `None`, Swift `nil`, Kotlin `null`) when there is no data or no event. Check for it. C returns non-zero.
@@ -53,7 +53,7 @@ const solarReturn = eph.longitudeCrossing(Body.Sun, chart[0].longitude, now);
 const eclipse = eph.solarEclipseUT(now);                       // .maximum, .type, .magnitude, .saros, ...
 const seenHere = eph.solarEclipseLocalUT(now, lon, lat);
 const sunrise = eph.riseSet(Body.Sun, RiseEvent.Rise, now, lon, lat);
-const station = eph.station(Body.Mercury, eph.utToTt(now));    // TT: { jd, turns: 'retrograde' | 'direct' }
+const station = eph.stationUT(Body.Mercury, now);              // { jd, turns: 'retrograde' | 'direct' }
 const regulus = eph.starPosition(eph.starFind('Regulus'), jdUt);
 const { year, month, day } = eph.calendarDate(solarReturn);    // day has the fraction
 console.log(chart, ascendant, mc, vertex, fallback, siderealMoon, eclipse, seenHere, sunrise, station, regulus, year, month, day);
@@ -87,7 +87,7 @@ now = eph.julian_date(2026, 1, 1.0)
 solar_return = eph.longitude_crossing(eph.Body.SUN, eph.position(eph.Body.SUN, jd_ut).longitude, now)
 eclipse = eph.solar_eclipse_ut(now)
 sunrise = eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, now, lon, lat)
-station = eph.station(eph.Body.MERCURY, eph.ut_to_tt(now))     # TT
+station = eph.station_ut(eph.Body.MERCURY, now)                # .jd, .turns
 regulus = eph.star_position(eph.star_find("Regulus"), jd_ut)
 year, month, day = eph.calendar_date(solar_return)
 ```
@@ -100,6 +100,7 @@ Python names are the JavaScript names in snake_case; constants are UPPER_CASE.
 loadData(bytes: Uint8Array): boolean;
 unloadData(): void;
 loadEmbedded(): boolean;
+dataFiles(): DataFile[];
 julianDate(year: number, month: number, day: number): number;
 deltaT(year: number): number;
 utToTt(jdUt: number): number;
@@ -123,6 +124,7 @@ starRiseSet(index: number, event: RiseEvent, jdUt: number, lon: number, lat: num
 position(body: Body, jdUt: number, options?: { apparent?: boolean }): Position | null;
 positionTT(body: Body, jdTt: number, options?: { apparent?: boolean }): Position | null;
 heliocentric(body: Body, jdTt: number): { longitude: number; latitude: number; distance: number } | null;
+heliocentricUT(body: Body, jdUt: number): { longitude: number; latitude: number; distance: number } | null;
 bodyName(body: Body): string;
 topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number): Position | null;
 ascMc(jdUt: number, lon: number, lat: number): { asc: number; mc: number };
@@ -131,11 +133,16 @@ housesInfo(jdUt: number, lon: number, lat: number, system?: HouseSystem): { cusp
 houseAngles(jdUt: number, lon: number, lat: number): HouseAngles;
 housePosition(cusps: number[], lon: number): number;
 phenomena(body: Body, jdTt: number): Phenomena | null;
+phenomenaUT(body: Body, jdUt: number): Phenomena | null;
 longitudeCrossing(body: Body, lon: number, jdUt: number, direction?: 1 | -1, maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
 orbit(body: Body, jdTt: number, method?: OrbitMethod): Orbit | null;
+orbitUT(body: Body, jdUt: number, method?: OrbitMethod): Orbit | null;
 heliocentricCrossing(body: Body, lon: number, jdTt: number, direction?: 1 | -1, maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+heliocentricCrossingUT(body: Body, lon: number, jdUt: number, direction?: 1 | -1, maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
 nodeCrossing(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number): { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
+nodeCrossingUT(body: Body, jdUt: number, direction?: 1 | -1, maxDays?: number): { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
 station(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number): { jd: number; turns: 'retrograde' | 'direct' } | null;
+stationUT(body: Body, jdUt: number, direction?: 1 | -1, maxDays?: number): { jd: number; turns: 'retrograde' | 'direct' } | null;
 solarEclipse(jdTt: number, direction?: 1 | -1): SolarEclipse | null;
 solarEclipseUT(jdUt: number, direction?: 1 | -1): SolarEclipse | null;
 solarEclipseLocal(jdTt: number, lon: number, lat: number, elevationM?: number, direction?: 1 | -1, options?: { includeBelowHorizon?: boolean }): LocalSolarEclipse | null;
@@ -179,9 +186,11 @@ Swift: same names with labels, e.g. `Ephemera.houses(jdUT: jd, longitude: lon, l
 ## Data
 
 - JavaScript: `createEphemera({ data: ['stars', 'asteroids'] })`. Python: `eph.load_package_data("stars", "asteroids")`.
-- 0.005 arcsecond precision for 1550-2650: `@astrologer/ephemera-de440`, `await loadDe440(eph, { from: 1900, to: 2100 })`.
-- 3000 BC to AD 3000: `@astrologer/ephemera-de441`, `await loadDe441(eph, { from: -800, to: -300 })`. Years are astronomical: 1 BC is 0.
+- Python, other precision or dates: `eph.download("de440", 1900, 2100)` (1550-2650, 0.005 arcseconds), `eph.download("de441", -800, 100)` (13,000 BC to AD 17,000 outside it), `eph.download("minor")`. Cached; call it at start-up.
+- JavaScript, 0.005 arcsecond precision for 1550-2650: `@astrologer/ephemera-de440`, `await loadDe440(eph, { from: 1900, to: 2100 })`.
+- JavaScript, 3000 BC to AD 3000: `@astrologer/ephemera-de441`, `await loadDe441(eph, { from: -800, to: -300 })`. Years are astronomical: 1 BC is 0.
 - Other languages and dates: `loadData` with a file from https://ephemera.astrologer.com.br/docs/data/#getting-the-files
+- What is loaded: `dataFiles()` (Python `data_files()`) lists contents, dates, size and description.
 
 ## Not available
 
@@ -334,8 +343,9 @@ Compile with `cc chart.c -Iinclude build/libephemeris.a -lstdc++ -lm`.
 1. **Degrees and AU**, except in C, which uses radians.  Longitude is
    east-positive and comes before latitude.
 2. **Times are Julian days.**  Positions, houses and rise/set take UT.
-   Functions documented with a TT argument (`ayanamsa`, `phenomena`, `station`,
-   `orbit`) need `utToTt(jd)`.
+   Functions documented with a TT argument (`phenomena`, `station`, `orbit`) have a
+   UT version: `stationUT`, `station_ut`, `stationUt`, or `station(_:jdUT:)` in
+   Swift.  `ayanamsa` and `nutation` do as well with UT.
 3. **From local time**, convert to UTC first, then use `utcToJd`; it handles leap
    seconds and returns both UT and TT.
 4. **No result means `null`, `None` or `nil`** (a non-zero return in C): a body
@@ -1315,8 +1325,7 @@ same for stars.
 
 ## Retrograde periods
 
-`station` finds the next time a planet turns.  It takes and returns TT, so convert
-both ways: Mercury in 2026.
+`stationUT` finds the next time a planet turns: Mercury in 2026.
 
 ```text
 2026-02-26 turns retrograde
@@ -1335,10 +1344,10 @@ import { createEphemera, Body } from '@astrologer/ephemera';
 const eph = await createEphemera();
 const isoDate = (jd) => new Date((jd - 2440587.5) * 86400000).toISOString().slice(0, 10);
 
-let tt = eph.utToTt(eph.julianDate(2026, 1, 1));
-const end = eph.utToTt(eph.julianDate(2027, 1, 1));
-for (let s; (s = eph.station(Body.Mercury, tt)) && s.jd < end; tt = s.jd + 1)
-  console.log(isoDate(eph.ttToUt(s.jd)), 'turns', s.turns);
+let jd = eph.julianDate(2026, 1, 1);
+const end = eph.julianDate(2027, 1, 1);
+for (let s; (s = eph.stationUT(Body.Mercury, jd)) && s.jd < end; jd = s.jd + 1)
+  console.log(isoDate(s.jd), 'turns', s.turns);
 ```
 
 **Python**
@@ -1347,11 +1356,11 @@ for (let s; (s = eph.station(Body.Mercury, tt)) && s.jd < end; tt = s.jd + 1)
 from datetime import datetime, timedelta, timezone
 import ephemera as eph
 
-tt, end = eph.ut_to_tt(eph.julian_date(2026, 1, 1)), eph.ut_to_tt(eph.julian_date(2027, 1, 1))
-while (s := eph.station(eph.Body.MERCURY, tt)) and s.jd < end:
-    date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=eph.tt_to_ut(s.jd) - 2440587.5)
+jd, end = eph.julian_date(2026, 1, 1), eph.julian_date(2027, 1, 1)
+while (s := eph.station_ut(eph.Body.MERCURY, jd)) and s.jd < end:
+    date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=s.jd - 2440587.5)
     print(date.date(), "turns", s.turns)
-    tt = s.jd + 1
+    jd = s.jd + 1
 ```
 
 **Swift**
@@ -1363,12 +1372,12 @@ import Foundation
 let iso = ISO8601DateFormatter()
 iso.formatOptions = [.withFullDate]
 
-var tt = Ephemera.utToTT(Ephemera.julianDate(2026, 1, 1))
-let end = Ephemera.utToTT(Ephemera.julianDate(2027, 1, 1))
-while let s = Ephemera.station(.mercury, jdTT: tt), s.jd < end {
-    let date = Date(timeIntervalSince1970: (Ephemera.ttToUT(s.jd) - 2440587.5) * 86400)
+var jd = Ephemera.julianDate(2026, 1, 1)
+let end = Ephemera.julianDate(2027, 1, 1)
+while let s = Ephemera.station(.mercury, jdUT: jd), s.jd < end {
+    let date = Date(timeIntervalSince1970: (s.jd - 2440587.5) * 86400)
     print(iso.string(from: date), "turns", s.turnsRetrograde ? "retrograde" : "direct")
-    tt = s.jd + 1
+    jd = s.jd + 1
 }
 ```
 
@@ -1378,13 +1387,13 @@ while let s = Ephemera.station(.mercury, jdTT: tt), s.jd < end {
 import io.github.intellecat.ephemera.*
 import java.time.Instant
 
-var tt = Ephemera.utToTt(Ephemera.julianDate(2026, 1, 1.0))
-val end = Ephemera.utToTt(Ephemera.julianDate(2027, 1, 1.0))
+var jd = Ephemera.julianDate(2026, 1, 1.0)
+val end = Ephemera.julianDate(2027, 1, 1.0)
 while (true) {
-    val s = Ephemera.station(Body.MERCURY, tt)?.takeIf { it.jd < end } ?: break
-    val date = Instant.ofEpochMilli(((Ephemera.ttToUt(s.jd) - 2440587.5) * 86400000).toLong()).toString().take(10)
+    val s = Ephemera.stationUt(Body.MERCURY, jd)?.takeIf { it.jd < end } ?: break
+    val date = Instant.ofEpochMilli(((s.jd - 2440587.5) * 86400000).toLong()).toString().take(10)
     println("$date turns ${if (s.turnsRetrograde) "retrograde" else "direct"}")
-    tt = s.jd + 1
+    jd = s.jd + 1
 }
 ```
 
@@ -1396,15 +1405,15 @@ while (true) {
 
 int main(void) {
     if (eph_load_file("data/eph-1as.bin") != 0) return 1;
-    double tt = eph_ut_to_tt(eph_julian_date(2026, 1, 1)), jd;
-    const double end = eph_ut_to_tt(eph_julian_date(2027, 1, 1));
+    double from = eph_julian_date(2026, 1, 1), jd;
+    const double end = eph_julian_date(2027, 1, 1);
     int turns;
-    while ((turns = eph_station(EPH_MERCURY, tt, +1, end - tt, &jd)) > 0) {
+    while ((turns = eph_station_ut(EPH_MERCURY, from, +1, end - from, &jd)) > 0) {
         int y, m;
         double d;
-        eph_calendar_date(eph_tt_to_ut(jd), &y, &m, &d);
+        eph_calendar_date(jd, &y, &m, &d);
         printf("%d-%02d-%02d turns %s\n", y, m, (int)d, turns == 1 ? "retrograde" : "direct");
-        tt = jd + 1;
+        from = jd + 1;
     }
     return 0;
 }
@@ -1689,6 +1698,9 @@ evaluated at the limb altitude so upper-limb sunrise occurs near the standard
   hours at 10,000 BC, so UT-based positions, houses and event times there
   are approximate whatever the ephemeris; TT-based positions are not
   affected.
+* Most functions with a TT date have a `_ut` form.  The ayanamsas, the nutation,
+  the obliquities and `eph_ecliptic_to_equatorial` have none because they need
+  none: a UT date changes them by less than 0.0004" from 1600 to 2150 (0.2" in 3000 BC).
 
 ## Sidereal zodiac and houses
 
@@ -1789,6 +1801,7 @@ date, distance 0, no parallax; the apparent functions add nutation):
   returns move by up to 8 minutes, lunar ones by up to 40 seconds.)
 * `eph_node_crossing`: when a body crosses the ecliptic (the Moon's node
   passages); `eph_station`: when a planet turns retrograde or direct.
+* Each has a `_ut` form with UT in and out.
 * Results are refined to ~1e-8 day; with the full series, solar and lunar
   crossings agree with JPL DE440 (via Skyfield) within 0.13 s / 0.02 s.
 * `eph_phenomena_tt/_ut`: phase angle, illuminated fraction, elongation,
@@ -2034,6 +2047,7 @@ A file is named after its first year; `m` means minus, and year 0 is 1 BC, so
 `de441-m1000.bin` covers 1001 BC to 1 BC.  Web pages can load the CDN
 addresses directly, but not the GitHub release files: copy those to your own
 server.  In an app, ship the file or download it once and keep it.
+In Python, [`download`](#downloading-from-python) does all this.
 
 Load a file once at start-up, next to whatever is already loaded.  This gives
 the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):
@@ -2056,12 +2070,9 @@ const moon = eph.position(Body.Moon, eph.julianDate(-100, 1, 1));
 **Python**
 
 ```python
-import urllib.request
 import ephemera as eph
 
-url = "https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/de441-m1000.bin"
-urllib.request.urlretrieve(url, "de441-m1000.bin")      # once
-assert eph.load_data("de441-m1000.bin")                 # a path or bytes
+eph.download("de441", -200, 0)      # or load_data() with a path or bytes
 
 moon = eph.position(eph.Body.MOON, eph.julian_date(-100, 1, 1))
 ```
@@ -2109,6 +2120,57 @@ int main(void) {
 Loading fails on a damaged or incomplete file, so check the result.  The C
 library has no data built in: also load `data/eph-1as.bin` for dates your
 table does not cover.
+
+### Downloading from Python
+
+`download` (pyephemera 1.4) fetches the files, checks their SHA-256, keeps them in
+a cache folder and loads them.  Call it at start-up: it does not fetch a file
+again, or load it twice.
+
+```python
+import ephemera as eph
+
+eph.download("de440", 1900, 2100)   # 1550-2650; without years, all of it (5.5 MB)
+eph.download("de441", -800, 100)    # the other dates; 3.7 MB per 1,000 years
+eph.download("minor")               # 180 minor planets; "minor-1000": numbers 1-1000
+```
+
+Years are astronomical, and the last one is not included.  `load=False` only fills
+the cache, e.g. while building a container image.  The folder is `cache_dir=`, else the
+`EPHEMERA_CACHE` environment variable, else the user's cache folder
+(`~/.cache/ephemera` on Linux).  It raises `OSError` if a file cannot be fetched and
+`ValueError` if none covers the years.
+
+### What is loaded
+
+`dataFiles()` (Python `data_files()`; since 1.4) lists the files loaded, the
+built-in one first: what each holds, its dates (TT), size and description.  Include
+it in bug reports.
+
+```js
+import { createEphemera } from '@astrologer/ephemera';
+
+const eph = await createEphemera({ data: ['stars'] });
+for (const f of eph.dataFiles())
+  console.log(f.contents, f.jdBegin, f.jdEnd, f.size, f.description);
+```
+
+`contents` adds up 1 (series), 2 (DE440 or DE441 tables), 4 (Chiron and
+asteroids), 8 (minor planets) and 16 (stars): the constants `DataContents`.  In C:
+
+```c
+#include <stdio.h>
+#include "ephemeris/ephemeris.h"
+
+int main(void) {
+    eph_data_file f;
+    if (eph_load_file("data/eph-1as.bin") != 0) return 1;
+    for (int i = 0; eph_data_file_info(i, &f) == 0; ++i)
+        printf("%d %.1f %.1f %.0f %s\n", f.contents, f.jd_begin, f.jd_end, f.size,
+               eph_data_file_description(i));
+    return 0;
+}
+```
 
 ## The files
 
@@ -2621,6 +2683,19 @@ export declare const EclipseType: {
 };
 export type EclipseType = (typeof EclipseType)[keyof typeof EclipseType];
 
+/** What a data file holds (flags). */
+export declare const DataContents: {
+  /** The analytical series: planets, Moon, Pluto. */
+  readonly Series: 1;
+  /** DE440 or DE441 tables. */
+  readonly Tables: 2;
+  /** Chiron, or Ceres to Vesta and Chiron. */
+  readonly Asteroids: 4;
+  /** Minor planets. */
+  readonly Minor: 8;
+  readonly Stars: 16;
+};
+
 export declare const RiseEvent: {
   readonly Rise: 0;
   readonly Set: 1;
@@ -2829,12 +2904,28 @@ export interface LocalOccultation {
   endVisible: boolean;
 }
 
+/** A loaded data file. */
+export interface DataFile {
+  /** DataContents flags. */
+  contents: number;
+  /** The dates covered, TT; 0 for stars.  A series (the built-in data) is less
+   *  accurate outside them; the other files give nothing outside. */
+  jdBegin: number;
+  jdEnd: number;
+  /** Bytes. */
+  size: number;
+  /** The file's own description, e.g. `DE440 table 1900-2000, 0.002"`. */
+  description: string;
+}
+
 export interface Ephemeris {
   /** Load a data file's bytes; false if rejected. */
   loadData(bytes: Uint8Array): boolean;
   unloadData(): void;
   /** Reload the built-in data (false for modules without any). */
   loadEmbedded(): boolean;
+  /** The data files loaded, built-in data included, in load order. */
+  dataFiles(): DataFile[];
 
   julianDate(year: number, month: number, day: number): number;
   deltaT(year: number): number;
@@ -2891,6 +2982,8 @@ export interface Ephemeris {
   /** Heliocentric ecliptic of date; null for the Sun, the Moon or without data. */
   heliocentric(body: Body, jdTt: number):
     { longitude: number; latitude: number; distance: number } | null;
+  heliocentricUT(body: Body, jdUt: number):
+    { longitude: number; latitude: number; distance: number } | null;
   /** "Sun", "Moon", ... */
   bodyName(body: Body): string;
   topocentric(body: Body, jdUt: number, lon: number, lat: number, elevationM?: number): Position | null;
@@ -2907,6 +3000,7 @@ export interface Ephemeris {
   housePosition(cusps: number[], lon: number): number;
 
   phenomena(body: Body, jdTt: number): Phenomena | null;
+  phenomenaUT(body: Body, jdUt: number): Phenomena | null;
 
   /** UT in and out; null if not found within maxDays.  With `ayanamsa`
    *  the longitude is sidereal: minus the ayanamsa and the nutation at the crossing
@@ -2915,14 +3009,24 @@ export interface Ephemeris {
                     maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
   /** Planetary nodes and apsides; null if unsupported or without data. */
   orbit(body: Body, jdTt: number, method?: OrbitMethod): Orbit | null;
+  orbitUT(body: Body, jdUt: number, method?: OrbitMethod): Orbit | null;
   /** Heliocentric longitude crossing; TT in and out. */
   heliocentricCrossing(body: Body, lon: number, jdTt: number, direction?: 1 | -1,
                        maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
+  /** UT in and out. */
+  heliocentricCrossingUT(body: Body, lon: number, jdUt: number, direction?: 1 | -1,
+                         maxDays?: number, options?: { ayanamsa?: AyanamsaOption }): number | null;
   /** TT in and out. */
   nodeCrossing(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number):
     { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
+  /** UT in and out. */
+  nodeCrossingUT(body: Body, jdUt: number, direction?: 1 | -1, maxDays?: number):
+    { jd: number; node: 'ascending' | 'descending'; longitude: number } | null;
   /** TT in and out. */
   station(body: Body, jdTt: number, direction?: 1 | -1, maxDays?: number):
+    { jd: number; turns: 'retrograde' | 'direct' } | null;
+  /** UT in and out. */
+  stationUT(body: Body, jdUt: number, direction?: 1 | -1, maxDays?: number):
     { jd: number; turns: 'retrograde' | 'direct' } | null;
 
   solarEclipse(jdTt: number, direction?: 1 | -1): SolarEclipse | null;

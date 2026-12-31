@@ -534,8 +534,7 @@ that day.  Twilight is the Sun&#39;s centre at −6° (civil), −12° (nautical
 (astronomical), without refraction.  Any planet works, and <code>starRiseSet</code> does the
 same for stars.</p>
 <h2 id="retrograde-periods"><a class="anchor" href="#retrograde-periods">Retrograde periods</a></h2>
-<p><code>station</code> finds the next time a planet turns.  It takes and returns TT, so convert
-both ways: Mercury in 2026.</p>
+<p><code>stationUT</code> finds the next time a planet turns: Mercury in 2026.</p>
 <pre tabindex="0"><code class="language-text">2026-02-26 turns retrograde
 2026-03-20 turns direct
 2026-06-29 turns retrograde
@@ -548,19 +547,19 @@ both ways: Mercury in 2026.</p>
 const eph = await createEphemera();
 const isoDate = (jd) =&gt; new Date((jd - 2440587.5) * 86400000).toISOString().slice(0, 10);
 
-let tt = eph.utToTt(eph.julianDate(2026, 1, 1));
-const end = eph.utToTt(eph.julianDate(2027, 1, 1));
-for (let s; (s = eph.station(Body.Mercury, tt)) &amp;&amp; s.jd &lt; end; tt = s.jd + 1)
-  console.log(isoDate(eph.ttToUt(s.jd)), 'turns', s.turns);</code></pre>
+let jd = eph.julianDate(2026, 1, 1);
+const end = eph.julianDate(2027, 1, 1);
+for (let s; (s = eph.stationUT(Body.Mercury, jd)) &amp;&amp; s.jd &lt; end; jd = s.jd + 1)
+  console.log(isoDate(s.jd), 'turns', s.turns);</code></pre>
 <p><strong>Python</strong></p>
 <pre tabindex="0"><code class="language-python">from datetime import datetime, timedelta, timezone
 import ephemera as eph
 
-tt, end = eph.ut_to_tt(eph.julian_date(2026, 1, 1)), eph.ut_to_tt(eph.julian_date(2027, 1, 1))
-while (s := eph.station(eph.Body.MERCURY, tt)) and s.jd &lt; end:
-    date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=eph.tt_to_ut(s.jd) - 2440587.5)
+jd, end = eph.julian_date(2026, 1, 1), eph.julian_date(2027, 1, 1)
+while (s := eph.station_ut(eph.Body.MERCURY, jd)) and s.jd &lt; end:
+    date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=s.jd - 2440587.5)
     print(date.date(), &quot;turns&quot;, s.turns)
-    tt = s.jd + 1</code></pre>
+    jd = s.jd + 1</code></pre>
 <p><strong>Swift</strong></p>
 <pre tabindex="0"><code class="language-swift">import Ephemera
 import Foundation
@@ -568,24 +567,24 @@ import Foundation
 let iso = ISO8601DateFormatter()
 iso.formatOptions = [.withFullDate]
 
-var tt = Ephemera.utToTT(Ephemera.julianDate(2026, 1, 1))
-let end = Ephemera.utToTT(Ephemera.julianDate(2027, 1, 1))
-while let s = Ephemera.station(.mercury, jdTT: tt), s.jd &lt; end {
-    let date = Date(timeIntervalSince1970: (Ephemera.ttToUT(s.jd) - 2440587.5) * 86400)
+var jd = Ephemera.julianDate(2026, 1, 1)
+let end = Ephemera.julianDate(2027, 1, 1)
+while let s = Ephemera.station(.mercury, jdUT: jd), s.jd &lt; end {
+    let date = Date(timeIntervalSince1970: (s.jd - 2440587.5) * 86400)
     print(iso.string(from: date), &quot;turns&quot;, s.turnsRetrograde ? &quot;retrograde&quot; : &quot;direct&quot;)
-    tt = s.jd + 1
+    jd = s.jd + 1
 }</code></pre>
 <p><strong>Kotlin</strong></p>
 <pre tabindex="0"><code class="language-kotlin">import io.github.intellecat.ephemera.*
 import java.time.Instant
 
-var tt = Ephemera.utToTt(Ephemera.julianDate(2026, 1, 1.0))
-val end = Ephemera.utToTt(Ephemera.julianDate(2027, 1, 1.0))
+var jd = Ephemera.julianDate(2026, 1, 1.0)
+val end = Ephemera.julianDate(2027, 1, 1.0)
 while (true) {
-    val s = Ephemera.station(Body.MERCURY, tt)?.takeIf { it.jd &lt; end } ?: break
-    val date = Instant.ofEpochMilli(((Ephemera.ttToUt(s.jd) - 2440587.5) * 86400000).toLong()).toString().take(10)
+    val s = Ephemera.stationUt(Body.MERCURY, jd)?.takeIf { it.jd &lt; end } ?: break
+    val date = Instant.ofEpochMilli(((s.jd - 2440587.5) * 86400000).toLong()).toString().take(10)
     println(&quot;$date turns ${if (s.turnsRetrograde) &quot;retrograde&quot; else &quot;direct&quot;}&quot;)
-    tt = s.jd + 1
+    jd = s.jd + 1
 }</code></pre>
 <p><strong>C</strong></p>
 <pre tabindex="0"><code class="language-c">#include &lt;stdio.h&gt;
@@ -593,15 +592,15 @@ while (true) {
 
 int main(void) {
     if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
-    double tt = eph_ut_to_tt(eph_julian_date(2026, 1, 1)), jd;
-    const double end = eph_ut_to_tt(eph_julian_date(2027, 1, 1));
+    double from = eph_julian_date(2026, 1, 1), jd;
+    const double end = eph_julian_date(2027, 1, 1);
     int turns;
-    while ((turns = eph_station(EPH_MERCURY, tt, +1, end - tt, &amp;jd)) &gt; 0) {
+    while ((turns = eph_station_ut(EPH_MERCURY, from, +1, end - from, &amp;jd)) &gt; 0) {
         int y, m;
         double d;
-        eph_calendar_date(eph_tt_to_ut(jd), &amp;y, &amp;m, &amp;d);
+        eph_calendar_date(jd, &amp;y, &amp;m, &amp;d);
         printf(&quot;%d-%02d-%02d turns %s\n&quot;, y, m, (int)d, turns == 1 ? &quot;retrograde&quot; : &quot;direct&quot;);
-        tt = jd + 1;
+        from = jd + 1;
     }
     return 0;
 }</code></pre>

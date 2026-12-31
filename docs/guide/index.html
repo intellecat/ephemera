@@ -241,6 +241,9 @@ parabola.  ΔT itself is uncertain by minutes before about 500 BC and by
 hours at 10,000 BC, so UT-based positions, houses and event times there
 are approximate whatever the ephemeris; TT-based positions are not
 affected.</li>
+<li>Most functions with a TT date have a <code>_ut</code> form.  The ayanamsas, the nutation,
+the obliquities and <code>eph_ecliptic_to_equatorial</code> have none because they need
+none: a UT date changes them by less than 0.0004&quot; from 1600 to 2150 (0.2&quot; in 3000 BC).</li>
 </ul>
 <h2 id="sidereal-zodiac-and-houses"><a class="anchor" href="#sidereal-zodiac-and-houses">Sidereal zodiac and houses</a></h2>
 <pre tabindex="0"><code class="language-c">double ayan = eph_ayanamsa(EPH_AYANAMSA_LAHIRI, jd_tt); /* sidereal = apparent longitude - ayan - nutation in longitude */
@@ -332,6 +335,7 @@ longitude the same way.  (Before 1.2.2 the nutation was not removed: solar
 returns move by up to 8 minutes, lunar ones by up to 40 seconds.)</li>
 <li><code>eph_node_crossing</code>: when a body crosses the ecliptic (the Moon&#39;s node
 passages); <code>eph_station</code>: when a planet turns retrograde or direct.</li>
+<li>Each has a <code>_ut</code> form with UT in and out.</li>
 <li>Results are refined to ~1e-8 day; with the full series, solar and lunar
 crossings agree with JPL DE440 (via Skyfield) within 0.13 s / 0.02 s.</li>
 <li><code>eph_phenomena_tt/_ut</code>: phase angle, illuminated fraction, elongation,

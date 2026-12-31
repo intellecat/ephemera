@@ -142,8 +142,9 @@ int main(void) {
 <li><strong>Degrees and AU</strong>, except in C, which uses radians.  Longitude is
 east-positive and comes before latitude.</li>
 <li><strong>Times are Julian days.</strong>  Positions, houses and rise/set take UT.
-Functions documented with a TT argument (<code>ayanamsa</code>, <code>phenomena</code>, <code>station</code>,
-<code>orbit</code>) need <code>utToTt(jd)</code>.</li>
+Functions documented with a TT argument (<code>phenomena</code>, <code>station</code>, <code>orbit</code>) have a
+UT version: <code>stationUT</code>, <code>station_ut</code>, <code>stationUt</code>, or <code>station(_:jdUT:)</code> in
+Swift.  <code>ayanamsa</code> and <code>nutation</code> do as well with UT.</li>
 <li><strong>From local time</strong>, convert to UTC first, then use <code>utcToJd</code>; it handles leap
 seconds and returns both UT and TT.</li>
 <li><strong>No result means <code>null</code>, <code>None</code> or <code>nil</code></strong> (a non-zero return in C): a body

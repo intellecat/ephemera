@@ -65,7 +65,8 @@ need another file only for more precision, other dates, or more bodies:</p>
 <p>A file is named after its first year; <code>m</code> means minus, and year 0 is 1 BC, so
 <code>de441-m1000.bin</code> covers 1001 BC to 1 BC.  Web pages can load the CDN
 addresses directly, but not the GitHub release files: copy those to your own
-server.  In an app, ship the file or download it once and keep it.</p>
+server.  In an app, ship the file or download it once and keep it.
+In Python, <a href="#downloading-from-python"><code>download</code></a> does all this.</p>
 <p>Load a file once at start-up, next to whatever is already loaded.  This gives
 the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):</p>
 <p><strong>JavaScript</strong> (for these two ranges the npm packages
@@ -80,12 +81,9 @@ if (!ok) throw new Error('not a valid data file');
 
 const moon = eph.position(Body.Moon, eph.julianDate(-100, 1, 1));</code></pre>
 <p><strong>Python</strong></p>
-<pre tabindex="0"><code class="language-python">import urllib.request
-import ephemera as eph
+<pre tabindex="0"><code class="language-python">import ephemera as eph
 
-url = &quot;https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/de441-m1000.bin&quot;
-urllib.request.urlretrieve(url, &quot;de441-m1000.bin&quot;)      # once
-assert eph.load_data(&quot;de441-m1000.bin&quot;)                 # a path or bytes
+eph.download(&quot;de441&quot;, -200, 0)      # or load_data() with a path or bytes
 
 moon = eph.position(eph.Body.MOON, eph.julian_date(-100, 1, 1))</code></pre>
 <p><strong>Swift</strong></p>
@@ -119,6 +117,42 @@ int main(void) {
 <p>Loading fails on a damaged or incomplete file, so check the result.  The C
 library has no data built in: also load <code>data/eph-1as.bin</code> for dates your
 table does not cover.</p>
+<h3 id="downloading-from-python"><a class="anchor" href="#downloading-from-python">Downloading from Python</a></h3>
+<p><code>download</code> (pyephemera 1.4) fetches the files, checks their SHA-256, keeps them in
+a cache folder and loads them.  Call it at start-up: it does not fetch a file
+again, or load it twice.</p>
+<pre tabindex="0"><code class="language-python">import ephemera as eph
+
+eph.download(&quot;de440&quot;, 1900, 2100)   # 1550-2650; without years, all of it (5.5 MB)
+eph.download(&quot;de441&quot;, -800, 100)    # the other dates; 3.7 MB per 1,000 years
+eph.download(&quot;minor&quot;)               # 180 minor planets; &quot;minor-1000&quot;: numbers 1-1000</code></pre>
+<p>Years are astronomical, and the last one is not included.  <code>load=False</code> only fills
+the cache, e.g. while building a container image.  The folder is <code>cache_dir=</code>, else the
+<code>EPHEMERA_CACHE</code> environment variable, else the user&#39;s cache folder
+(<code>~/.cache/ephemera</code> on Linux).  It raises <code>OSError</code> if a file cannot be fetched and
+<code>ValueError</code> if none covers the years.</p>
+<h3 id="what-is-loaded"><a class="anchor" href="#what-is-loaded">What is loaded</a></h3>
+<p><code>dataFiles()</code> (Python <code>data_files()</code>; since 1.4) lists the files loaded, the
+built-in one first: what each holds, its dates (TT), size and description.  Include
+it in bug reports.</p>
+<pre tabindex="0"><code class="language-js">import { createEphemera } from '@astrologer/ephemera';
+
+const eph = await createEphemera({ data: ['stars'] });
+for (const f of eph.dataFiles())
+  console.log(f.contents, f.jdBegin, f.jdEnd, f.size, f.description);</code></pre>
+<p><code>contents</code> adds up 1 (series), 2 (DE440 or DE441 tables), 4 (Chiron and
+asteroids), 8 (minor planets) and 16 (stars): the constants <code>DataContents</code>.  In C:</p>
+<pre tabindex="0"><code class="language-c">#include &lt;stdio.h&gt;
+#include &quot;ephemeris/ephemeris.h&quot;
+
+int main(void) {
+    eph_data_file f;
+    if (eph_load_file(&quot;data/eph-1as.bin&quot;) != 0) return 1;
+    for (int i = 0; eph_data_file_info(i, &amp;f) == 0; ++i)
+        printf(&quot;%d %.1f %.1f %.0f %s\n&quot;, f.contents, f.jd_begin, f.jd_end, f.size,
+               eph_data_file_description(i));
+    return 0;
+}</code></pre>
 <h2 id="the-files"><a class="anchor" href="#the-files">The files</a></h2>
 <div class="table"><table><thead><tr><th>File</th><th>Size</th><th>brotli</th><th>Contents</th></tr></thead><tbody><tr><td><code>data/eph-1as.bin</code></td><td>83 KB</td><td>68 KB</td><td>series truncated to ~0.5″ (4,719 terms)</td></tr>
 <tr><td><code>data/eph-01as.bin</code></td><td>160 KB</td><td>123 KB</td><td>series truncated to ~0.2″ (14,176 terms)</td></tr>
