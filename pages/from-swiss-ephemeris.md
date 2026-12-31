@@ -25,9 +25,9 @@ These mistakes run without an error and give wrong results:
    `SEFLG_SIDEREAL`.  Without the last term you are up to 19″ off.  Do the same
    for cusps and angles to match `swe_houses_ex` with that flag.
 4. **UT and TT.** Positions and houses take UT, like the `_ut` functions.
-   `ayanamsa`, `nutation`, `phenomena`, `station`, `orbit`, `node_crossing` and
-   the eclipse functions without `ut` in their name take TT: convert with
-   `ut_to_tt(jd)`.
+   `phenomena`, `station`, `orbit`, `node_crossing` and the eclipse functions take
+   TT, but each has a version for UT with `ut` in its name (`station_ut`; from
+   1.4).  `ayanamsa` and `nutation` do as well with UT: within 0.0004″.
 5. **Azimuth is measured from north**, clockwise.  `swe_azalt` measures from the
    south: add 180°.
 6. **C uses radians.** The JavaScript, Python, Swift and Kotlin APIs use
@@ -155,7 +155,7 @@ arguments in Swift.  In C the prefix is `eph_`.
 
 | Swiss Ephemeris | JavaScript | C | Notes |
 |---|---|---|---|
-| `swe_set_ephe_path` | `loadData(bytes)` | `eph_load_file` | Load the files you want by name; see [data files](data.md) |
+| `swe_set_ephe_path` | `loadData(bytes)` | `eph_load_file` | Load the files you want by name; Python's `download` fetches them.  See [data files](data.md) |
 | `swe_close` | `unloadData()` | `eph_unload_data` | Rarely needed |
 | `swe_calc_ut` | `position(body, jdUt)` | `eph_position_apparent_ut` | Always returns speeds |
 | `swe_calc` | `positionTT(body, jdTt)` | `eph_position_apparent_tt` | |
@@ -165,7 +165,7 @@ arguments in Swift.  In C the prefix is `eph_`.
 | `swe_houses`, `swe_houses_ex` | `houses`, `housesInfo` | `eph_houses` | `housesInfo` also tells you if a polar fallback was used |
 | `ascmc[]` | `houseAngles` | `eph_house_angles` | Named: `ascendant`, `mc`, `armc`, `vertex`, … |
 | `swe_house_pos` | `housePosition(cusps, longitude)` | `eph_house_position` | By longitude between the cusps; Swiss Ephemeris divides the house's space, so fractions differ |
-| `swe_set_sid_mode` + `swe_get_ayanamsa_ut` | `ayanamsa(system, jdTt)` | `eph_ayanamsa` | No mode to set; TT |
+| `swe_set_sid_mode` + `swe_get_ayanamsa_ut` | `ayanamsa(system, jdTt)` | `eph_ayanamsa` | No mode to set; TT, or UT within 0.0004″ |
 | `SE_SIDM_USER` | `ayanamsaCustom(jdT0, value, jdTt)` | `eph_ayanamsa_custom` | |
 | `swe_julday` | `julianDate(year, month, day)` | `eph_julian_date` | `day` carries the hour: 1.5 is noon |
 | `swe_revjul` | `calendarDate(jd)` | `eph_calendar_date` | |
@@ -176,11 +176,11 @@ arguments in Swift.  In C the prefix is `eph_`.
 | `swe_rise_trans` | `riseSet(body, event, jdUt, lon, lat, metres)` | `eph_rise_set_ut` | `starRiseSet` for stars |
 | `swe_azalt` | `horizontal(body, jdUt, lon, lat, metres)` | `eph_horizontal_ut` | Azimuth from north |
 | `swe_refrac` | `refraction(altitude)` | `eph_refraction` | Returns the refraction to add |
-| `swe_pheno_ut` | `phenomena(body, jdTt)` | `eph_phenomena_tt` | Named fields; TT |
+| `swe_pheno_ut` | `phenomenaUT(body, jdUt)` | `eph_phenomena_ut` | Named fields |
 | `swe_solcross_ut`, `swe_mooncross_ut` | `longitudeCrossing(body, lon, jdUt)` | `eph_longitude_crossing_ut` | Any body, forwards or backwards |
-| `swe_helio_cross` | `heliocentricCrossing` | `eph_heliocentric_crossing` | Geometric; TT |
-| `swe_mooncross_node` | `nodeCrossing(body, jdTt)` | `eph_node_crossing` | TT |
-| – | `station(body, jdTt)` | `eph_station` | Next retrograde or direct station |
+| `swe_helio_cross` | `heliocentricCrossing`, `heliocentricCrossingUT` | `eph_heliocentric_crossing`, `…_ut` | Geometric |
+| `swe_mooncross_node` | `nodeCrossing(body, jdTt)`, `nodeCrossingUT(body, jdUt)` | `eph_node_crossing`, `…_ut` | |
+| – | `stationUT(body, jdUt)` | `eph_station_ut` | Next retrograde or direct station |
 | `swe_sol_eclipse_when_glob` | `solarEclipseUT(jdUt)` | `eph_solar_eclipse_next_ut` | Named fields instead of `tret[]` |
 | `swe_sol_eclipse_when_loc` | `solarEclipseLocalUT(jdUt, lon, lat)` | `eph_solar_eclipse_local_ut` | |
 | `swe_sol_eclipse_where`, `_how` | `solarEclipseWhereUT`, `solarEclipseHowUT` | `eph_solar_eclipse_where_ut`, `_how_ut` | |
@@ -188,7 +188,7 @@ arguments in Swift.  In C the prefix is `eph_`.
 | `swe_lun_occult_when_glob` | `occultation(body, jdUt)`, `starOccultation(star, jdUt)` | `eph_occultation_next_ut`, `eph_star_occultation_next_ut` | From 1.3; `null` if none within `maxDays` |
 | `swe_lun_occult_when_loc` | `occultationLocal(body, jdUt, lon, lat)`, `starOccultationLocal(…)` | `eph_occultation_local_ut`, `eph_star_occultation_local_ut` | From 1.3; daylight ones included, see `sunAltitude` |
 | `swe_fixstar2_ut` | `starPosition(starFind(name), jdUt)` | `eph_star_position_apparent_ut` | 411 named stars; load `eph-stars.bin` |
-| `swe_nod_aps_ut`, `swe_get_orbital_elements` | `orbit(body, jdTt, method)` | `eph_orbit_tt` | Elements in the ecliptic of date, longitude of perihelion |
+| `swe_nod_aps_ut`, `swe_get_orbital_elements` | `orbitUT(body, jdUt, method)` | `eph_orbit_ut` | Elements in the ecliptic of date, longitude of perihelion |
 | `swe_get_planet_name`, `swe_get_ayanamsa_name` | `bodyName`, `ayanamsaName` | `eph_body_name`, `eph_ayanamsa_name` | |
 | `swe_split_deg` | `splitLongitude(longitude)` | `eph_split_longitude` | Sign, degrees, minutes, seconds |
 | `swe_deg_midp` | `midpoint(a, b)` | `eph_midpoint` | |
