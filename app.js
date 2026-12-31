@@ -393,29 +393,29 @@ const eph = await createEphemera();
 const jd = eph.julianDate(2026, 12, 7.5);
 
 // Exact event search (refined to ~1e-8 day) + rise/set
-const mercuryStation = eph.station(Body.Mercury, eph.utToTt(jd));
+const mercuryStation = eph.stationUT(Body.Mercury, jd);
 const nextIngress    = eph.longitudeCrossing(Body.Sun, 270, jd);
 const londonSunrise  = eph.riseSet(Body.Sun, RiseEvent.Rise, jd, -0.1278, 51.5074);`,
     py: `import ephemera as eph
 
 jd = eph.julian_date(2026, 12, 7.5)
-station = eph.station(eph.Body.MERCURY, eph.ut_to_tt(jd))
+station = eph.station_ut(eph.Body.MERCURY, jd)
 ingress = eph.longitude_crossing(eph.Body.SUN, 270.0, jd)
 sunrise = eph.rise_set(eph.Body.SUN, eph.RiseEvent.RISE, jd, -0.1278, 51.5074)`,
     swift: `import Ephemera
 
 let jd = Ephemera.julianDate(2026, 12, 7.5)
-let station = Ephemera.station(.mercury, jdTT: Ephemera.utToTT(jd))
+let station = Ephemera.station(.mercury, jdUT: jd)
 let sunrise = Ephemera.riseSet(.sun, event: .rise, jdUT: jd, longitude: -0.1278, latitude: 51.5074)`,
     kotlin: `import io.github.intellecat.ephemera.*
 
 val jd = Ephemera.julianDate(2026, 12, 7.5)
-val station = Ephemera.station(Body.MERCURY, Ephemera.utToTt(jd))
+val station = Ephemera.stationUt(Body.MERCURY, jd)
 val sunrise = Ephemera.riseSet(Body.SUN, RiseEvent.RISE, jd, -0.1278, 51.5074)`,
     c: `#include "ephemeris/ephemeris.h"
 
 double jd_station, jd_rise;
-int dir = eph_station(EPH_MERCURY, eph_ut_to_tt(jd), +1, 200, &jd_station);
+int dir = eph_station_ut(EPH_MERCURY, jd, +1, 200, &jd_station);
 eph_rise_set_ut(EPH_SUN, EPH_RISE, jd, &london, EPH_RISE_DISC_UPPER, 0, 0, 10, &jd_rise);`,
   },
 };

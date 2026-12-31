@@ -76,9 +76,9 @@ becomes <code>houses(jd, lon, lat, …)</code>.</li>
 <code>SEFLG_SIDEREAL</code>.  Without the last term you are up to 19″ off.  Do the same
 for cusps and angles to match <code>swe_houses_ex</code> with that flag.</li>
 <li><strong>UT and TT.</strong> Positions and houses take UT, like the <code>_ut</code> functions.
-<code>ayanamsa</code>, <code>nutation</code>, <code>phenomena</code>, <code>station</code>, <code>orbit</code>, <code>node_crossing</code> and
-the eclipse functions without <code>ut</code> in their name take TT: convert with
-<code>ut_to_tt(jd)</code>.</li>
+<code>phenomena</code>, <code>station</code>, <code>orbit</code>, <code>node_crossing</code> and the eclipse functions take
+TT, but each has a version for UT with <code>ut</code> in its name (<code>station_ut</code>; from
+1.4).  <code>ayanamsa</code> and <code>nutation</code> do as well with UT: within 0.0004″.</li>
 <li><strong>Azimuth is measured from north</strong>, clockwise.  <code>swe_azalt</code> measures from the
 south: add 180°.</li>
 <li><strong>C uses radians.</strong> The JavaScript, Python, Swift and Kotlin APIs use
@@ -184,7 +184,7 @@ int main(void) {
 <p>Python names are the JavaScript names in snake_case (<code>housesInfo</code> is
 <code>houses_info</code>).  Swift and Kotlin use the JavaScript names, with labelled
 arguments in Swift.  In C the prefix is <code>eph_</code>.</p>
-<div class="table"><table><thead><tr><th>Swiss Ephemeris</th><th>JavaScript</th><th>C</th><th>Notes</th></tr></thead><tbody><tr><td><code>swe_set_ephe_path</code></td><td><code>loadData(bytes)</code></td><td><code>eph_load_file</code></td><td>Load the files you want by name; see <a href="/docs/data/">data files</a></td></tr>
+<div class="table"><table><thead><tr><th>Swiss Ephemeris</th><th>JavaScript</th><th>C</th><th>Notes</th></tr></thead><tbody><tr><td><code>swe_set_ephe_path</code></td><td><code>loadData(bytes)</code></td><td><code>eph_load_file</code></td><td>Load the files you want by name; Python&#39;s <code>download</code> fetches them.  See <a href="/docs/data/">data files</a></td></tr>
 <tr><td><code>swe_close</code></td><td><code>unloadData()</code></td><td><code>eph_unload_data</code></td><td>Rarely needed</td></tr>
 <tr><td><code>swe_calc_ut</code></td><td><code>position(body, jdUt)</code></td><td><code>eph_position_apparent_ut</code></td><td>Always returns speeds</td></tr>
 <tr><td><code>swe_calc</code></td><td><code>positionTT(body, jdTt)</code></td><td><code>eph_position_apparent_tt</code></td><td></td></tr>
@@ -194,7 +194,7 @@ arguments in Swift.  In C the prefix is <code>eph_</code>.</p>
 <tr><td><code>swe_houses</code>, <code>swe_houses_ex</code></td><td><code>houses</code>, <code>housesInfo</code></td><td><code>eph_houses</code></td><td><code>housesInfo</code> also tells you if a polar fallback was used</td></tr>
 <tr><td><code>ascmc[]</code></td><td><code>houseAngles</code></td><td><code>eph_house_angles</code></td><td>Named: <code>ascendant</code>, <code>mc</code>, <code>armc</code>, <code>vertex</code>, …</td></tr>
 <tr><td><code>swe_house_pos</code></td><td><code>housePosition(cusps, longitude)</code></td><td><code>eph_house_position</code></td><td>By longitude between the cusps; Swiss Ephemeris divides the house&#39;s space, so fractions differ</td></tr>
-<tr><td><code>swe_set_sid_mode</code> + <code>swe_get_ayanamsa_ut</code></td><td><code>ayanamsa(system, jdTt)</code></td><td><code>eph_ayanamsa</code></td><td>No mode to set; TT</td></tr>
+<tr><td><code>swe_set_sid_mode</code> + <code>swe_get_ayanamsa_ut</code></td><td><code>ayanamsa(system, jdTt)</code></td><td><code>eph_ayanamsa</code></td><td>No mode to set; TT, or UT within 0.0004″</td></tr>
 <tr><td><code>SE_SIDM_USER</code></td><td><code>ayanamsaCustom(jdT0, value, jdTt)</code></td><td><code>eph_ayanamsa_custom</code></td><td></td></tr>
 <tr><td><code>swe_julday</code></td><td><code>julianDate(year, month, day)</code></td><td><code>eph_julian_date</code></td><td><code>day</code> carries the hour: 1.5 is noon</td></tr>
 <tr><td><code>swe_revjul</code></td><td><code>calendarDate(jd)</code></td><td><code>eph_calendar_date</code></td><td></td></tr>
@@ -205,11 +205,11 @@ arguments in Swift.  In C the prefix is <code>eph_</code>.</p>
 <tr><td><code>swe_rise_trans</code></td><td><code>riseSet(body, event, jdUt, lon, lat, metres)</code></td><td><code>eph_rise_set_ut</code></td><td><code>starRiseSet</code> for stars</td></tr>
 <tr><td><code>swe_azalt</code></td><td><code>horizontal(body, jdUt, lon, lat, metres)</code></td><td><code>eph_horizontal_ut</code></td><td>Azimuth from north</td></tr>
 <tr><td><code>swe_refrac</code></td><td><code>refraction(altitude)</code></td><td><code>eph_refraction</code></td><td>Returns the refraction to add</td></tr>
-<tr><td><code>swe_pheno_ut</code></td><td><code>phenomena(body, jdTt)</code></td><td><code>eph_phenomena_tt</code></td><td>Named fields; TT</td></tr>
+<tr><td><code>swe_pheno_ut</code></td><td><code>phenomenaUT(body, jdUt)</code></td><td><code>eph_phenomena_ut</code></td><td>Named fields</td></tr>
 <tr><td><code>swe_solcross_ut</code>, <code>swe_mooncross_ut</code></td><td><code>longitudeCrossing(body, lon, jdUt)</code></td><td><code>eph_longitude_crossing_ut</code></td><td>Any body, forwards or backwards</td></tr>
-<tr><td><code>swe_helio_cross</code></td><td><code>heliocentricCrossing</code></td><td><code>eph_heliocentric_crossing</code></td><td>Geometric; TT</td></tr>
-<tr><td><code>swe_mooncross_node</code></td><td><code>nodeCrossing(body, jdTt)</code></td><td><code>eph_node_crossing</code></td><td>TT</td></tr>
-<tr><td>–</td><td><code>station(body, jdTt)</code></td><td><code>eph_station</code></td><td>Next retrograde or direct station</td></tr>
+<tr><td><code>swe_helio_cross</code></td><td><code>heliocentricCrossing</code>, <code>heliocentricCrossingUT</code></td><td><code>eph_heliocentric_crossing</code>, <code>…_ut</code></td><td>Geometric</td></tr>
+<tr><td><code>swe_mooncross_node</code></td><td><code>nodeCrossing(body, jdTt)</code>, <code>nodeCrossingUT(body, jdUt)</code></td><td><code>eph_node_crossing</code>, <code>…_ut</code></td><td></td></tr>
+<tr><td>–</td><td><code>stationUT(body, jdUt)</code></td><td><code>eph_station_ut</code></td><td>Next retrograde or direct station</td></tr>
 <tr><td><code>swe_sol_eclipse_when_glob</code></td><td><code>solarEclipseUT(jdUt)</code></td><td><code>eph_solar_eclipse_next_ut</code></td><td>Named fields instead of <code>tret[]</code></td></tr>
 <tr><td><code>swe_sol_eclipse_when_loc</code></td><td><code>solarEclipseLocalUT(jdUt, lon, lat)</code></td><td><code>eph_solar_eclipse_local_ut</code></td><td></td></tr>
 <tr><td><code>swe_sol_eclipse_where</code>, <code>_how</code></td><td><code>solarEclipseWhereUT</code>, <code>solarEclipseHowUT</code></td><td><code>eph_solar_eclipse_where_ut</code>, <code>_how_ut</code></td><td></td></tr>
@@ -217,7 +217,7 @@ arguments in Swift.  In C the prefix is <code>eph_</code>.</p>
 <tr><td><code>swe_lun_occult_when_glob</code></td><td><code>occultation(body, jdUt)</code>, <code>starOccultation(star, jdUt)</code></td><td><code>eph_occultation_next_ut</code>, <code>eph_star_occultation_next_ut</code></td><td>From 1.3; <code>null</code> if none within <code>maxDays</code></td></tr>
 <tr><td><code>swe_lun_occult_when_loc</code></td><td><code>occultationLocal(body, jdUt, lon, lat)</code>, <code>starOccultationLocal(…)</code></td><td><code>eph_occultation_local_ut</code>, <code>eph_star_occultation_local_ut</code></td><td>From 1.3; daylight ones included, see <code>sunAltitude</code></td></tr>
 <tr><td><code>swe_fixstar2_ut</code></td><td><code>starPosition(starFind(name), jdUt)</code></td><td><code>eph_star_position_apparent_ut</code></td><td>411 named stars; load <code>eph-stars.bin</code></td></tr>
-<tr><td><code>swe_nod_aps_ut</code>, <code>swe_get_orbital_elements</code></td><td><code>orbit(body, jdTt, method)</code></td><td><code>eph_orbit_tt</code></td><td>Elements in the ecliptic of date, longitude of perihelion</td></tr>
+<tr><td><code>swe_nod_aps_ut</code>, <code>swe_get_orbital_elements</code></td><td><code>orbitUT(body, jdUt, method)</code></td><td><code>eph_orbit_ut</code></td><td>Elements in the ecliptic of date, longitude of perihelion</td></tr>
 <tr><td><code>swe_get_planet_name</code>, <code>swe_get_ayanamsa_name</code></td><td><code>bodyName</code>, <code>ayanamsaName</code></td><td><code>eph_body_name</code>, <code>eph_ayanamsa_name</code></td><td></td></tr>
 <tr><td><code>swe_split_deg</code></td><td><code>splitLongitude(longitude)</code></td><td><code>eph_split_longitude</code></td><td>Sign, degrees, minutes, seconds</td></tr>
 <tr><td><code>swe_deg_midp</code></td><td><code>midpoint(a, b)</code></td><td><code>eph_midpoint</code></td><td></td></tr></tbody></table></div>

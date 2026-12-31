@@ -57,11 +57,11 @@
 <h2 id="getting-the-files"><a class="anchor" href="#getting-the-files">Getting the files</a></h2>
 <p>Every package has planetary data for 1550–2650 built in, to about 0.5″.  You
 need another file only for more precision, other dates, or more bodies:</p>
-<div class="table"><table><thead><tr><th>You want</th><th>File</th><th>Address</th></tr></thead><tbody><tr><td>1550–2650, to 0.005″</td><td><code>de440-YEAR.bin</code>, one per century: 1550, 1600, 1700 … 2600</td><td><code>https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.3.0/data/</code></td></tr>
-<tr><td>3000 BC – AD 3000</td><td><code>de441-m3000</code>, <code>-m2000</code>, <code>-m1000</code>, <code>-0</code>, <code>-1000</code> (to 1550), <code>-2650</code> (to 3000) <code>.bin</code></td><td><code>https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/</code></td></tr>
-<tr><td>13,000 BC – AD 17,000</td><td><code>de441-m13000.bin</code> … <code>de441-m4000.bin</code>, <code>de441-3000.bin</code> … <code>de441-16000.bin</code>, one per 1,000 years</td><td><code>https://github.com/intellecat/ephemera/releases/download/1.3.0/</code></td></tr>
-<tr><td>Named stars; Ceres to Vesta</td><td><code>eph-stars.bin</code>, <code>eph-asteroids.bin</code></td><td><code>https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.3.0/data/</code></td></tr>
-<tr><td>180 minor planets; numbers 1–1000</td><td><code>eph-minor.bin</code>, <code>eph-minor-1000.bin</code></td><td><code>https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.3.0/data/</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>You want</th><th>File</th><th>Address</th></tr></thead><tbody><tr><td>1550–2650, to 0.005″</td><td><code>de440-YEAR.bin</code>, one per century: 1550, 1600, 1700 … 2600</td><td><code>https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de440@1.4.0/data/</code></td></tr>
+<tr><td>3000 BC – AD 3000</td><td><code>de441-m3000</code>, <code>-m2000</code>, <code>-m1000</code>, <code>-0</code>, <code>-1000</code> (to 1550), <code>-2650</code> (to 3000) <code>.bin</code></td><td><code>https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.4.0/data/</code></td></tr>
+<tr><td>13,000 BC – AD 17,000</td><td><code>de441-m13000.bin</code> … <code>de441-m4000.bin</code>, <code>de441-3000.bin</code> … <code>de441-16000.bin</code>, one per 1,000 years</td><td><code>https://github.com/intellecat/ephemera/releases/download/1.4.0/</code></td></tr>
+<tr><td>Named stars; Ceres to Vesta</td><td><code>eph-stars.bin</code>, <code>eph-asteroids.bin</code></td><td><code>https://cdn.jsdelivr.net/npm/@astrologer/ephemera@1.4.0/data/</code></td></tr>
+<tr><td>180 minor planets; numbers 1–1000</td><td><code>eph-minor.bin</code>, <code>eph-minor-1000.bin</code></td><td><code>https://cdn.jsdelivr.net/gh/intellecat/ephemera@1.4.0/data/</code></td></tr></tbody></table></div>
 <p>A file is named after its first year; <code>m</code> means minus, and year 0 is 1 BC, so
 <code>de441-m1000.bin</code> covers 1001 BC to 1 BC.  Web pages can load the CDN
 addresses directly, but not the GitHub release files: copy those to your own
@@ -75,7 +75,7 @@ the Moon on 1 January 101 BC, at 44.7835° (the C API uses radians):</p>
 <pre tabindex="0"><code class="language-js">import { createEphemera, Body } from '@astrologer/ephemera';
 
 const eph = await createEphemera();
-const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.3.0/data/de441-m1000.bin';
+const url = 'https://cdn.jsdelivr.net/npm/@astrologer/ephemera-de441@1.4.0/data/de441-m1000.bin';
 const ok = eph.loadData(new Uint8Array(await (await fetch(url)).arrayBuffer()));
 if (!ok) throw new Error('not a valid data file');
 
